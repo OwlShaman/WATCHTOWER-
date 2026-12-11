@@ -65,7 +65,7 @@ final class Engine {
     interface Fetch {JSONArray run()throws Exception;}
     static synchronized void poll(Context c)throws Exception{
         JSONObject state=load(c,"state");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
-        source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point);
+        source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,"GDACS global disaster advisories",()->AgencyFeeds.rss("https://www.gdacs.org/contentdata/xml/rss_24h.xml","GDACS disaster advisory"));source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);
     }
     static void weather(Context c,String point)throws JSONException {
         JSONObject cached=load(c,"weather");if(!point.equals(cached.optString("point")))cached=new JSONObject().put("point",point);
