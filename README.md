@@ -7,3 +7,6 @@ Build: Java 17, Gradle 8.9, Android SDK 35, gradle :app:assembleDebug. Run bash 
 
 ## 0.1.2 map-first prototype
 Offline Natural Earth v5.1.2 (1:110m, public domain) country outlines bundled at CI build. Global overview only; no street navigation or live satellite imagery. Pinch, drag, tap, filter; markers only for source-provided observation coordinates. NWS point warnings and NOAA planetary Kp are in Alerts; no invented point positions. NASA prescribed fires and non-selected categories omitted; only point geometry plotted. Fixed SWPC array/object compatibility. Stale cached markers are gray. Dedicated security feeds, satellite transport and Briar peer messaging remain planned. Debug builds may have different signing keys; avoid uninstalling any app with important stored data until signing is established.
+
+## 0.1.3 map visual upgrade
+Natural Earth 1:50m country and populated-place layers bundled offline. Mercator map with wraparound panning, city labels, scale indicator, category glyphs, overlapping-event clusters, floating zoom and home/world controls, responsive map layout and haptic button/marker feedback. World overview fits the full globe horizontally; initial portrait view fills the map area and can pan horizontally. No satellite imagery, street-level detail or new hazard feeds. Weather and lunar dashboard deferred to a separate upgrade.

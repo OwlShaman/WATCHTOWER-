@@ -24,8 +24,10 @@ jobs:
       - name: Bundle offline Natural Earth world basemap
         run: |
           mkdir -p app/src/main/assets
-          curl --fail --retry 3 --location https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_countries.geojson -o /tmp/world.json
+          curl --fail --retry 3 --location https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson -o /tmp/world.json
           python3 -c 'import json; d=json.load(open("/tmp/world.json")); assert len(d["features"]) > 150; json.dump([f["geometry"] for f in d["features"]],open("app/src/main/assets/world.json","w"),separators=(",",":"))'
+          curl --fail --retry 3 --location https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_populated_places.geojson -o /tmp/cities.json
+          python3 -c 'import json; d=json.load(open("/tmp/cities.json")); out=[[f["properties"].get("NAME") or f["properties"].get("name") or "",f["geometry"]["coordinates"][1],f["geometry"]["coordinates"][0],int(f["properties"].get("SCALERANK",f["properties"].get("scalerank",9)) or 9)] for f in d["features"] if f["geometry"]["type"]=="Point"]; out=[r for r in out if r[0]]; assert len(out)>500; json.dump(out,open("app/src/main/assets/cities.json","w"),separators=(",",":"))'
       - run: bash tests/run.sh
       - run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

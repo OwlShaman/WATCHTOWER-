@@ -7,41 +7,74 @@ import java.util.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 final class WorldMap extends View {
-    static final int WATER=0xff09151f, LAND=0xff203b40, BORDER=0xff54716f, GRID=0xff21313c;
+    static final int WATER=0xff07131d,LAND=0xff24464c,BORDER=0xff60858a,GRID=0xff294250;
     static final class Pin {
-        final double lat,lon;final int color;final String category,title,detail;
+        final double lat,lon; final int color; final String category,title,detail;
         Pin(double a,double b,int c,String cat,String t,String d){lat=a;lon=b;color=c;category=cat;title=t;detail=d;}
     }
+    static final class Shape {final Path path;final RectF bounds=new RectF();final int color;Shape(Path p,int c){path=p;color=c;p.computeBounds(bounds,true);}}
+    static final class City {final String name;final double lat,lon;final int rank;City(String n,double a,double b,int r){name=n;lat=a;lon=b;rank=r;}}
+    static final class Group {final List<Pin> items=new ArrayList<>();float x,y; Group(Pin p,float a,float b){items.add(p);x=a;y=b;}void add(Pin p,float a,float b){int n=items.size();x=(x*n+a)/(n+1);y=(y*n+b)/(n+1);items.add(p);}}
     interface Select {void pick(List<Pin> pins);}
-    final List<Path> shapes=new ArrayList<>();final List<Pin> pins=new ArrayList<>();
-    final Paint paint=new Paint(3);final ScaleGestureDetector pinch;final GestureDetector gesture;final Select select;
-    float zoom=1,centerLon=0,centerLat=0;String filter="All";boolean mapLoaded=false;
-    WorldMap(Context c,Select callback){super(c);select=callback;setContentDescription("Interactive world hazard map. Drag to pan, pinch to zoom, tap markers for details.");
-        loadMap();
+    final List<Shape> shapes=new ArrayList<>();final List<City> cities=new ArrayList<>();final List<Pin> pins=new ArrayList<>();final List<Group> displayed=new ArrayList<>();
+    final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final ScaleGestureDetector pinch;final GestureDetector gesture;final Select select;
+    float zoom=1,centerLon=0,centerY=0;boolean fitted=false;String filter="All";boolean mapLoaded=false,cityLoaded=false;
+    WorldMap(Context c,Select callback){super(c);select=callback;setContentDescription("Interactive map. Drag, pinch or use zoom controls. Select a marker for event details.");setLayerType(View.LAYER_TYPE_SOFTWARE,null);loadMap();
         pinch=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){@Override public boolean onScale(ScaleGestureDetector d){scale(d.getScaleFactor(),d.getFocusX(),d.getFocusY());return true;}});
-        gesture=new GestureDetector(c,new GestureDetector.SimpleOnGestureListener(){@Override public boolean onDown(android.view.MotionEvent m){return true;}@Override public boolean onScroll(android.view.MotionEvent a,android.view.MotionEvent b,float dx,float dy){if(!pinch.isInProgress()&&b.getPointerCount()==1){centerLon+=dx/unit();centerLat-=dy/unit();clamp();invalidate();}return true;}@Override public boolean onDoubleTap(android.view.MotionEvent m){scale(1.7f,m.getX(),m.getY());return true;}@Override public boolean onSingleTapConfirmed(android.view.MotionEvent m){ArrayList<Pin> hits=new ArrayList<>();for(Pin p:pins)if(visible(p)&&Math.hypot(x(p.lon)-m.getX(),y(p.lat)-m.getY())<dp(22))hits.add(p);if(!hits.isEmpty()){performClick();select.pick(hits);}return true;}});
+        gesture=new GestureDetector(c,new GestureDetector.SimpleOnGestureListener(){@Override public boolean onDown(MotionEvent m){return true;}@Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){if(!pinch.isInProgress()&&b.getPointerCount()==1){centerLon+=dx/unit();centerY+=dy/unit();clamp();invalidate();}return true;}@Override public boolean onDoubleTap(MotionEvent m){scale(1.7f,m.getX(),m.getY());performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);return true;}@Override public boolean onSingleTapConfirmed(MotionEvent m){Group closest=null;double best=dp(26);for(Group g:displayed){double d=Math.hypot(g.x-m.getX(),g.y-m.getY());if(d<best){best=d;closest=g;}}if(closest!=null){performClick();performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);select.pick(new ArrayList<>(closest.items));}return true;}});
     }
     @Override public boolean performClick(){super.performClick();return true;}
     float dp(float n){return n*getResources().getDisplayMetrics().density;}
-    void loadMap(){try(InputStream in=getContext().getAssets().open("world.json");ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);JSONArray geoms=new JSONArray(out.toString(StandardCharsets.UTF_8.name()));for(int i=0;i<geoms.length();i++){JSONObject g=geoms.getJSONObject(i);JSONArray co=g.getJSONArray("coordinates");if(g.getString("type").equals("Polygon"))polygon(co);else if(g.getString("type").equals("MultiPolygon"))for(int j=0;j<co.length();j++)polygon(co.getJSONArray(j));}mapLoaded=!shapes.isEmpty();}catch(Exception ex){shapes.clear();}}
-    void polygon(JSONArray rings)throws JSONException{Path p=new Path();p.setFillType(Path.FillType.EVEN_ODD);for(int r=0;r<rings.length();r++){JSONArray ring=rings.getJSONArray(r);for(int i=0;i<ring.length();i++){JSONArray pt=ring.getJSONArray(i);float x=(float)pt.getDouble(0),y=-(float)pt.getDouble(1);if(i==0)p.moveTo(x,y);else p.lineTo(x,y);}p.close();}shapes.add(p);}
-    float unit(){return Math.max(.01f,Math.min(getWidth()/360f,getHeight()/180f))*zoom;}
-    float x(double lon){return getWidth()/2f+((float)lon-centerLon)*unit();}
-    float y(double lat){return getHeight()/2f-((float)lat-centerLat)*unit();}
-    void clamp(){float hx=getWidth()/2f/unit(),hy=getHeight()/2f/unit();centerLon=Math.max(-Math.max(0,180-hx),Math.min(Math.max(0,180-hx),centerLon));centerLat=Math.max(-Math.max(0,90-hy),Math.min(Math.max(0,90-hy),centerLat));}
-    void scale(float factor,float sx,float sy){float before=unit(),lon=centerLon+(sx-getWidth()/2f)/before,lat=centerLat-(sy-getHeight()/2f)/before;zoom=Math.max(1,Math.min(24,zoom*factor));centerLon=lon-(sx-getWidth()/2f)/unit();centerLat=lat+(sy-getHeight()/2f)/unit();clamp();invalidate();}
-    void world(){zoom=1;centerLon=0;centerLat=0;invalidate();}
-    void local(double lat,double lon){zoom=12;centerLon=(float)lon;centerLat=(float)lat;clamp();invalidate();}
+    JSONArray asset(String name)throws Exception{try(InputStream in=getContext().getAssets().open(name);ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);return new JSONArray(out.toString(StandardCharsets.UTF_8.name()));}}
+    static float merc(double lat){double a=Math.max(-85.05112878,Math.min(85.05112878,lat));return (float)(-Math.toDegrees(Math.log(Math.tan(Math.PI/4+Math.toRadians(a)/2))));}
+    static float inverse(float y){return (float)Math.toDegrees(Math.atan(Math.sinh(Math.toRadians(-y))));}
+    static float wrap(float x){return (float)(((x+180.0)%360+360)%360-180);}
+    void loadMap(){try{JSONArray geoms=asset("world.json");for(int i=0;i<geoms.length();i++){JSONObject g=geoms.getJSONObject(i);JSONArray co=g.getJSONArray("coordinates");int shade=new int[]{0xff284b50,0xff26464c,0xff29494e,0xff24454a}[i%4];if(g.getString("type").equals("Polygon"))polygon(co,shade);else if(g.getString("type").equals("MultiPolygon"))for(int j=0;j<co.length();j++)polygon(co.getJSONArray(j),shade);}mapLoaded=!shapes.isEmpty();}catch(Exception e){shapes.clear();}
+        try{JSONArray a=asset("cities.json");for(int i=0;i<a.length();i++){JSONArray c=a.getJSONArray(i);cities.add(new City(c.getString(0),c.getDouble(1),c.getDouble(2),c.getInt(3)));}cities.sort(Comparator.comparingInt(c->c.rank));cityLoaded=!cities.isEmpty();}catch(Exception e){cities.clear();}}
+    void polygon(JSONArray rings,int shade)throws JSONException{Path p=new Path();p.setFillType(Path.FillType.EVEN_ODD);for(int r=0;r<rings.length();r++){JSONArray ring=rings.getJSONArray(r);for(int i=0;i<ring.length();i++){JSONArray pt=ring.getJSONArray(i);float x=(float)pt.getDouble(0),y=merc(pt.getDouble(1));if(i==0)p.moveTo(x,y);else p.lineTo(x,y);}p.close();}shapes.add(new Shape(p,shade));}
+    float minZoom(){float w=Math.max(1,getWidth()),h=Math.max(1,getHeight());return Math.max(1,h/w);}
+    float unit(){return Math.max(.01f,getWidth()/360f)*zoom;}
+    float x(double lon){return getWidth()/2f+wrap((float)lon-centerLon)*unit();}
+    float y(double lat){return getHeight()/2f+(merc(lat)-centerY)*unit();}
+    void clamp(){centerLon=wrap(centerLon);float half=getHeight()/2f/unit(),max=Math.max(0,180-half);centerY=Math.max(-max,Math.min(max,centerY));}
+    void scale(float factor,float sx,float sy){float before=unit(),lon=centerLon+(sx-getWidth()/2f)/before,yy=centerY+(sy-getHeight()/2f)/before;zoom=Math.max(1,Math.min(48,zoom*factor));centerLon=lon-(sx-getWidth()/2f)/unit();centerY=yy-(sy-getHeight()/2f)/unit();clamp();invalidate();}
+    void world(){zoom=1;centerLon=0;centerY=0;clamp();invalidate();}
+    void local(double lat,double lon){zoom=14;centerLon=(float)lon;centerY=merc(lat);clamp();invalidate();}
     void filter(String f){filter=f;invalidate();}
     void update(List<Pin> p){pins.clear();pins.addAll(p);invalidate();}
     boolean visible(Pin p){return p.category.equals("Home")||filter.equals("All")||p.category.equals(filter);}
-    @Override protected void onSizeChanged(int a,int b,int c,int d){super.onSizeChanged(a,b,c,d);clamp();}
-    @Override public boolean onTouchEvent(android.view.MotionEvent event){pinch.onTouchEvent(event);gesture.onTouchEvent(event);return true;}
-    @Override protected void onDraw(Canvas canvas){super.onDraw(canvas);canvas.drawColor(WATER);float u=unit();canvas.save();canvas.translate(x(0),y(0));canvas.scale(u,u);
-        paint.setStyle(Paint.Style.FILL);paint.setColor(LAND);for(Path p:shapes)canvas.drawPath(p,paint);paint.setColor(BORDER);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(.65f)/u);for(Path p:shapes)canvas.drawPath(p,paint);
-        paint.setColor(GRID);paint.setStrokeWidth(dp(.5f)/u);for(int i=-180;i<=180;i+=30)canvas.drawLine(i,-90,i,90,paint);for(int i=-90;i<=90;i+=30)canvas.drawLine(-180,i,180,i,paint);canvas.restore();
-        paint.setStyle(Paint.Style.FILL);paint.setTextSize(dp(10));paint.setColor(0xff7c969d);String[] labels={"PACIFIC","ATLANTIC","INDIAN"};double[] lons={-145,-35,75},lats={0,5,-20};if(zoom<3)for(int i=0;i<labels.length;i++)canvas.drawText(labels[i],x(lons[i]),y(lats[i]),paint);
-        for(Pin p:pins){if(!visible(p))continue;float x=x(p.lon),y=y(p.lat);if(x<0||x>getWidth()||y<0||y>getHeight())continue;float r=dp(p.category.equals("Home")?6:5);paint.setColor(p.color);paint.setAlpha(65);canvas.drawCircle(x,y,r*1.8f,paint);paint.setAlpha(255);canvas.drawCircle(x,y,r,paint);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1));paint.setColor(0xffe7f1f1);canvas.drawCircle(x,y,r,paint);paint.setStyle(Paint.Style.FILL);}
-        paint.setColor(0xffa9bbc1);paint.setTextSize(dp(10));canvas.drawText(mapLoaded?"Natural Earth • overview map, not for navigation":"Basemap unavailable; plotted coordinates only",dp(8),getHeight()-dp(8),paint);
+    @Override protected void onSizeChanged(int a,int b,int c,int d){super.onSizeChanged(a,b,c,d);if(!fitted){zoom=minZoom();fitted=true;}clamp();}
+    @Override public boolean onTouchEvent(MotionEvent event){pinch.onTouchEvent(event);gesture.onTouchEvent(event);return true;}
+    void label(Canvas c,String s,float x,float y,int color,float size,boolean bold){paint.setStyle(Paint.Style.FILL);paint.setTypeface(bold?Typeface.create("sans-serif-medium",Typeface.NORMAL):Typeface.create("sans-serif",Typeface.NORMAL));paint.setTextSize(dp(size));paint.setColor(color);c.drawText(s,x,y,paint);}
+    void base(Canvas c){float u=unit(),ox=getWidth()/2f-centerLon*u,oy=getHeight()/2f-centerY*u;
+        paint.setShader(new LinearGradient(0,0,0,getHeight(),new int[]{0xff0d2534,WATER,0xff0b202e},null,Shader.TileMode.CLAMP));c.drawPaint(paint);paint.setShader(null);
+        c.save();c.translate(ox,oy);c.scale(u,u);float left=-ox/u,right=(getWidth()-ox)/u,top=-oy/u,bottom=(getHeight()-oy)/u;
+        for(int world=-1;world<=1;world++){float shift=world*360; c.save();c.translate(shift,0);RectF viewport=new RectF(left-shift,top,right-shift,bottom);
+            paint.setStyle(Paint.Style.FILL);for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds)){paint.setColor(s.color);c.drawPath(s.path,paint);}
+            paint.setStyle(Paint.Style.STROKE);paint.setColor(BORDER);paint.setStrokeWidth(dp(zoom>6?.65f:.45f)/u);for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds))c.drawPath(s.path,paint);
+            paint.setColor(GRID);paint.setStrokeWidth(dp(.55f)/u);int step=zoom>12?5:zoom>4?15:30;for(int i=-180;i<=180;i+=step)c.drawLine(i,-180,i,180,paint);for(int i=-80;i<=80;i+=step)c.drawLine(-180,merc(i),180,merc(i),paint);
+            c.restore();
+        }c.restore();paint.setStyle(Paint.Style.FILL);
+    }
+    void placeLabels(Canvas c){ArrayList<RectF> occupied=new ArrayList<>();int limit=zoom<2?1:zoom<5?3:zoom<12?5:9;for(City city:cities){if(city.rank>limit)break;float x=x(city.lon),y=y(city.lat);if(x<dp(4)||x>getWidth()-dp(8)||y<dp(24)||y>getHeight()-dp(35))continue;paint.setTextSize(dp(zoom<3?9:11));RectF box=new RectF(x+dp(3),y-dp(12),x+dp(7)+paint.measureText(city.name),y+dp(4));boolean collide=false;for(RectF r:occupied)if(RectF.intersects(r,box)){collide=true;break;}if(collide||box.right>getWidth()-dp(5))continue;occupied.add(box);paint.setColor(0xffb8c9c7);c.drawCircle(x,y,dp(1.8f),paint);label(c,city.name,x+dp(5),y-dp(3),0xffb8d0d2,zoom<3?9:11,false);}
+        if(zoom<4){String[] s={"PACIFIC","ATLANTIC","INDIAN","ARCTIC"};double[] lons={-145,-38,82,10},lats={5,0,-22,74};for(int i=0;i<s.length;i++)label(c,s[i],x(lons[i]),y(lats[i]),0xff6e9aaf,10,true);}}
+    void clusters(){displayed.clear();for(Pin p:pins){if(!visible(p))continue;float x=x(p.lon),y=y(p.lat);if(x<-dp(16)||x>getWidth()+dp(16)||y<-dp(16)||y>getHeight()+dp(16))continue;Group found=null;if(!p.category.equals("Home"))for(Group g:displayed)if(!g.items.get(0).category.equals("Home")&&Math.hypot(g.x-x,g.y-y)<dp(23)){found=g;break;}if(found==null)displayed.add(new Group(p,x,y));else found.add(p,x,y);}}
+    void marker(Canvas c,Group g){Pin p=g.items.get(0);boolean multi=g.items.size()>1,home=p.category.equals("Home");int color=p.color;if(multi){for(Pin other:g.items)if(other.color!=color){color=0xffb8dae5;break;}}float x=g.x,y=g.y,r=dp(multi?13:home?8:9);
+        paint.setStyle(Paint.Style.FILL);paint.setColor(color);paint.setAlpha(32);c.drawCircle(x,y,r*2.25f,paint);paint.setAlpha(70);c.drawCircle(x,y,r*1.55f,paint);paint.setAlpha(255);
+        paint.setColor(0xff08131c);c.drawCircle(x,y,r,paint);paint.setColor(color);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.8f));c.drawCircle(x,y,r,paint);paint.setStyle(Paint.Style.FILL);
+        if(multi){String s=String.valueOf(g.items.size());paint.setTextSize(dp(11));paint.setTypeface(Typeface.DEFAULT_BOLD);c.drawText(s,x-paint.measureText(s)/2,y+dp(4),paint);return;}
+        if(home){c.drawCircle(x,y,dp(3.5f),paint);return;}
+        paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.5f));paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeCap(Paint.Cap.ROUND);Path path=new Path();
+        if(p.category.equals("Earthquakes")){path.moveTo(x-r*.65f,y);path.lineTo(x-r*.35f,y);path.lineTo(x-r*.13f,y-r*.5f);path.lineTo(x+r*.13f,y+r*.45f);path.lineTo(x+r*.35f,y);path.lineTo(x+r*.65f,y);}
+        else if(p.category.equals("Volcanoes")){path.moveTo(x-r*.62f,y+r*.45f);path.lineTo(x,y-r*.55f);path.lineTo(x+r*.62f,y+r*.45f);path.close();}
+        else if(p.category.equals("Fires")){path.moveTo(x,y-r*.65f);path.cubicTo(x+r*.1f,y-r*.12f,x+r*.75f,y-r*.08f,x+r*.48f,y+r*.35f);path.cubicTo(x+r*.1f,y+r*.78f,x-r*.63f,y+r*.48f,x-r*.44f,y);path.close();}
+        else {path.moveTo(x,y-r*.6f);path.lineTo(x+r*.55f,y+r*.48f);path.lineTo(x-r*.55f,y+r*.48f);path.close();}
+        c.drawPath(path,paint);paint.setStyle(Paint.Style.FILL);
+    }
+    @Override protected void onDraw(Canvas c){super.onDraw(c);base(c);placeLabels(c);clusters();for(Group g:displayed)marker(c,g);
+        float margin=dp(12),bottom=getHeight()-dp(25);paint.setColor(0xdc091923);c.drawRoundRect(margin,dp(9),margin+dp(112),dp(36),dp(8),dp(8),paint);label(c,"N  ↑  /  "+String.format(Locale.US,"%.1f×",zoom),margin+dp(9),dp(27),0xffa9e7df,11,true);
+        double kmPerPx=111.32*Math.cos(Math.toRadians(inverse(centerY)))/unit();double maxKm=Math.max(.01,kmPerPx*dp(86)),pow=Math.pow(10,Math.floor(Math.log10(maxKm))),length=Math.max(pow,Math.floor(maxKm/pow)*pow);float w=(float)(length/kmPerPx);
+        paint.setColor(0xff9ebac5);paint.setStrokeWidth(dp(1.5f));c.drawLine(margin,bottom,margin+w,bottom,paint);c.drawLine(margin,bottom-dp(4),margin,bottom,paint);c.drawLine(margin+w,bottom-dp(4),margin+w,bottom,paint);label(c,String.format(Locale.US,length<1?"%.1f km":"%.0f km",length),margin,bottom-dp(7),0xff9ebac5,10,false);
+        label(c,mapLoaded?"Natural Earth 1:50m • overview only":"Basemap unavailable",margin,getHeight()-dp(8),0xff9ebac5,10,false);
     }
 }
