@@ -65,7 +65,14 @@ final class Engine {
     interface Fetch {JSONArray run()throws Exception;}
     static synchronized void poll(Context c)throws Exception{
         JSONObject state=load(c,"state");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
-        source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar);
+        source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point);
+    }
+    static void weather(Context c,String point)throws JSONException {
+        JSONObject cached=load(c,"weather");if(!point.equals(cached.optString("point")))cached=new JSONObject().put("point",point);
+        try{String[] xy=point.split(",");String uri="https://api.open-meteo.com/v1/forecast?latitude="+xy[0]+"&longitude="+xy[1]+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=5";
+            JSONObject d=new JSONObject(get(uri));d.getJSONObject("current");d.getJSONObject("daily");d.put("point",point).put("checked",Instant.now().toString());cached=d;
+        }catch(Exception e){cached.put("error","Weather refresh failed");}
+        if(point.equals(point(c)))save(c,"weather",cached);
     }
     static void source(Context c,JSONObject state,String name,Fetch f)throws JSONException{
         JSONObject old=state.optJSONObject(name);if(old==null)old=new JSONObject().put("items",new JSONArray());

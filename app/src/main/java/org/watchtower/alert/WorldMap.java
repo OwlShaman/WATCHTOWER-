@@ -7,7 +7,7 @@ import java.util.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 final class WorldMap extends View {
-    static final int WATER=0xff07131d,LAND=0xff24464c,BORDER=0xff60858a,GRID=0xff294250;
+    static final int WATER=0xff04121e,LAND=0xff24464c,BORDER=0xff4b9aa9,GRID=0xff193747;
     static final class Pin {
         final double lat,lon; final int color; final String category,title,detail;
         Pin(double a,double b,int c,String cat,String t,String d){lat=a;lon=b;color=c;category=cat;title=t;detail=d;}
@@ -29,7 +29,7 @@ final class WorldMap extends View {
     static float merc(double lat){double a=Math.max(-85.05112878,Math.min(85.05112878,lat));return (float)(-Math.toDegrees(Math.log(Math.tan(Math.PI/4+Math.toRadians(a)/2))));}
     static float inverse(float y){return (float)Math.toDegrees(Math.atan(Math.sinh(Math.toRadians(-y))));}
     static float wrap(float x){return (float)(((x+180.0)%360+360)%360-180);}
-    void loadMap(){try{JSONArray geoms=asset("world.json");for(int i=0;i<geoms.length();i++){JSONObject g=geoms.getJSONObject(i);JSONArray co=g.getJSONArray("coordinates");int shade=new int[]{0xff284b50,0xff26464c,0xff29494e,0xff24454a}[i%4];if(g.getString("type").equals("Polygon"))polygon(co,shade);else if(g.getString("type").equals("MultiPolygon"))for(int j=0;j<co.length();j++)polygon(co.getJSONArray(j),shade);}mapLoaded=!shapes.isEmpty();}catch(Exception e){shapes.clear();}
+    void loadMap(){try{JSONArray geoms=asset("world.json");for(int i=0;i<geoms.length();i++){JSONObject g=geoms.getJSONObject(i);JSONArray co=g.getJSONArray("coordinates");int shade=new int[]{0xff153542,0xff173845,0xff1a3d47,0xff16333f}[i%4];if(g.getString("type").equals("Polygon"))polygon(co,shade);else if(g.getString("type").equals("MultiPolygon"))for(int j=0;j<co.length();j++)polygon(co.getJSONArray(j),shade);}mapLoaded=!shapes.isEmpty();}catch(Exception e){shapes.clear();}
         try{JSONArray a=asset("cities.json");for(int i=0;i<a.length();i++){JSONArray c=a.getJSONArray(i);cities.add(new City(c.getString(0),c.getDouble(1),c.getDouble(2),c.getInt(3)));}cities.sort(Comparator.comparingInt(c->c.rank));cityLoaded=!cities.isEmpty();}catch(Exception e){cities.clear();}}
     void polygon(JSONArray rings,int shade)throws JSONException{Path p=new Path();p.setFillType(Path.FillType.EVEN_ODD);for(int r=0;r<rings.length();r++){JSONArray ring=rings.getJSONArray(r);for(int i=0;i<ring.length();i++){JSONArray pt=ring.getJSONArray(i);float x=(float)pt.getDouble(0),y=merc(pt.getDouble(1));if(i==0)p.moveTo(x,y);else p.lineTo(x,y);}p.close();}shapes.add(new Shape(p,shade));}
     float minZoom(){float w=Math.max(1,getWidth()),h=Math.max(1,getHeight());return Math.max(1,h/w);}
@@ -44,7 +44,7 @@ final class WorldMap extends View {
     void update(List<Pin> p){pins.clear();pins.addAll(p);invalidate();}
     boolean visible(Pin p){return p.category.equals("Home")||filter.equals("All")||p.category.equals(filter);}
     @Override protected void onSizeChanged(int a,int b,int c,int d){super.onSizeChanged(a,b,c,d);if(!fitted){zoom=minZoom();fitted=true;}clamp();}
-    @Override public boolean onTouchEvent(MotionEvent event){pinch.onTouchEvent(event);gesture.onTouchEvent(event);return true;}
+    @Override public boolean onTouchEvent(MotionEvent event){if(event.getActionMasked()==MotionEvent.ACTION_DOWN&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);pinch.onTouchEvent(event);gesture.onTouchEvent(event);if((event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL)&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;}
     void label(Canvas c,String s,float x,float y,int color,float size,boolean bold){paint.setStyle(Paint.Style.FILL);paint.setTypeface(bold?Typeface.create("sans-serif-medium",Typeface.NORMAL):Typeface.create("sans-serif",Typeface.NORMAL));paint.setTextSize(dp(size));paint.setColor(color);c.drawText(s,x,y,paint);}
     void base(Canvas c){float u=unit(),ox=getWidth()/2f-centerLon*u,oy=getHeight()/2f-centerY*u;
         paint.setShader(new LinearGradient(0,0,0,getHeight(),new int[]{0xff0d2534,WATER,0xff0b202e},null,Shader.TileMode.CLAMP));c.drawPaint(paint);paint.setShader(null);
