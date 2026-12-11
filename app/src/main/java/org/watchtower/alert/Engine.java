@@ -1,0 +1,85 @@
+package org.watchtower.alert;
+import android.app.*;
+import android.content.*;
+import android.os.Build;
+import org.json.*;
+import java.net.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.time.*;
+import java.util.*;
+final class Engine {
+    static final String NWS="https://api.weather.gov/alerts/active", EQ="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson", NASA="https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=30", KP="https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
+    static final String FIELDS="temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max";
+    static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("watchtower",Context.MODE_PRIVATE);}
+    static String get(String address) throws Exception {
+        HttpsURLConnectionGuard guard=new HttpsURLConnectionGuard(address);
+        return guard.read();
+    }
+    static final class HttpsURLConnectionGuard {
+        final String address; HttpsURLConnectionGuard(String address){this.address=address;}
+        String read() throws Exception {
+            URL u=new URL(address); if(!u.getProtocol().equals("https")) throw new IOException("HTTPS required");
+            javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.1 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
+            try { if(c.getResponseCode()!=200) throw new IOException("HTTP "+c.getResponseCode());
+                try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>24000000)throw new IOException("Feed too large");out.write(buf,0,n);}return out.toString(StandardCharsets.UTF_8.name());}
+            }finally{c.disconnect();}
+        }
+    }
+    static JSONObject load(Context c,String key){try{return new JSONObject(prefs(c).getString(key,"{}"));}catch(Exception e){return new JSONObject();}}
+    static void save(Context c,String key,JSONObject value){prefs(c).edit().putString(key,value.toString()).apply();}
+    static String point(Context c){return prefs(c).getString("point","44.0521,-123.0868");}
+    static JSONObject item(String id,String title,String description,String expiry,boolean notify) throws JSONException{return new JSONObject().put("id",id).put("title",title).put("description",description).put("expiry",expiry).put("notify",notify);}
+    static JSONArray nws(String point) throws Exception {
+        JSONObject doc=new JSONObject(get(NWS+"?point="+point));JSONArray out=new JSONArray(),fs=doc.getJSONArray("features");
+        for(int i=0;i<fs.length();i++) {JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");String exp=p.optString("expires"),name=p.optString("event","Official alert");
+            if(!Rules.validAlert(p.optString("status"),p.optString("messageType"),exp,Instant.now()))continue;
+            boolean sec=Rules.security(name),urgent=Arrays.asList("Severe","Extreme").contains(p.optString("severity"));
+            String detail=sec?"Official public safety emergency. Follow local authorities; call emergency services when safe.":p.optString("severity")+" • "+p.optString("areaDesc")+"\n"+p.optString("instruction");
+            out.put(item(f.optString("id")+p.optString("sent"),sec?"Public safety emergency":name,detail,exp,urgent));
+        }return out;
+    }
+    static JSONArray quake(String point) throws Exception {
+        String[] xy=point.split(",");double lat=Double.parseDouble(xy[0]),lon=Double.parseDouble(xy[1]);JSONArray fs=new JSONObject(get(EQ)).getJSONArray("features"),out=new JSONArray();
+        for(int i=0;i<fs.length();i++){JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");if(!p.optString("type").equals("earthquake"))continue;double m=p.optDouble("mag",0);JSONArray co=f.getJSONObject("geometry").getJSONArray("coordinates");double km=Rules.km(lat,lon,co.getDouble(1),co.getDouble(0));if(km>250&&m<5)continue;Instant expiry=Instant.ofEpochMilli(p.getLong("time")).plus(Duration.ofDays(1));if(expiry.isBefore(Instant.now()))continue;
+            out.put(item(f.getString("id"),"M "+m+" earthquake",p.optString("place")+" • "+Math.round(km)+" km from monitored point. Observed, not predicted.",expiry.toString(),km<=250&&m>=4.5));}
+        return out;
+    }
+    static JSONArray nasa()throws Exception{JSONArray fs=new JSONObject(get(NASA)).getJSONArray("events"),out=new JSONArray();for(int i=0;i<fs.length();i++){JSONObject f=fs.getJSONObject(i);out.put(item(f.getString("id"),f.getString("title"),"NASA event catalog observation; not a warning or evacuation order.","",false));}return out;}
+    static JSONArray solar()throws Exception{JSONArray rows=new JSONArray(get(KP));JSONArray row=rows.getJSONArray(rows.length()-1);return new JSONArray().put(item("kp", "Planetary Kp: "+row.getString(1),"Observation time (UTC): "+row.getString(0)+". See NOAA SWPC for official forecasts.","",false));}
+    interface Fetch {JSONArray run()throws Exception;}
+    static synchronized void poll(Context c)throws Exception{
+        JSONObject state=load(c,"state");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
+        source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar);
+    }
+    static void source(Context c,JSONObject state,String name,Fetch f)throws JSONException{
+        JSONObject old=state.optJSONObject(name);if(old==null)old=new JSONObject().put("items",new JSONArray());
+        try{JSONArray a=f.run();old=new JSONObject().put("items",a).put("checked",Instant.now().toString());for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);if(x.optBoolean("notify"))notifyOnce(c,name,x);}}
+        catch(Exception e){old.put("error","Refresh failed; cached data may be outdated.");}
+        state.put(name,old);save(c,"state",state);
+    }
+    static void notifyOnce(Context c,String source,JSONObject item){try{
+        android.content.SharedPreferences p=prefs(c);String key="seen:"+source+item.getString("id");if(p.contains(key))return;
+        NotificationManager nm=c.getSystemService(NotificationManager.class);if(!nm.areNotificationsEnabled())return;
+        nm.createNotificationChannel(new NotificationChannel("alerts","Disaster alerts",NotificationManager.IMPORTANCE_HIGH));
+        Intent open=new Intent(c,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        nm.notify(key.hashCode(),new Notification.Builder(c,"alerts").setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle(item.getString("title")).setContentText(source+" • open for details").setContentIntent(pi).setAutoCancel(true).build());p.edit().putLong(key,System.currentTimeMillis()).apply();
+    }catch(Exception ignored){}}
+    static synchronized String history(Context c)throws Exception{
+        String point=point(c);String[] xy=point.split(",");LocalDate today=LocalDate.now(ZoneOffset.UTC),start=today.minusYears(10),end=today.minusDays(7);
+        String base="latitude="+xy[0]+"&longitude="+xy[1]+"&daily="+FIELDS+"&timezone=UTC";
+        JSONObject daily=new JSONObject(get("https://archive-api.open-meteo.com/v1/archive?"+base+"&start_date="+start+"&end_date="+end)).getJSONObject("daily");
+        if(!point.equals(point(c)))throw new IOException("Location changed; retry");
+        save(c,"baseline",new JSONObject().put("point",point).put("start",start.toString()).put("end",end.toString()).put("daily",daily));
+        return compare(c);
+    }
+    static String compare(Context c)throws Exception{
+        JSONObject b=load(c,"baseline");String point=point(c);if(!point.equals(b.optString("point")))return "Historical baseline not loaded for this point.";String[] xy=point.split(",");
+        String base="latitude="+xy[0]+"&longitude="+xy[1]+"&daily="+FIELDS+"&timezone=UTC";
+        JSONObject daily=b.getJSONObject("daily"), forecast=new JSONObject(get("https://api.open-meteo.com/v1/forecast?"+base+"&forecast_days=1")).getJSONObject("daily");
+        JSONArray dates=daily.getJSONArray("time");LocalDate today=LocalDate.now(ZoneOffset.UTC);StringBuilder s=new StringBuilder("Archive: "+b.optString("start")+" to "+b.optString("end")+"\nForecast vs seasonal 5th–95th percentiles (not a warning).\n");
+        for(String field:FIELDS.split(",")){ArrayList<Double> values=new ArrayList<>();JSONArray a=daily.getJSONArray(field);for(int i=0;i<dates.length();i++)if(!a.isNull(i)&&Rules.seasonalDistance(LocalDate.parse(dates.getString(i)),today)<=15)values.add(a.getDouble(i));if(values.size()<200)continue;double v=forecast.getJSONArray(field).getDouble(0),lo=Rules.percentile(values,.05),hi=Rules.percentile(values,.95);s.append(String.format(Locale.US,"%s: %.1f (%.1f–%.1f) %s\n",field,v,lo,hi,(v<lo||v>hi)?"outside range":"within range"));}
+        if(!point.equals(point(c)))throw new IOException("Location changed; retry");prefs(c).edit().putString("comparison",s.toString()).apply();return s.toString();
+    }
+}
