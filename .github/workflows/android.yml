@@ -21,6 +21,11 @@ jobs:
           "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.9'}
+      - name: Bundle offline Natural Earth world basemap
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --retry 3 --location https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_110m_admin_0_countries.geojson -o /tmp/world.json
+          python3 -c 'import json; d=json.load(open("/tmp/world.json")); assert len(d["features"]) > 150; json.dump([f["geometry"] for f in d["features"]],open("app/src/main/assets/world.json","w"),separators=(",",":"))'
       - run: bash tests/run.sh
       - run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

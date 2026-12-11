@@ -43,11 +43,25 @@ final class Engine {
     static JSONArray quake(String point) throws Exception {
         String[] xy=point.split(",");double lat=Double.parseDouble(xy[0]),lon=Double.parseDouble(xy[1]);JSONArray fs=new JSONObject(get(EQ)).getJSONArray("features"),out=new JSONArray();
         for(int i=0;i<fs.length();i++){JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");if(!p.optString("type").equals("earthquake"))continue;double m=p.optDouble("mag",0);JSONArray co=f.getJSONObject("geometry").getJSONArray("coordinates");double km=Rules.km(lat,lon,co.getDouble(1),co.getDouble(0));if(km>250&&m<5)continue;Instant expiry=Instant.ofEpochMilli(p.getLong("time")).plus(Duration.ofDays(1));if(expiry.isBefore(Instant.now()))continue;
-            out.put(item(f.getString("id"),"M "+m+" earthquake",p.optString("place")+" • "+Math.round(km)+" km from monitored point. Observed, not predicted.",expiry.toString(),km<=250&&m>=4.5));}
+            out.put(item(f.getString("id"),"M "+m+" earthquake",p.optString("place")+" • "+Math.round(km)+" km from monitored point. Observed, not predicted.",expiry.toString(),km<=250&&m>=4.5).put("lat",co.getDouble(1)).put("lon",co.getDouble(0)).put("category","Earthquakes").put("observed",Instant.ofEpochMilli(p.getLong("time")).toString()));}
         return out;
     }
-    static JSONArray nasa()throws Exception{JSONArray fs=new JSONObject(get(NASA)).getJSONArray("events"),out=new JSONArray();for(int i=0;i<fs.length();i++){JSONObject f=fs.getJSONObject(i);out.put(item(f.getString("id"),f.getString("title"),"NASA event catalog observation; not a warning or evacuation order.","",false));}return out;}
-    static JSONArray solar()throws Exception{JSONArray rows=new JSONArray(get(KP));JSONArray row=rows.getJSONArray(rows.length()-1);return new JSONArray().put(item("kp", "Planetary Kp: "+row.getString(1),"Observation time (UTC): "+row.getString(0)+". See NOAA SWPC for official forecasts.","",false));}
+    static JSONArray nasa()throws Exception{
+        JSONArray fs=new JSONObject(get(NASA)).getJSONArray("events"),out=new JSONArray();
+        for(int i=0;i<fs.length();i++){
+            JSONObject f=fs.getJSONObject(i); String title=android.text.Html.fromHtml(f.getString("title"),0).toString();
+            if(title.toLowerCase(Locale.ROOT).contains("prescribed fire"))continue;
+            JSONArray cats=f.optJSONArray("categories");String cat="";
+            if(cats!=null)for(int j=0;j<cats.length();j++){JSONObject c=cats.optJSONObject(j);if(c==null)continue;String id=c.optString("id");if(id.equals("wildfires"))cat="Fires";else if(id.equals("volcanoes"))cat="Volcanoes";else if(id.equals("severeStorms")||id.equals("floods")||id.equals("landslides")||id.equals("dustHaze"))cat="Other hazards";}
+            if(cat.isEmpty())continue;
+            JSONObject x=item(f.getString("id"),title,"NASA EONET observation; not an official warning or evacuation order.","",false).put("category",cat);
+            JSONArray geometry=f.optJSONArray("geometry");JSONObject latest=null;
+            if(geometry!=null)for(int j=0;j<geometry.length();j++){JSONObject g=geometry.optJSONObject(j);if(g!=null&&(latest==null||g.optString("date").compareTo(latest.optString("date"))>0))latest=g;}
+            if(latest!=null){x.put("observed",latest.optString("date"));JSONArray coords=latest.optJSONArray("coordinates");if(latest.optString("type").equals("Point")&&coords!=null&&coords.length()>=2){double lon=coords.optDouble(0),lat=coords.optDouble(1);if(Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)x.put("lat",lat).put("lon",lon);}}
+            out.put(x);
+        }return out;
+    }
+    static JSONArray solar()throws Exception{JSONArray rows=new JSONArray(get(KP));for(int i=rows.length()-1;i>=0;i--){Object row=rows.get(i);String time;double value;if(row instanceof JSONObject){JSONObject o=(JSONObject)row;time=o.optString("time_tag");value=o.optDouble("Kp",o.optDouble("kp"));}else if(row instanceof JSONArray){JSONArray a=(JSONArray)row;time=a.optString(0);value=a.optDouble(1);}else continue;if(time.isEmpty()||!Double.isFinite(value)||value<0||value>9)continue;return new JSONArray().put(item("kp","Planetary Kp: "+value,"Observation time (UTC): "+time+". Global measurement, not a point on the map.","",false));}throw new IOException("No valid Kp observation");}
     interface Fetch {JSONArray run()throws Exception;}
     static synchronized void poll(Context c)throws Exception{
         JSONObject state=load(c,"state");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
