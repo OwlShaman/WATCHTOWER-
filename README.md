@@ -52,3 +52,6 @@ Mandatory first-run password confirmation (8–64 characters), masked telephone 
 
 ## 0.4.11 Optional access lock and tactile feedback
 No forced password setup for new installations. Enable the telephone keypad lock from Settings, with confirmation. Existing configured passwords are preserved on upgrade and can be disabled only by verifying the existing password; no map or other app data is removed. Explicit touch vibration uses Android VibratorManager/Vibrator with tap, hold, confirmation and rejection patterns, native fallback, app toggle and system touch-vibration policy. Settings includes a haptic test. Debug screenshot policy remains unchanged. Compile and device testing required.
+
+## 0.4.12 First-launch choice
+Welcome dialog on the first eligible launch: Explore now without a password, or Set up password using the optional telephone keypad. Selection remembered locally; canceling optional password creation still allows exploration. Existing configured passwords remain protected, with no welcome bypass. Notification permission is now explicitly requested from Settings rather than interrupting onboarding. This is a single-page introduction, not a forced registration flow. The prior vibration motor implementation is unchanged. Build and device testing required.
