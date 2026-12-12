@@ -7,3 +7,6 @@ android {
 }
 
 dependencies { implementation "com.journeyapps:zxing-android-embedded:4.3.0"; implementation "androidx.activity:activity:1.9.3" }
+
+// Keep the QR scanner and AndroidX transitive Kotlin runtimes aligned.
+dependencies { implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22') }
