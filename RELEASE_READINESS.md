@@ -15,3 +15,6 @@ Verify fresh-fix gating, share chooser subject and body, cross-device map link o
 
 ## v0.4.17 news resilience
 Build #31 passed Android emulator smoke and compilation; GDELT 429 prevented publication. New primary cooldown and independent UN RSS fallback; tests require a functioning news route, not GDELT specifically. Fallback coverage is limited and does not prove independent corroboration. Physical tests and prior unresolved capabilities still required.
+
+## 0.4.18 field manual
+Check offline navigation/search and readable diagrams, emergency action visibility, and source references. Physical display/readability and medical review are pending. No photo simulation.

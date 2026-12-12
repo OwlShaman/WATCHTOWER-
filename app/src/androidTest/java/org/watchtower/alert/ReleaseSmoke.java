@@ -35,6 +35,8 @@ public final class ReleaseSmoke extends Instrumentation {
  String rss="<rss version=\"2.0\"><channel><item><title>Flooding reported</title><link>https://example.org/flood</link><pubDate>Fri, 11 Dec 2026 11:00:00 GMT</pubDate></item><item><title>Sports results</title><link>https://example.org/sport</link><pubDate>Fri, 11 Dec 2026 11:00:00 GMT</pubDate></item></channel></rss>";
  JSONArray fallback=NewsIntel.parseRss(rss,"Fixture publisher",now);check(fallback.length()==1&&fallback.getJSONObject(0).optString("source").equals("Fixture publisher")&&!fallback.getJSONObject(0).optBoolean("notify"),"Fallback source attribution, relevance and no notifications");
  check(NewsIntel.retryDelay("7200",now.toEpochMilli(),1)>=7200000L&&NewsIntel.retryDelay(null,now.toEpochMilli(),2)>=7200000L,"Provider retry-after and backoff");
+ ManualActivity manual=(ManualActivity)launch(ManualActivity.class);
+ ui(()->{check(FieldManual.TOPICS.length>=20,"Bundled guide coverage");manual.detail(0);check(manual.opened==0&&manual.content.getChildCount()>4,"Offline guide rendered");manual.onBackPressed();check(manual.opened==-1,"Return to manual library");manual.search.setText("boiling drinking water");check(manual.content.getChildCount()>1,"Offline search");manual.finish();});
  ui(main::finish);result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_PASS\n");finish(Activity.RESULT_OK,result);
  }catch(Throwable t){result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_FAIL\n"+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}}
 }

@@ -13,6 +13,7 @@
     <meta-data android:name="android.telephony.PROPERTY_SATELLITE_DATA_OPTIMIZED" android:value="org.watchtower.alert"/>
     <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
     <activity android:name=".FieldActivity" android:exported="false"/>
+    <activity android:name=".ManualActivity" android:exported="false"/>
     <activity android:name=".GuideActivity" android:exported="false"/>
     <activity android:name=".IncidentActivity" android:exported="false"/>
     <activity android:name=".RadioActivity" android:exported="false"/>
