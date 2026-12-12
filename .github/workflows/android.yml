@@ -52,5 +52,17 @@ jobs:
       - name: Check public service responses
         if: ${{ !cancelled() }}
         run: python3 tests/provider_check.py
+      - name: Verify APK signature and write download checksum
+        run: |
+          set -euo pipefail
+          cd app/build/outputs/apk/debug
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app-debug.apk | tee APK-SIGNATURE.txt
+          sha256sum app-debug.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
-        with: {name: WATCHTOWER-debug, path: app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error}
+        with:
+          name: WATCHTOWER-debug
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/APK-SIGNATURE.txt
+            app/build/outputs/apk/debug/SHA256SUMS.txt
+          if-no-files-found: error

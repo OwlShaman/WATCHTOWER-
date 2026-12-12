@@ -24,3 +24,6 @@ Verify NASA reference asset, GDACS GeoRSS, source priority, event card and map c
 
 ## v0.4.20 monitoring
 Verify permission opt-in, service start/stop/timeout, background scheduler and cancellation, notification tap, no default-location warning, duplicate and stale suppression, connectivity recovery, battery behavior. Emulator fixtures test source pacing and proximity; actual OS notification and sustained-service field testing remain required. Server-side push needs a deployed backend and push credentials.
+
+## v0.4.21 physical feedback
+Black satellite screenshots, repetitive diagrams, ambiguous location setup and Play Protect warning observed by user. Verify actual on-device satellite fallback, layout and manual improvements. Play Protect scan option cannot be restored programmatically; owner-controlled production signing and any Google appeal remain unresolved. Do not treat signature check as malware scan.
