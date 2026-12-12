@@ -10,16 +10,17 @@ import java.nio.charset.StandardCharsets;
 final class FieldData {
  static final String FS="https://apps.fs.usda.gov/arcx/rest/services/EDW/";
  static final String HYDRO="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/";
+ static final String IMAGERY="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/";
  static final String TOPO="https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/";
  static final String DISCLAIMER="Offline intelligence reflects the records available when downloaded. Source surveys can be older; conditions, closures, water and wildlife may change. A mapped water source is not proof of flow, access or potability. Never rely on a map to identify edible plants or locate game. Observe local access, hunting and harvesting laws. Not an emergency navigation guarantee.";
  static final class Area{
-  final int z,x,y; final double west,east,north,south;
-  Area(double lat,double lon,int level){z=level;int n=1<<z;double yy=(1-Math.log(Math.tan(Math.PI/4+Math.toRadians(lat)/2))/Math.PI)/2*n;
-   x=Math.max(0,Math.min(n-3,(int)Math.floor((lon+180)/360*n)-1));y=Math.max(0,Math.min(n-3,(int)Math.floor(yy)-1));
-   west=x*360.0/n-180;east=(x+3)*360.0/n-180;north=latitude(y,z);south=latitude(y+3,z);}
+  final int z,x,y,size; final double west,east,north,south;
+  Area(double lat,double lon,int level,int span){z=level;size=Math.max(3,Math.min(7,span));int n=1<<z;double yy=(1-Math.log(Math.tan(Math.PI/4+Math.toRadians(lat)/2))/Math.PI)/2*n;
+   x=Math.max(0,Math.min(n-size,(int)Math.floor((lon+180)/360*n)-size/2));y=Math.max(0,Math.min(n-size,(int)Math.floor(yy)-size/2));
+   west=x*360.0/n-180;east=(x+size)*360.0/n-180;north=latitude(y,z);south=latitude(y+size,z);}
   static double latitude(int y,int z){return Math.toDegrees(Math.atan(Math.sinh(Math.PI*(1-2.0*y/(1<<z)))));}
   String bbox(){return String.format(Locale.US,"%.7f,%.7f,%.7f,%.7f",west,south,east,north);}
-  JSONObject json()throws Exception{return new JSONObject().put("west",west).put("east",east).put("north",north).put("south",south).put("z",z).put("x",x).put("y",y);}
+  JSONObject json()throws Exception{return new JSONObject().put("west",west).put("east",east).put("north",north).put("south",south).put("z",z).put("x",x).put("y",y).put("size",size).put("totalTiles",size*size);}
  }
  interface Progress{void update(String s);}
  static File root(Context c){File f=new File(c.getFilesDir(),"fieldpacks");f.mkdirs();return f;}
@@ -33,7 +34,8 @@ final class FieldData {
   JSONObject d=new JSONObject(new String(bytes(uri,12000000),StandardCharsets.UTF_8));if(d.has("error"))throw new IOException(d.optJSONObject("error").optString("message","Source rejected request"));JSONArray features=d.getJSONArray("features");
   return new JSONObject().put("features",features).put("partial",d.optBoolean("exceededTransferLimit")||features.length()>=1000).put("downloaded",Instant.now().toString());
  }
- static File download(Context c,Area a,Progress progress)throws Exception{
+ static File download(Context c,Area a,boolean imagery,Progress progress)throws Exception{
+  if(!NetMode.bulk(c))throw new IOException("Map downloads require an ordinary data connection");
   File dir=new File(root(c),"pack-"+System.currentTimeMillis());if(!dir.mkdir())throw new IOException("Cannot create pack");boolean done=false;
   try{
    JSONObject meta=a.json().put("downloaded",Instant.now().toString());JSONArray layers=new JSONArray();int success=0;
@@ -44,19 +46,23 @@ final class FieldData {
     {"Streams / rivers",HYDRO+"6","1=1","GNIS_NAME,FTYPE,FDATE","GNIS_NAME"},
     {"Lakes / ponds",HYDRO+"12","1=1","GNIS_NAME,FTYPE,FDATE","GNIS_NAME"}};
    for(String[] src:sources){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();progress.update("Downloading "+src[0]+"…");JSONObject l;
-    try{l=query(a,src[1],src[2],src[3]);success++;}catch(Exception ex){l=new JSONObject().put("error","Unavailable or download limit reached").put("features",new JSONArray());}
+    try{if(!NetMode.bulk(c))throw new IOException("Limited network");l=query(a,src[1],src[2],src[3]);success++;}catch(Exception ex){l=new JSONObject().put("error","Unavailable or download limit reached").put("features",new JSONArray());}
     l.put("name",src[0]).put("source",src[1]).put("label",src[4]);layers.put(l);
    }
-   Bitmap mosaic=Bitmap.createBitmap(768,768,Bitmap.Config.ARGB_8888);Canvas cv=new Canvas(mosaic);cv.drawColor(0xff11242f);int tiles=0;
-   for(int dy=0;dy<3;dy++)for(int dx=0;dx<3;dx++){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();progress.update("Downloading topographic map "+(dy*3+dx+1)+"/9…");
-    try{byte[] raw=bytes(TOPO+a.z+"/"+(a.y+dy)+"/"+(a.x+dx),1500000);Bitmap b=BitmapFactory.decodeByteArray(raw,0,raw.length);if(b==null)throw new IOException("Invalid tile");cv.drawBitmap(b,null,new Rect(dx*256,dy*256,(dx+1)*256,(dy+1)*256),new Paint(3));b.recycle();tiles++;}catch(Exception ignored){}
-   }
-   try(FileOutputStream os=new FileOutputStream(new File(dir,"topo.png"))){mosaic.compress(Bitmap.CompressFormat.PNG,100,os);}finally{mosaic.recycle();}
-   if(success==0&&tiles==0)throw new IOException("No resource data could be downloaded");
-   meta.put("topoTiles",tiles).put("layers",layers).put("completeTime",Instant.now().toString());
+   int tiles=mosaic(c,a,TOPO,new File(dir,"topo.png"),"Topographic",progress);
+   int images=imagery?mosaic(c,a,IMAGERY,new File(dir,"imagery.png"),"Aerial imagery",progress):0;
+   if(success==0&&tiles==0&&images==0)throw new IOException("No resource data could be downloaded");
+   meta.put("topoTiles",tiles).put("imageryTiles",images).put("imageryRequested",imagery).put("layers",layers).put("completeTime",Instant.now().toString());
    File temp=new File(dir,"manifest.tmp");try(FileOutputStream out=new FileOutputStream(temp)){out.write(meta.toString().getBytes(StandardCharsets.UTF_8));out.getFD().sync();}if(!temp.renameTo(new File(dir,"manifest.json")))throw new IOException("Could not finalize pack");
    done=true;return dir;
   }finally{if(!done){File[] files=dir.listFiles();if(files!=null)for(File file:files)file.delete();dir.delete();}}
+ }
+ static int mosaic(Context c,Area a,String base,File output,String label,Progress progress)throws Exception{
+  Bitmap b=Bitmap.createBitmap(256*a.size,256*a.size,Bitmap.Config.ARGB_8888);int count=0;Canvas cv=new Canvas(b);cv.drawColor(0xff11242f);
+  try{for(int dy=0;dy<a.size;dy++)for(int dx=0;dx<a.size;dx++){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(!NetMode.bulk(c))throw new IOException("Connection became unavailable or constrained");progress.update(label+" "+(dy*a.size+dx+1)+"/"+(a.size*a.size)+"…");
+   try{byte[] raw=bytes(base+a.z+"/"+(a.y+dy)+"/"+(a.x+dx),1500000);Bitmap tile=BitmapFactory.decodeByteArray(raw,0,raw.length);if(tile==null)throw new IOException("Invalid tile");cv.drawBitmap(tile,null,new Rect(dx*256,dy*256,(dx+1)*256,(dy+1)*256),new Paint(3));tile.recycle();count++;}catch(Exception ignored){}}
+   if(count>0)try(FileOutputStream os=new FileOutputStream(output)){if(!b.compress(Bitmap.CompressFormat.PNG,100,os))throw new IOException("Map save failed");}return count;
+  }finally{b.recycle();}
  }
  static JSONObject read(File f)throws Exception{try(InputStream in=new FileInputStream(new File(f,"manifest.json"));ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>70000000)throw new IOException("Pack too large");out.write(b,0,n);}return new JSONObject(out.toString("UTF-8"));}}
  static List<File> packs(Context c){File[] dirs=root(c).listFiles(f->f.isDirectory()&&new File(f,"manifest.json").isFile());ArrayList<File> a=new ArrayList<>();if(dirs!=null)Collections.addAll(a,dirs);a.sort(Comparator.comparing(File::getName).reversed());return a;}

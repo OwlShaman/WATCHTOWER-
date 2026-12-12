@@ -12,6 +12,7 @@ final class Engine {
     static final String NWS="https://api.weather.gov/alerts/active", EQ="https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson", NASA="https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=30", KP="https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json";
     static final String FIELDS="temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max";
     static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("watchtower",Context.MODE_PRIVATE);}
+    static final ThreadLocal<Integer> LIMIT=new ThreadLocal<>();
     static String get(String address) throws Exception {
         HttpsURLConnectionGuard guard=new HttpsURLConnectionGuard(address);
         return guard.read();
@@ -23,7 +24,7 @@ final class Engine {
             javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.1 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
             try { if(c.getResponseCode()!=200) throw new IOException("HTTP "+c.getResponseCode());
-                try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>24000000)throw new IOException("Feed too large");out.write(buf,0,n);}return out.toString(StandardCharsets.UTF_8.name());}
+                try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>(LIMIT.get()==null?24000000:LIMIT.get()))throw new IOException("Feed too large");out.write(buf,0,n);}return out.toString(StandardCharsets.UTF_8.name());}
             }finally{c.disconnect();}
         }
     }
@@ -65,29 +66,29 @@ final class Engine {
     interface Fetch {JSONArray run()throws Exception;}
     static synchronized void poll(Context c)throws Exception{
         JSONObject state=load(c,"state");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
-        source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,"GDACS global disaster advisories",()->AgencyFeeds.rss("https://www.gdacs.org/contentdata/xml/rss_24h.xml","GDACS disaster advisory"));source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);
+        if(!NetMode.online(c))return;if(NetMode.limited(c)){if(!prefs(c).getBoolean("satellite_opt",false))return;LIMIT.set(262144);try{source(c,state,"NWS local alerts",()->nws(point));}finally{LIMIT.remove();}return;}source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,"GDACS global disaster advisories",()->AgencyFeeds.rss("https://www.gdacs.org/xml/rss_24h.xml","GDACS disaster advisory"));source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);source(c,state,"State Department travel security",()->AgencyFeeds.rss("https://travel.state.gov/_res/rss/TAsTWs.xml","State Department travel advisory"));
     }
-    static void weather(Context c,String point)throws JSONException {
+    static void weather(Context c,String point)throws JSONException {if(!NetMode.bulk(c))return;
         JSONObject cached=load(c,"weather");if(!point.equals(cached.optString("point")))cached=new JSONObject().put("point",point);
         try{String[] xy=point.split(",");String uri="https://api.open-meteo.com/v1/forecast?latitude="+xy[0]+"&longitude="+xy[1]+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=5";
             JSONObject d=new JSONObject(get(uri));d.getJSONObject("current");d.getJSONObject("daily");d.put("point",point).put("checked",Instant.now().toString());cached=d;
         }catch(Exception e){cached.put("error","Weather refresh failed");}
         if(point.equals(point(c)))save(c,"weather",cached);
     }
-    static void source(Context c,JSONObject state,String name,Fetch f)throws JSONException{
+    static void source(Context c,JSONObject state,String name,Fetch f)throws JSONException{if(!NetMode.online(c)||(NetMode.limited(c)&&LIMIT.get()==null))return;
         JSONObject old=state.optJSONObject(name);if(old==null)old=new JSONObject().put("items",new JSONArray());
         try{JSONArray a=f.run();old=new JSONObject().put("items",a).put("checked",Instant.now().toString());for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);if(x.optBoolean("notify"))notifyOnce(c,name,x);}}
         catch(Exception e){old.put("error","Refresh failed; cached data may be outdated.");}
         state.put(name,old);save(c,"state",state);
     }
-    static void notifyOnce(Context c,String source,JSONObject item){try{
+    static void notifyOnce(Context c,String source,JSONObject item){try{if(!prefs(c).getBoolean("notify:"+source,true))return;
         android.content.SharedPreferences p=prefs(c);String key="seen:"+source+item.getString("id");if(p.contains(key))return;
         NotificationManager nm=c.getSystemService(NotificationManager.class);if(!nm.areNotificationsEnabled())return;
         nm.createNotificationChannel(new NotificationChannel("alerts","Disaster alerts",NotificationManager.IMPORTANCE_HIGH));
         Intent open=new Intent(c,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         nm.notify(key.hashCode(),new Notification.Builder(c,"alerts").setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle(item.getString("title")).setContentText(source+" • open for details").setContentIntent(pi).setAutoCancel(true).build());p.edit().putLong(key,System.currentTimeMillis()).apply();
     }catch(Exception ignored){}}
-    static synchronized String history(Context c)throws Exception{
+    static synchronized String history(Context c)throws Exception{if(!NetMode.bulk(c))throw new IOException("Ordinary data connection required");
         String point=point(c);String[] xy=point.split(",");LocalDate today=LocalDate.now(ZoneOffset.UTC),start=today.minusYears(10),end=today.minusDays(7);
         String base="latitude="+xy[0]+"&longitude="+xy[1]+"&daily="+FIELDS+"&timezone=UTC";
         JSONObject daily=new JSONObject(get("https://archive-api.open-meteo.com/v1/archive?"+base+"&start_date="+start+"&end_date="+end)).getJSONObject("daily");
@@ -95,7 +96,7 @@ final class Engine {
         save(c,"baseline",new JSONObject().put("point",point).put("start",start.toString()).put("end",end.toString()).put("daily",daily));
         return compare(c);
     }
-    static String compare(Context c)throws Exception{
+    static String compare(Context c)throws Exception{if(!NetMode.bulk(c))return "Historical forecast comparison paused on limited network";
         JSONObject b=load(c,"baseline");String point=point(c);if(!point.equals(b.optString("point")))return "Historical baseline not loaded for this point.";String[] xy=point.split(",");
         String base="latitude="+xy[0]+"&longitude="+xy[1]+"&daily="+FIELDS+"&timezone=UTC";
         JSONObject daily=b.getJSONObject("daily"), forecast=new JSONObject(get("https://api.open-meteo.com/v1/forecast?"+base+"&forecast_days=1")).getJSONObject("daily");
