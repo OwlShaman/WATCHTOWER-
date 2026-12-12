@@ -10,7 +10,7 @@ import java.util.*;
 import java.net.*;
 import java.io.*;
 
-final class IncidentActivity extends Activity {
+public final class IncidentActivity extends Activity {
  static final int TEAL=0xff64e7ed,TEXT=0xffe3eef2,MUTED=0xff9cb4c3;
  LinearLayout body; JSONObject item; String source; TextView extra; final java.util.concurrent.ExecutorService io=java.util.concurrent.Executors.newSingleThreadExecutor();
  int dp(int i){return Math.round(i*getResources().getDisplayMetrics().density);}
