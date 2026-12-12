@@ -18,3 +18,6 @@ Build #31 passed Android emulator smoke and compilation; GDELT 429 prevented pub
 
 ## 0.4.18 field manual
 Check offline navigation/search and readable diagrams, emergency action visibility, and source references. Physical display/readability and medical review are pending. No photo simulation.
+
+## v0.4.19 map
+Verify NASA reference asset, GDACS GeoRSS, source priority, event card and map controls. No fake locations. Still outstanding: global news incident corroboration and reliable geocoding, licensed scanner catalog, authenticated peer messaging, high-resolution worldwide street coverage, field/physical device validation. No production release claim.
