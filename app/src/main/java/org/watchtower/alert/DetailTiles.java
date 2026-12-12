@@ -33,7 +33,8 @@ final class DetailTiles {
       return loaded==total&&total>0;
     }
     void cancelVisible(){if(!signature.isEmpty()){signature="";cells.clear();ui.removeCallbacks(request);}}
-    final Runnable request=()->{
+    final Runnable request=this::requestVisible;
+    void requestVisible(){
       if(closed||!map.isAttachedToWindow()||!eligible()||!NetMode.bulk(map.getContext()))return;
       long now=SystemClock.elapsedRealtime();
       ArrayList<Cell> sorted=new ArrayList<>(cells);sorted.sort(Comparator.comparingDouble(t->Math.hypot(t.rect.centerX()-map.getWidth()/2f,t.rect.centerY()-map.getHeight()/2f)));
@@ -47,7 +48,7 @@ final class DetailTiles {
         });}catch(RejectedExecutionException ex){pending.remove(cell.key);break;}
       }
       if(!cells.isEmpty()) {ui.removeCallbacks(request);ui.postDelayed(request,2000);}
-    };
+    }
     void resume(){if(!closed){signature="";map.invalidate();}}
     void pause(){ui.removeCallbacks(request);signature="";}
     void close(){closed=true;ui.removeCallbacks(request);worker.shutdownNow();cache.evictAll();cells.clear();}
