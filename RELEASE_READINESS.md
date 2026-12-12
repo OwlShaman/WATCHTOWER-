@@ -21,3 +21,6 @@ Check offline navigation/search and readable diagrams, emergency action visibili
 
 ## v0.4.19 map
 Verify NASA reference asset, GDACS GeoRSS, source priority, event card and map controls. No fake locations. Still outstanding: global news incident corroboration and reliable geocoding, licensed scanner catalog, authenticated peer messaging, high-resolution worldwide street coverage, field/physical device validation. No production release claim.
+
+## v0.4.20 monitoring
+Verify permission opt-in, service start/stop/timeout, background scheduler and cancellation, notification tap, no default-location warning, duplicate and stale suppression, connectivity recovery, battery behavior. Emulator fixtures test source pacing and proximity; actual OS notification and sustained-service field testing remain required. Server-side push needs a deployed backend and push credentials.

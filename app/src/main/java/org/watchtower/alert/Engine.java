@@ -40,7 +40,7 @@ final class Engine {
         JSONObject doc=new JSONObject(get(NWS+"?point="+point));JSONArray out=new JSONArray(),fs=doc.getJSONArray("features");
         for(int i=0;i<fs.length();i++) {JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");String exp=p.optString("expires"),name=p.optString("event","Official alert");
             if(!Rules.validAlert(p.optString("status"),p.optString("messageType"),exp,Instant.now()))continue;
-            boolean sec=Rules.security(name),urgent=Arrays.asList("Severe","Extreme").contains(p.optString("severity"));
+            boolean sec=Rules.security(name),urgent=sec||Arrays.asList("Severe","Extreme").contains(p.optString("severity"));
             String detail=sec?"Official public safety emergency. Follow local authorities; call emergency services when safe.":p.optString("severity")+" • "+p.optString("areaDesc")+"\n"+p.optString("instruction");
             JSONObject report=item(f.optString("id")+p.optString("sent"),sec?"Public safety emergency":name,detail,exp,urgent).put("severity",p.optString("severity")).put("observed",p.optString("sent")).put("certainty",p.optString("certainty")).put("urgency",p.optString("urgency")).put("issuer",p.optString("senderName"));if(!sec)report.put("eventDescription",p.optString("description")).put("area",p.optString("areaDesc")).put("instruction",p.optString("instruction"));out.put(report);
         }return out;
@@ -70,27 +70,28 @@ final class Engine {
     interface Fetch {JSONArray run()throws Exception;}
     static synchronized void poll(Context c)throws Exception{
         JSONObject state=load(c,"state");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
-        if(!NetMode.online(c))return;if(NetMode.limited(c)){if(!prefs(c).getBoolean("satellite_opt",false))return;LIMIT.set(262144);try{source(c,state,"NWS local alerts",()->nws(point));}finally{LIMIT.remove();}return;}source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,"GDACS global disaster advisories",GdacsGeo::fetch);source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);source(c,state,"State Department travel security",()->AgencyFeeds.rss("https://travel.state.gov/_res/rss/TAsTWs.xml","State Department travel advisory"));NewsIntel.refresh(c,state);
+        if(Thread.currentThread().isInterrupted()||!NetMode.online(c))return;if(NetMode.limited(c)){if(!prefs(c).getBoolean("satellite_opt",false))return;LIMIT.set(262144);try{source(c,state,"NWS local alerts",()->nws(point));}finally{LIMIT.remove();}return;}source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,"GDACS global disaster advisories",GdacsGeo::fetch);source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);source(c,state,"State Department travel security",()->AgencyFeeds.rss("https://travel.state.gov/_res/rss/TAsTWs.xml","State Department travel advisory"));NewsIntel.refresh(c,state);
     }
-    static void weather(Context c,String point)throws JSONException {if(!NetMode.bulk(c))return;
+    static void weather(Context c,String point)throws JSONException {if(Thread.currentThread().isInterrupted()||!NetMode.bulk(c))return;long now=System.currentTimeMillis();String weatherKey="attempt:weather:"+point;if(!WatchPolicy.due(now,prefs(c).getLong(weatherKey,0),300000L))return;prefs(c).edit().putLong(weatherKey,now).apply();
         JSONObject cached=load(c,"weather");if(!point.equals(cached.optString("point")))cached=new JSONObject().put("point",point);
         try{String[] xy=point.split(",");String uri="https://api.open-meteo.com/v1/forecast?latitude="+xy[0]+"&longitude="+xy[1]+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=5";
             JSONObject d=new JSONObject(get(uri));d.getJSONObject("current");d.getJSONObject("daily");d.put("point",point).put("checked",Instant.now().toString());cached=d;
         }catch(Exception e){cached.put("error","Weather refresh failed");}
         if(point.equals(point(c)))save(c,"weather",cached);
     }
-    static void source(Context c,JSONObject state,String name,Fetch f)throws JSONException{if(!NetMode.online(c)||(NetMode.limited(c)&&LIMIT.get()==null))return;
+    static void source(Context c,JSONObject state,String name,Fetch f)throws JSONException{if(Thread.currentThread().isInterrupted()||!NetMode.online(c)||(NetMode.limited(c)&&LIMIT.get()==null))return;
+        long now=System.currentTimeMillis();String key="attempt:"+name+(name.equals("NWS local alerts")||name.equals("USGS global earthquakes")?":"+state.optString("point"):"");if(!WatchPolicy.due(now,prefs(c).getLong(key,0),WatchPolicy.interval(name)))return;prefs(c).edit().putLong(key,now).apply();
         JSONObject old=state.optJSONObject(name);if(old==null)old=new JSONObject().put("items",new JSONArray());
-        try{JSONArray a=f.run();old=new JSONObject().put("items",a).put("checked",Instant.now().toString());for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);if(x.optBoolean("notify"))notifyOnce(c,name,x);}}
+        try{JSONArray a=f.run();old=new JSONObject().put("items",a).put("checked",Instant.now().toString());for(int i=0;i<a.length();i++){JSONObject x=a.getJSONObject(i);if(point(c).equals(state.optString("point"))&&WatchPolicy.nearby(x,name,state.optString("point"),Instant.now()))notifyOnce(c,name,x);}}
         catch(Exception e){old.put("error","Refresh failed; cached data may be outdated.");}
         state.put(name,old);save(c,"state",state);
     }
-    static void notifyOnce(Context c,String source,JSONObject item){try{if(!prefs(c).getBoolean("notify:"+source,true))return;
+    static void notifyOnce(Context c,String source,JSONObject item){try{if(!prefs(c).contains("point")||!prefs(c).getBoolean("notify:"+source,true))return;
         android.content.SharedPreferences p=prefs(c);String key="seen:"+source+item.getString("id");if(p.contains(key))return;
         NotificationManager nm=c.getSystemService(NotificationManager.class);if(!nm.areNotificationsEnabled())return;
         nm.createNotificationChannel(new NotificationChannel("alerts","Disaster alerts",NotificationManager.IMPORTANCE_HIGH));
-        Intent open=new Intent(c,MainActivity.class);PendingIntent pi=PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        nm.notify(key.hashCode(),new Notification.Builder(c,"alerts").setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle(item.getString("title")).setContentText(source+" • open for details").setContentIntent(pi).setAutoCancel(true).build());p.edit().putLong(key,System.currentTimeMillis()).apply();
+        Intent open=new Intent(c,MainActivity.class).putExtra("open_alerts",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);PendingIntent pi=PendingIntent.getActivity(c,key.hashCode(),open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        nm.notify(key.hashCode(),new Notification.Builder(c,"alerts").setSmallIcon(android.R.drawable.ic_dialog_alert).setContentTitle(item.getString("title")).setContentText(source+" • near saved monitoring point").setStyle(new Notification.BigTextStyle().bigText(source+" • Report near saved monitoring point. Open WATCHTOWER for source details. Follow official instructions.")).setCategory(Notification.CATEGORY_EVENT).setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(pi).setAutoCancel(true).build());p.edit().putLong(key,System.currentTimeMillis()).apply();
     }catch(Exception ignored){}}
     static synchronized String history(Context c)throws Exception{if(!NetMode.bulk(c))throw new IOException("Ordinary data connection required");
         String point=point(c);String[] xy=point.split(",");LocalDate today=LocalDate.now(ZoneOffset.UTC),start=today.minusYears(10),end=today.minusDays(7);
