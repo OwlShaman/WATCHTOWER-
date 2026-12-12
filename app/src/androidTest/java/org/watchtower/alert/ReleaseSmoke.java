@@ -1,0 +1,35 @@
+package org.watchtower.alert;
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import org.json.*;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
+public final class ReleaseSmoke extends Instrumentation {
+ @Override public void onCreate(Bundle b){super.onCreate(b);start();}
+ void check(boolean condition,String name){if(!condition)throw new AssertionError(name);}
+ void ui(Runnable r){AtomicReference<Throwable> error=new AtomicReference<>();runOnMainSync(()->{try{r.run();}catch(Throwable t){error.set(t);}});if(error.get()!=null)throw new AssertionError(error.get());waitForIdleSync();}
+ Activity launch(Class<? extends Activity> cls){Intent i=new Intent(getTargetContext(),cls);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);Activity a=startActivitySync(i);waitForIdleSync();return a;}
+ View find(View v,String label){if(v instanceof TextView&&label.contentEquals(((TextView)v).getText()))return v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View hit=find(g.getChildAt(i),label);if(hit!=null)return hit;}}return null;}
+ void click(View v,String label){View hit=find(v,label);check(hit!=null,"Missing control: "+label);check(hit.performClick(),"Click failed: "+label);}
+ @Override public void onStart(){Bundle result=new Bundle();try{
+ Context ctx=getTargetContext();check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
+ check(!new PasscodeStore(ctx).configured()&&!Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Requires clean disposable emulator data");
+ MainActivity main=(MainActivity)launch(MainActivity.class);
+ ui(()->{check(main.welcomeDialog!=null&&main.welcomeDialog.isShowing(),"First-launch choice");click(main.welcomeDialog.getWindow().getDecorView(),"EXPLORE NOW");check(!new PasscodeStore(ctx).configured(),"Explore must not create password");check((main.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)==0,"Screenshots must be allowed");main.show("Map");main.show("Settings");main.onBackPressed();check("Map".equals(main.page),"Back to map");main.onBackPressed();check("Home".equals(main.page),"Back to home");});
+ check(Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Welcome choice persisted");
+ ui(()->{Engine.prefs(ctx).edit().putBoolean("protect_screens",true).commit();main.applyScreenProtection();check((main.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0,"Optional screenshot protection");Engine.prefs(ctx).edit().putBoolean("protect_screens",false).commit();main.applyScreenProtection();});
+ PasscodeStore store=new PasscodeStore(ctx);char[] secret="Test2468".toCharArray();check(store.set(secret),"Create verifier");check(store.verify(secret),"Correct password");check(!store.verify("Wrong246".toCharArray()),"Reject incorrect password");check(store.disable(),"Disable lock");check(!store.configured(),"Password optional");java.util.Arrays.fill(secret,'\0');
+ CompassActivity compass=(CompassActivity)launch(CompassActivity.class);
+ ui(()->{check(compass.dial!=null&&compass.course!=null,"Compass created");check(!compass.hasTarget(),"No fictional waypoint");compass.day=true;compass.buildScreen();check(compass.day&&compass.dial!=null,"Day UI");compass.day=false;compass.buildScreen();check(compass.dial!=null,"Night UI");check((compass.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)==0,"Compass screenshots");compass.finish();});
+ CompassMapActivity picker=(CompassMapActivity)launch(CompassMapActivity.class);
+ ui(()->{check(picker.status!=null,"Offline map picker");check(picker.status.getText().toString().contains("downloaded map"),"Map library");picker.finish();});
+ RadioActivity radio=(RadioActivity)launch(RadioActivity.class);
+ ui(()->{check(radio.audio!=null&&!radio.audio.isChecked(),"Audio initially off");check(radio.mode()==0,"No mandatory audio setup");radio.stop("Audio off");check(!radio.audio.isChecked(),"Audio switch off");radio.finish();});
+ Instant now=Instant.parse("2026-12-11T12:00:00Z");JSONObject fixture=new JSONObject("{\"articles\":[{\"title\":\"Flooding reported\",\"url\":\"https://example.org/a\",\"domain\":\"example.org\",\"seendate\":\"20261211T110000Z\"},{\"title\":\"Flooding reported!\",\"url\":\"https://example.net/b\",\"domain\":\"example.net\",\"seendate\":\"20261211T110000Z\"},{\"title\":\"Old headline\",\"url\":\"https://example.org/old\",\"seendate\":\"20261209T110000Z\"},{\"title\":\"Unsafe link\",\"url\":\"http://example.org/a\",\"seendate\":\"20261211T110000Z\"}]}");
+ JSONArray rows=NewsIntel.parse(fixture,now);check(rows.length()==1,"News deduplication and age filter");JSONObject item=rows.getJSONObject(0);check(!item.optBoolean("notify")&&!item.has("lat")&&item.optBoolean("mediaReport"),"Media report cannot become verified emergency");
+ ui(main::finish);result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_PASS\n");finish(Activity.RESULT_OK,result);
+ }catch(Throwable t){result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_FAIL\n"+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}}
+}
