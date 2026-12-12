@@ -38,13 +38,13 @@ final class Engine {
             if(!Rules.validAlert(p.optString("status"),p.optString("messageType"),exp,Instant.now()))continue;
             boolean sec=Rules.security(name),urgent=Arrays.asList("Severe","Extreme").contains(p.optString("severity"));
             String detail=sec?"Official public safety emergency. Follow local authorities; call emergency services when safe.":p.optString("severity")+" • "+p.optString("areaDesc")+"\n"+p.optString("instruction");
-            out.put(item(f.optString("id")+p.optString("sent"),sec?"Public safety emergency":name,detail,exp,urgent));
+            JSONObject report=item(f.optString("id")+p.optString("sent"),sec?"Public safety emergency":name,detail,exp,urgent).put("severity",p.optString("severity")).put("observed",p.optString("sent")).put("certainty",p.optString("certainty")).put("urgency",p.optString("urgency")).put("issuer",p.optString("senderName"));if(!sec)report.put("eventDescription",p.optString("description")).put("area",p.optString("areaDesc")).put("instruction",p.optString("instruction"));out.put(report);
         }return out;
     }
     static JSONArray quake(String point) throws Exception {
         String[] xy=point.split(",");double lat=Double.parseDouble(xy[0]),lon=Double.parseDouble(xy[1]);JSONArray fs=new JSONObject(get(EQ)).getJSONArray("features"),out=new JSONArray();
         for(int i=0;i<fs.length();i++){JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");if(!p.optString("type").equals("earthquake"))continue;double m=p.optDouble("mag",0);JSONArray co=f.getJSONObject("geometry").getJSONArray("coordinates");double km=Rules.km(lat,lon,co.getDouble(1),co.getDouble(0));if(km>250&&m<5)continue;Instant expiry=Instant.ofEpochMilli(p.getLong("time")).plus(Duration.ofDays(1));if(expiry.isBefore(Instant.now()))continue;
-            out.put(item(f.getString("id"),"M "+m+" earthquake",p.optString("place")+" • "+Math.round(km)+" km from monitored point. Observed, not predicted.",expiry.toString(),km<=250&&m>=4.5).put("lat",co.getDouble(1)).put("lon",co.getDouble(0)).put("category","Earthquakes").put("observed",Instant.ofEpochMilli(p.getLong("time")).toString()));}
+            out.put(item(f.getString("id"),"M "+m+" earthquake",p.optString("place")+" • "+Math.round(km)+" km from monitored point. Observed, not predicted.",expiry.toString(),km<=250&&m>=4.5).put("lat",co.getDouble(1)).put("lon",co.getDouble(0)).put("category","Earthquakes").put("observed",Instant.ofEpochMilli(p.getLong("time")).toString()).put("depthKm",co.opt(2)).put("magnitude",m).put("place",p.optString("place")).put("felt",p.opt("felt")).put("mmi",p.opt("mmi")).put("cdi",p.opt("cdi")).put("tsunami",p.opt("tsunami")).put("review",p.optString("status")).put("alert",p.optString("alert")).put("sourceUrl",p.optString("url")).put("detailUrl",p.optString("detail")).put("updated",Instant.ofEpochMilli(p.optLong("updated",p.getLong("time"))).toString()));}
         return out;
     }
     static JSONArray nasa()throws Exception{
@@ -55,10 +55,10 @@ final class Engine {
             JSONArray cats=f.optJSONArray("categories");String cat="";
             if(cats!=null)for(int j=0;j<cats.length();j++){JSONObject c=cats.optJSONObject(j);if(c==null)continue;String id=c.optString("id");if(id.equals("wildfires"))cat="Fires";else if(id.equals("volcanoes"))cat="Volcanoes";else if(id.equals("severeStorms")||id.equals("floods")||id.equals("landslides")||id.equals("dustHaze"))cat="Other hazards";}
             if(cat.isEmpty())continue;
-            JSONObject x=item(f.getString("id"),title,"NASA EONET observation; not an official warning or evacuation order.","",false).put("category",cat);
+            JSONObject x=item(f.getString("id"),title,"NASA EONET observation; not an official warning or evacuation order.","",false).put("category",cat).put("eventDescription",f.optString("description")).put("observations",f.optJSONArray("geometry")==null?0:f.optJSONArray("geometry").length()).put("detailUrl","https://eonet.gsfc.nasa.gov/api/v3/events/"+UriSafe.segment(f.getString("id"))).put("sourceUrl",f.optString("link"));
             JSONArray geometry=f.optJSONArray("geometry");JSONObject latest=null;
             if(geometry!=null)for(int j=0;j<geometry.length();j++){JSONObject g=geometry.optJSONObject(j);if(g!=null&&(latest==null||g.optString("date").compareTo(latest.optString("date"))>0))latest=g;}
-            if(latest!=null){x.put("observed",latest.optString("date"));JSONArray coords=latest.optJSONArray("coordinates");if(latest.optString("type").equals("Point")&&coords!=null&&coords.length()>=2){double lon=coords.optDouble(0),lat=coords.optDouble(1);if(Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)x.put("lat",lat).put("lon",lon);}}
+            if(latest!=null){x.put("observed",latest.optString("date"));if(!latest.isNull("magnitudeValue"))x.put("measurement",latest.optString("magnitudeValue")+" "+latest.optString("magnitudeUnit"));x.put("geometryType",latest.optString("type"));JSONArray coords=latest.optJSONArray("coordinates");if(latest.optString("type").equals("Point")&&coords!=null&&coords.length()>=2){double lon=coords.optDouble(0),lat=coords.optDouble(1);if(Double.isFinite(lat)&&Double.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)x.put("lat",lat).put("lon",lon);}}
             out.put(x);
         }return out;
     }

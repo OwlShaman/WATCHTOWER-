@@ -37,7 +37,7 @@ final class WorldMap extends View {
     float x(double lon){return getWidth()/2f+wrap((float)lon-centerLon)*unit();}
     float y(double lat){return getHeight()/2f+(merc(lat)-centerY)*unit();}
     void clamp(){centerLon=wrap(centerLon);float half=getHeight()/2f/unit(),max=Math.max(0,180-half);centerY=Math.max(-max,Math.min(max,centerY));}
-    void scale(float factor,float sx,float sy){float before=unit(),lon=centerLon+(sx-getWidth()/2f)/before,yy=centerY+(sy-getHeight()/2f)/before;zoom=Math.max(1,Math.min(detail.mode!=0?Math.max(48,65536f*256/Math.max(1,getWidth())):48,zoom*factor));centerLon=lon-(sx-getWidth()/2f)/unit();centerY=yy-(sy-getHeight()/2f)/unit();clamp();invalidate();}
+    void scale(float factor,float sx,float sy){float before=unit(),lon=centerLon+(sx-getWidth()/2f)/before,yy=centerY+(sy-getHeight()/2f)/before;zoom=Math.max(1,Math.min(detail.mode!=0?Math.max(48,262144f*256/Math.max(1,getWidth())):48,zoom*factor));centerLon=lon-(sx-getWidth()/2f)/unit();centerY=yy-(sy-getHeight()/2f)/unit();clamp();invalidate();}
     void world(){zoom=1;centerLon=0;centerY=0;clamp();invalidate();}
     void local(double lat,double lon){zoom=detail.mode==0?14:Math.max(14,4096f*256/Math.max(1,getWidth()));centerLon=(float)lon;centerY=merc(lat);clamp();invalidate();}
     void filter(String f){filter=f;invalidate();}

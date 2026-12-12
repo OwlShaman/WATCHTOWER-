@@ -23,7 +23,7 @@ final class DetailTiles {
     void setMode(int m){mode=m;signature="";map.invalidate();}
     String label(){if(mode==0)return "Natural Earth • overview only";if(!eligible())return "Natural Earth • detail available in contiguous US";if(total==0)return "USGS detail • unavailable";return (mode==2?"USGS aerial snapshot":"USGS The National Map")+" • "+loaded+"/"+total+" tiles"+(loaded<total?" • incomplete":"")+(NetMode.bulk(map.getContext())?"":" • offline / limited");}
     boolean draw(Canvas c){loaded=total=0;if(!eligible()||closed){cancelVisible();return false;}
-      double unit=map.unit();int width=map.getWidth(),height=map.getHeight();int z=Math.max(0,Math.min(16,(int)Math.round(Math.log(unit*360/256)/Math.log(2))));level=z;
+      double unit=map.unit();int width=map.getWidth(),height=map.getHeight();int z=Math.max(0,Math.min(18,(int)Math.round(Math.log(unit*360/256)/Math.log(2))));level=z;
       int n=1<<z;double degrees=360.0/n,px=degrees*unit,ox=width/2.0-(map.centerLon+180)*unit,oy=height/2.0-(map.centerY+180)*unit;
       int x0=(int)Math.floor(-ox/px),x1=(int)Math.floor((width-ox)/px),y0=Math.max(0,(int)Math.floor(-oy/px)),y1=Math.min(n-1,(int)Math.floor((height-oy)/px));
       ArrayList<Cell> next=new ArrayList<>();StringBuilder keys=new StringBuilder();
@@ -43,7 +43,7 @@ final class DetailTiles {
         if(pending.size()>=12)break;pending.add(cell.key);
         try{worker.execute(()->{
           Bitmap bitmap=null;
-          try{if(NetMode.bulk(map.getContext())){String base=cell.mode==2?FieldData.IMAGERY:FieldData.TOPO;byte[] raw=FieldData.bytes(base+cell.z+"/"+cell.y+"/"+cell.x,1500000);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(raw,0,raw.length,o);if(o.outWidth==256&&o.outHeight==256)bitmap=BitmapFactory.decodeByteArray(raw,0,raw.length);}}catch(Exception ignored){}
+          try{if(NetMode.bulk(map.getContext())){byte[] raw=FieldData.bytes(FieldData.tileUrl(cell.mode==2,cell.z,cell.x,cell.y),1500000);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(raw,0,raw.length,o);if(o.outWidth==256&&o.outHeight==256)bitmap=BitmapFactory.decodeByteArray(raw,0,raw.length);}}catch(Exception ignored){}
           final Bitmap result=bitmap;ui.post(()->{pending.remove(cell.key);if(closed){if(result!=null)result.recycle();return;}if(result!=null){cache.put(cell.key,result);failures.remove(cell.key);}else{failures.put(cell.key,SystemClock.elapsedRealtime()+60000);while(failures.size()>256)failures.remove(failures.keySet().iterator().next());}map.invalidate();ui.removeCallbacks(request);ui.postDelayed(request,200);});
         });}catch(RejectedExecutionException ex){pending.remove(cell.key);break;}
       }

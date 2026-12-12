@@ -1,0 +1,27 @@
+package org.watchtower.alert;
+import android.app.*;
+import android.content.*;
+import android.media.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.net.URL;
+
+public final class RadioActivity extends Activity {
+ LinearLayout body; TextView status; MediaPlayer player; int generation=0; final Handler h=new Handler(Looper.getMainLooper());
+ final Runnable watch=new Runnable(){public void run(){if(player!=null&&!NetMode.bulk(RadioActivity.this))stop("Stopped: ordinary internet unavailable.");h.postDelayed(this,2000);}};
+ int dp(int i){return Math.round(i*getResources().getDisplayMetrics().density);}
+ void note(String s){TextView t=new TextView(this);t.setText(s);t.setTextColor(0xffc6dce7);t.setTextSize(14);t.setPadding(dp(6),dp(6),dp(6),dp(6));body.addView(t);}
+ void button(String label,Runnable r){Button b=new Button(this);b.setText(label);b.setAllCaps(false);body.addView(b);b.setOnClickListener(v->r.run());}
+ void open(String u){try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(u)));}catch(Exception ignored){}}
+ @Override public void onCreate(Bundle state){super.onCreate(state);ScrollView scroll=new ScrollView(this);body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(12),dp(16),dp(12),dp(16));body.setBackgroundColor(0xff071018);scroll.addView(body);setContentView(scroll);scroll.setOnApplyWindowInsetsListener((v,i)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets z=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());body.setPadding(z.left+dp(12),z.top+dp(16),z.right+dp(12),z.bottom+dp(16));return WindowInsets.CONSUMED;}return i;});scroll.requestApplyInsets();
+ button("‹ Return to WATCHTOWER",this::finish);note("EMERGENCY RADIO / PUBLIC AUDIO\nInternet audio player. Does not receive over-the-air VHF/UHF broadcasts or decrypt private channels.");status=new TextView(this);status.setTextColor(0xff64e7ed);status.setText("Audio off");body.addView(status);note("Select and enable a category. Enter a direct HTTPS audio URL from a provider that permits in-app playback. Public listening pages are not audio stream URLs. No credentials or restricted feeds.");
+ for(String category:new String[]{"NOAA weather","Public fire / EMS","Public police","Public emergency broadcast"}){String key="radio:"+category;Switch toggle=new Switch(this);toggle.setText(category);toggle.setTextColor(0xffe2edf4);toggle.setChecked(Engine.prefs(this).getBoolean(key,false));body.addView(toggle);toggle.setOnCheckedChangeListener((v,on)->{Engine.prefs(this).edit().putBoolean(key,on).apply();if(!on)stop("Audio off");});EditText url=new EditText(this);url.setHint("Authorized HTTPS audio URL");url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);url.setSingleLine(true);url.setText(Engine.prefs(this).getString(key+":url",""));body.addView(url);button("Play "+category,()->{if(!toggle.isChecked()){status.setText("Enable this category first.");return;}String u=url.getText().toString().trim();if(!valid(u)){status.setText("Enter a direct HTTPS audio stream URL, without credentials.");return;}Engine.prefs(this).edit().putString(key+":url",u).apply();play(u,category);});}
+ button("Stop audio",()->stop("Audio off"));button("NOAA Weather Radio station directory",()->open("https://www.weather.gov/nwr/"));button("Broadcastify public listening (external)",()->open("https://www.broadcastify.com/listen/"));note("Playback is foreground only, ordinary internet only, one stream at a time. No automated transcription, monitoring or dispatch-location tracking. Public streams may be delayed or unavailable. Direct NOAA radio reception requires a compatible receiver; a USB SDR or standalone weather radio is an external hardware option.");
+ }
+ boolean valid(String s){try{URL u=new URL(s);return u.getProtocol().equals("https")&&u.getHost()!=null&&!u.getHost().isEmpty()&&u.getUserInfo()==null;}catch(Exception e){return false;}}
+ void play(String url,String category){stop("Connecting…");if(!NetMode.bulk(this)){status.setText("Audio requires ordinary internet; disabled in satellite mode.");return;}try{final int token=++generation;MediaPlayer p=new MediaPlayer();player=p;p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());p.setDataSource(url);p.setOnPreparedListener(x->{if(token==generation&&player==x){if(!NetMode.bulk(this)){stop("Network limited");return;}x.start();status.setText("Playing "+category+" • provider stream, latency unknown");}});p.setOnErrorListener((x,a,b)->{if(token==generation)stop("Audio unavailable or unsupported");return true;});p.setOnCompletionListener(x->{if(token==generation)stop("Stream ended");});p.prepareAsync();h.postDelayed(()->{if(token==generation&&player!=null)try{if(!player.isPlaying())stop("No audio received. Check provider URL.");}catch(Exception e){stop("Connection timed out.");}},20000);}catch(Exception e){stop("Cannot open stream.");}}
+ void stop(String s){generation++;MediaPlayer p=player;player=null;if(p!=null)try{p.release();}catch(Exception ignored){}if(status!=null)status.setText(s);}
+ @Override protected void onResume(){super.onResume();h.removeCallbacks(watch);h.post(watch);}
+ @Override protected void onPause(){h.removeCallbacksAndMessages(null);stop("Audio off");super.onPause();}
+}

@@ -11,6 +11,7 @@ final class FieldData {
  static final String FS="https://apps.fs.usda.gov/arcx/rest/services/EDW/";
  static final String HYDRO="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/";
  static final String IMAGERY="https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/";
+ static final String NAIP="https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage";
  static final String TOPO="https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/";
  static final String DISCLAIMER="Offline intelligence reflects the records available when downloaded. Source surveys can be older; conditions, closures, water and wildlife may change. A mapped water source is not proof of flow, access or potability. Never rely on a map to identify edible plants or locate game. Observe local access, hunting and harvesting laws. Not an emergency navigation guarantee.";
  static final class Area{
@@ -34,7 +35,7 @@ final class FieldData {
   JSONObject d=new JSONObject(new String(bytes(uri,12000000),StandardCharsets.UTF_8));if(d.has("error"))throw new IOException(d.optJSONObject("error").optString("message","Source rejected request"));JSONArray features=d.getJSONArray("features");
   return new JSONObject().put("features",features).put("partial",d.optBoolean("exceededTransferLimit")||features.length()>=1000).put("downloaded",Instant.now().toString());
  }
- static File download(Context c,Area a,boolean imagery,Progress progress)throws Exception{
+ static File download(Context c,Area a,boolean imagery,boolean highDetail,Progress progress)throws Exception{
   if(!NetMode.bulk(c))throw new IOException("Map downloads require an ordinary data connection");
   File dir=new File(root(c),"pack-"+System.currentTimeMillis());if(!dir.mkdir())throw new IOException("Cannot create pack");boolean done=false;
   try{
@@ -52,15 +53,19 @@ final class FieldData {
    int tiles=mosaic(c,a,TOPO,new File(dir,"topo.png"),"Topographic",progress);
    int images=imagery?mosaic(c,a,IMAGERY,new File(dir,"imagery.png"),"Aerial imagery",progress):0;
    if(success==0&&tiles==0&&images==0)throw new IOException("No resource data could be downloaded");
-   meta.put("topoTiles",tiles).put("imageryTiles",images).put("imageryRequested",imagery).put("layers",layers).put("completeTime",Instant.now().toString());
+   int highTopo=0,highAerial=0; if(highDetail){highTopo=detailTiles(c,a,false,dir,progress);if(imagery)highAerial=detailTiles(c,a,true,dir,progress);}
+   meta.put("detailZ",a.z+1).put("detailTopo",highTopo).put("detailAerial",highAerial).put("detailRequested",highDetail).put("topoTiles",tiles).put("imageryTiles",images).put("imageryRequested",imagery).put("layers",layers).put("completeTime",Instant.now().toString());
    File temp=new File(dir,"manifest.tmp");try(FileOutputStream out=new FileOutputStream(temp)){out.write(meta.toString().getBytes(StandardCharsets.UTF_8));out.getFD().sync();}if(!temp.renameTo(new File(dir,"manifest.json")))throw new IOException("Could not finalize pack");
    done=true;return dir;
   }finally{if(!done){File[] files=dir.listFiles();if(files!=null)for(File file:files)file.delete();dir.delete();}}
  }
+ static String tileUrl(boolean imagery,int z,int x,int y){if(!imagery||z<=16)return (imagery?IMAGERY:TOPO)+z+"/"+y+"/"+x;double w=20037508.342789244,step=2*w/(1<<z);double west=-w+x*step,east=west+step,north=w-y*step,south=north-step;return String.format(Locale.US,"%s?bbox=%.4f,%.4f,%.4f,%.4f&bboxSR=3857&imageSR=3857&size=256,256&format=jpg&f=image",NAIP,west,south,east,north);}
+ static String detailName(boolean aerial,int x,int y){return (aerial?"hi-a-":"hi-t-")+x+"-"+y+".tile";}
+ static int detailTiles(Context c,Area a,boolean aerial,File dir,Progress progress)throws Exception{int size=a.size*2,count=0,z=a.z+1;for(int dy=0;dy<size;dy++)for(int dx=0;dx<size;dx++){if(Thread.currentThread().isInterrupted()||!NetMode.bulk(c))throw new InterruptedIOException("Detail download interrupted");progress.update((aerial?"High-detail aerial ":"High-detail topo ")+(dy*size+dx+1)+"/"+(size*size));int x=a.x*2+dx,y=a.y*2+dy;try{byte[] raw=bytes(tileUrl(aerial,z,x,y),1500000);BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(raw,0,raw.length,o);if(o.outWidth!=256||o.outHeight!=256)continue;try(FileOutputStream os=new FileOutputStream(new File(dir,detailName(aerial,x,y)))){os.write(raw);}count++;}catch(Exception ignored){}}return count;}
  static int mosaic(Context c,Area a,String base,File output,String label,Progress progress)throws Exception{
   Bitmap b=Bitmap.createBitmap(256*a.size,256*a.size,Bitmap.Config.ARGB_8888);int count=0;Canvas cv=new Canvas(b);cv.drawColor(0xff11242f);
   try{for(int dy=0;dy<a.size;dy++)for(int dx=0;dx<a.size;dx++){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();if(!NetMode.bulk(c))throw new IOException("Connection became unavailable or constrained");progress.update(label+" "+(dy*a.size+dx+1)+"/"+(a.size*a.size)+"…");
-   try{byte[] raw=bytes(base+a.z+"/"+(a.y+dy)+"/"+(a.x+dx),1500000);Bitmap tile=BitmapFactory.decodeByteArray(raw,0,raw.length);if(tile==null)throw new IOException("Invalid tile");cv.drawBitmap(tile,null,new Rect(dx*256,dy*256,(dx+1)*256,(dy+1)*256),new Paint(3));tile.recycle();count++;}catch(Exception ignored){}}
+   try{byte[] raw=bytes(tileUrl(base.equals(IMAGERY),a.z,a.x+dx,a.y+dy),1500000);Bitmap tile=BitmapFactory.decodeByteArray(raw,0,raw.length);if(tile==null)throw new IOException("Invalid tile");cv.drawBitmap(tile,null,new Rect(dx*256,dy*256,(dx+1)*256,(dy+1)*256),new Paint(3));tile.recycle();count++;}catch(Exception ignored){}}
    if(count>0)try(FileOutputStream os=new FileOutputStream(output)){if(!b.compress(Bitmap.CompressFormat.PNG,100,os))throw new IOException("Map save failed");}return count;
   }finally{b.recycle();}
  }
