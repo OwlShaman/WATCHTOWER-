@@ -9,7 +9,7 @@ public final class WatchtowerApp extends Application implements Application.Acti
  static void unlock(){unlocked=true;}
  static void lock(){unlocked=false;}
  @Override public void onCreate(){super.onCreate();registerActivityLifecycleCallbacks(this);}
- @Override public void onActivityCreated(Activity a,Bundle b){a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);}
+ @Override public void onActivityCreated(Activity a,Bundle b){if(android.os.Build.VERSION.SDK_INT>=33)a.setRecentsScreenshotEnabled(false);if(a instanceof LockActivity || a instanceof CommsActivity || Engine.prefs(a).getBoolean("protect_screens",false))a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); }
  @Override public void onActivityStarted(Activity a){started++;}
  @Override public void onActivityStopped(Activity a){started=Math.max(0,started-1);if(started==0)lock();}
  @Override public void onActivityResumed(Activity a){}
