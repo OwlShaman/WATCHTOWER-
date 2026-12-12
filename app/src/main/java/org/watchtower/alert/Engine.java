@@ -17,13 +17,17 @@ final class Engine {
         HttpsURLConnectionGuard guard=new HttpsURLConnectionGuard(address);
         return guard.read();
     }
+    static final class HttpFailure extends IOException {
+        final int code; final String retryAfter;
+        HttpFailure(int c,String h){super("HTTP "+c);code=c;retryAfter=h;}
+    }
     static final class HttpsURLConnectionGuard {
         final String address; HttpsURLConnectionGuard(String address){this.address=address;}
         String read() throws Exception {
             URL u=new URL(address); if(!u.getProtocol().equals("https")) throw new IOException("HTTPS required");
             javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.1 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
-            try { if(c.getResponseCode()!=200) throw new IOException("HTTP "+c.getResponseCode());
+            try { int code=c.getResponseCode();if(code!=200) throw new HttpFailure(code,c.getHeaderField("Retry-After"));
                 try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>(LIMIT.get()==null?24000000:LIMIT.get()))throw new IOException("Feed too large");out.write(buf,0,n);}return out.toString(StandardCharsets.UTF_8.name());}
             }finally{c.disconnect();}
         }

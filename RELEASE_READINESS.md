@@ -12,3 +12,6 @@ Provider approval for scanner catalog: https://bcfy.io/dev/
 
 ## v0.4.16 SOS
 Verify fresh-fix gating, share chooser subject and body, cross-device map link opening, no QR requirement, no automatic data deletion, and no delivery claim. Manual reset cannot preserve data in app storage; a previously shared copy can remain available outside the app. Build #30 passed compilation and unit tests but GDELT returned HTTP 429; emulator was skipped. New gate retries rate limits once and runs runtime tests first.
+
+## v0.4.17 news resilience
+Build #31 passed Android emulator smoke and compilation; GDELT 429 prevented publication. New primary cooldown and independent UN RSS fallback; tests require a functioning news route, not GDELT specifically. Fallback coverage is limited and does not prove independent corroboration. Physical tests and prior unresolved capabilities still required.

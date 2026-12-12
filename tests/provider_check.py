@@ -22,11 +22,27 @@ def news_check():
     url="https://api.gdeltproject.org/api/v2/doc/doc?"+urllib.parse.urlencode({"query":q,"mode":"ArtList","format":"json","maxrecords":75,"timespan":"24h","sort":"DateDesc"})
     try:
         check_json(url,"articles")
-    except urllib.error.HTTPError as e:
-        if e.code!=429: raise
-        print("GDELT rate limited; retrying once after 60 seconds",flush=True)
-        time.sleep(60)
-        check_json(url,"articles")
+        print("Global index available",flush=True)
+        return
+    except Exception as exc:
+        print("GDELT unavailable; checking independent RSS fallback: "+str(exc),flush=True)
+    import xml.etree.ElementTree as ET
+    fallback=re.search(r'static final String\[\] RSS=\{(.*?)\};',source)
+    assert fallback,"RSS configuration"
+    feeds=json.loads("["+fallback.group(1)+"]")
+    successes=0
+    for feed in feeds:
+        try:
+            raw=get(feed,2_500_000)
+            assert b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper()
+            root=ET.fromstring(raw)
+            assert root.tag=="rss" and root.find("channel") is not None,"expected RSS"
+            print("Fallback RSS valid: "+feed,flush=True)
+            successes+=1
+        except Exception as exc:
+            print("Fallback unavailable: "+feed+" "+str(exc),flush=True)
+    assert successes>0,"No functioning news provider"
+
 def satellite():
     day=(datetime.datetime.now(datetime.timezone.utc).date()-datetime.timedelta(days=1)).isoformat()
     q={"SERVICE":"WMS","VERSION":"1.1.1","REQUEST":"GetMap","LAYERS":"MODIS_Terra_CorrectedReflectance_TrueColor","STYLES":"","SRS":"EPSG:3857","BBOX":"-13700000,5500000,-13600000,5600000","WIDTH":256,"HEIGHT":256,"FORMAT":"image/jpeg","TIME":day}
@@ -34,7 +50,7 @@ def satellite():
 def radar():
     q={"bbox":"-13800000,5500000,-13600000,5700000","bboxSR":3857,"imageSR":3857,"size":"256,256","format":"png32","transparent":"true","f":"image"}
     check_image("https://mapservices.weather.noaa.gov/eventdriven/rest/services/radar/radar_base_reflectivity/MapServer/export?"+urllib.parse.urlencode(q))
-checks={"GDELT":news_check,"NASA GIBS":satellite,"NOAA radar":radar,"USGS topo":lambda:check_image("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/12/1488/647"),"NWS alerts":lambda:check_json("https://api.weather.gov/alerts/active?point=44.0521,-123.0868","features")}
+checks={"World news (primary or fallback)":news_check,"NASA GIBS":satellite,"NOAA radar":radar,"USGS topo":lambda:check_image("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/12/1488/647"),"NWS alerts":lambda:check_json("https://api.weather.gov/alerts/active?point=44.0521,-123.0868","features")}
 failed=[]
 with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
     futures={pool.submit(fn):name for name,fn in checks.items()}
