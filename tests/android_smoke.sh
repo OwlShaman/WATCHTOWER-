@@ -9,3 +9,19 @@ adb shell svc data disable
 adb shell am instrument -w org.watchtower.alert.test/org.watchtower.alert.ReleaseSmoke | tee /tmp/watchtower-smoke.log
 grep -q WATCHTOWER_RELEASE_SMOKE_PASS /tmp/watchtower-smoke.log
 ! grep -q WATCHTOWER_RELEASE_SMOKE_FAIL /tmp/watchtower-smoke.log
+
+mkdir -p build/previews
+for screen in home map settings manual water-guide; do
+  adb exec-out run-as org.watchtower.alert cat "files/preview-$screen.png" > "build/previews/$screen.png"
+  test -s "build/previews/$screen.png"
+done
+python3 - <<'PY'
+from PIL import Image
+from pathlib import Path
+for p in Path("build/previews").glob("*.png"):
+    with Image.open(p) as im:
+        im.verify()
+    with Image.open(p) as im:
+        assert im.width >= 320 and im.height >= 480, p
+        assert len(im.convert("RGB").getcolors(1000000) or []) > 100, f"Blank/invalid screenshot: {p}"
+PY

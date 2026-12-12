@@ -9,3 +9,6 @@ Production signing requires an owner-controlled private release key stored outsi
 References:
 https://developer.android.com/studio/publish/app-signing
 https://support.google.com/googleplay/answer/2812853/
+
+## v0.4.22 review
+Emulator screenshots are published separately as WATCHTOWER-screen-previews so reviewers can assess the real UI before downloading the APK. These are screenshots of a clean offline test installation, not a scan result. APK signature and checksum validation remain required. Production signing must not use a key generated or exposed in chat; the owner must provision the release key securely before changing signing identity. No Play Protect result is claimed.

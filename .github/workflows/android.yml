@@ -49,6 +49,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash tests/android_smoke.sh
+      - name: Publish actual emulator screen previews
+        uses: actions/upload-artifact@v4
+        with: {name: WATCHTOWER-screen-previews, path: build/previews/*.png, if-no-files-found: error}
       - name: Check public service responses
         if: ${{ !cancelled() }}
         run: python3 tests/provider_check.py
