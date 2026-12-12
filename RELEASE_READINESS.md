@@ -9,3 +9,6 @@ Still requires physical Pixel testing: screenshot capture, real touch vibration,
 Unresolved requested capabilities: automatic licensed scanner-feed provisioning; independently corroborated news and verified event geolocation; high-resolution worldwide basemap; encrypted peer communications; full visual match to design reference. Do not advertise these as complete. No live satellite surveillance or verified safe-route routing.
 
 Provider approval for scanner catalog: https://bcfy.io/dev/
+
+## v0.4.16 SOS
+Verify fresh-fix gating, share chooser subject and body, cross-device map link opening, no QR requirement, no automatic data deletion, and no delivery claim. Manual reset cannot preserve data in app storage; a previously shared copy can remain available outside the app. Build #30 passed compilation and unit tests but GDELT returned HTTP 429; emulator was skipped. New gate retries rate limits once and runs runtime tests first.

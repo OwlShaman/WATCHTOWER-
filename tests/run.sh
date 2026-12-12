@@ -2,9 +2,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 build=$(mktemp -d); trap 'rm -rf "$build"' EXIT
-javac -d "$build" app/src/main/java/org/watchtower/alert/Rules.java tests/RulesTest.java app/src/main/java/org/watchtower/alert/Atmosphere.java tests/AtmosphereTest.java app/src/main/java/org/watchtower/alert/CourseMath.java tests/CourseMathTest.java
+javac -d "$build" app/src/main/java/org/watchtower/alert/Rules.java tests/RulesTest.java app/src/main/java/org/watchtower/alert/Atmosphere.java tests/AtmosphereTest.java app/src/main/java/org/watchtower/alert/CourseMath.java tests/CourseMathTest.java app/src/main/java/org/watchtower/alert/SosMessage.java tests/SosMessageTest.java
 java -cp "$build" org.watchtower.alert.RulesTest
 
 java -cp "$build" org.watchtower.alert.AtmosphereTest
 
 java -cp "$build" org.watchtower.alert.CourseMathTest
+
+java -cp "$build" org.watchtower.alert.SosMessageTest

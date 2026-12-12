@@ -30,8 +30,6 @@ jobs:
           python3 -c 'import json; d=json.load(open("/tmp/cities.json")); out=[[f["properties"].get("NAME") or f["properties"].get("name") or "",f["geometry"]["coordinates"][1],f["geometry"]["coordinates"][0],int(f["properties"].get("SCALERANK",f["properties"].get("scalerank",9)) or 9)] for f in d["features"] if f["geometry"]["type"]=="Point"]; out=[r for r in out if r[0]]; assert len(out)>500; json.dump(out,open("app/src/main/assets/cities.json","w"),separators=(",",":"))'
       - run: bash tests/run.sh
       - run: gradle --no-daemon :app:assembleDebug
-      - name: Check public service responses
-        run: python3 tests/provider_check.py
       - name: Build Android instrumentation tests
         run: gradle --no-daemon :app:assembleDebugAndroidTest
       - name: Enable emulator hardware acceleration
@@ -47,5 +45,8 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash tests/android_smoke.sh
+      - name: Check public service responses
+        if: ${{ !cancelled() }}
+        run: python3 tests/provider_check.py
       - uses: actions/upload-artifact@v4
         with: {name: WATCHTOWER-debug, path: app/build/outputs/apk/debug/app-debug.apk, if-no-files-found: error}

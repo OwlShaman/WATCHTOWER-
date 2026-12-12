@@ -1,5 +1,5 @@
 """Bounded public API checks; do not confuse a successful response with live event validation."""
-import concurrent.futures, datetime, json, pathlib, re, urllib.parse, urllib.request
+import concurrent.futures, datetime, json, pathlib, re, time, urllib.error, urllib.parse, urllib.request
 root = pathlib.Path(__file__).resolve().parents[1]
 src = root / "app/src/main/java/org/watchtower/alert"
 def get(url,limit=4_000_000):
@@ -20,7 +20,13 @@ def news_check():
     assert match,"news query"
     q=json.loads(match.group(1))
     url="https://api.gdeltproject.org/api/v2/doc/doc?"+urllib.parse.urlencode({"query":q,"mode":"ArtList","format":"json","maxrecords":75,"timespan":"24h","sort":"DateDesc"})
-    check_json(url,"articles")
+    try:
+        check_json(url,"articles")
+    except urllib.error.HTTPError as e:
+        if e.code!=429: raise
+        print("GDELT rate limited; retrying once after 60 seconds",flush=True)
+        time.sleep(60)
+        check_json(url,"articles")
 def satellite():
     day=(datetime.datetime.now(datetime.timezone.utc).date()-datetime.timedelta(days=1)).isoformat()
     q={"SERVICE":"WMS","VERSION":"1.1.1","REQUEST":"GetMap","LAYERS":"MODIS_Terra_CorrectedReflectance_TrueColor","STYLES":"","SRS":"EPSG:3857","BBOX":"-13700000,5500000,-13600000,5600000","WIDTH":256,"HEIGHT":256,"FORMAT":"image/jpeg","TIME":day}
