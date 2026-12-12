@@ -18,8 +18,8 @@ final class WorldMap extends View {
     interface Select {void pick(List<Pin> pins);}
     interface AreaPick { void choose(double lat,double lon); } AreaPick areaPick; final List<Shape> shapes=new ArrayList<>();final List<City> cities=new ArrayList<>();final List<Pin> pins=new ArrayList<>();final List<Group> displayed=new ArrayList<>();
     final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final ScaleGestureDetector pinch;final GestureDetector gesture;final Select select;
-    final DetailTiles detail; float zoom=1,centerLon=0,centerY=0;boolean fitted=false;String filter="All";boolean mapLoaded=false,cityLoaded=false;
-    WorldMap(Context c,Select callback){super(c);select=callback;setContentDescription("Interactive map. Drag, pinch or use zoom controls. Select a marker for event details.");setLayerType(View.LAYER_TYPE_SOFTWARE,null);loadMap();detail=new DetailTiles(this);detail.setMode(Engine.prefs(c).getBoolean("online_detail",true)?1:0);
+    final DetailTiles detail; final RadarOverlay radar; android.location.Location deviceFix;boolean gpsWanted=false; float zoom=1,centerLon=0,centerY=0;boolean fitted=false;String filter="All";boolean mapLoaded=false,cityLoaded=false;
+    WorldMap(Context c,Select callback){super(c);select=callback;setContentDescription("Interactive map. Drag, pinch or use zoom controls. Select a marker for event details.");setLayerType(View.LAYER_TYPE_SOFTWARE,null);loadMap();detail=new DetailTiles(this);radar=new RadarOverlay(this);detail.setMode(Engine.prefs(c).getBoolean("online_detail",true)?1:0);
         pinch=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){@Override public boolean onScale(ScaleGestureDetector d){scale(d.getScaleFactor(),d.getFocusX(),d.getFocusY());return true;}});
         gesture=new GestureDetector(c,new GestureDetector.SimpleOnGestureListener(){@Override public boolean onDown(MotionEvent m){return true;}@Override public boolean onScroll(MotionEvent a,MotionEvent b,float dx,float dy){if(!pinch.isInProgress()&&b.getPointerCount()==1){centerLon+=dx/unit();centerY+=dy/unit();clamp();invalidate();}return true;}@Override public boolean onDoubleTap(MotionEvent m){scale(1.7f,m.getX(),m.getY());performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);return true;}@Override public boolean onSingleTapConfirmed(MotionEvent m){if(areaPick!=null){double lon=wrap(centerLon+(m.getX()-getWidth()/2f)/unit()),lat=inverse(centerY+(m.getY()-getHeight()/2f)/unit());performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);areaPick.choose(lat,lon);return true;}Group closest=null;double best=dp(26);for(Group g:displayed){double d=Math.hypot(g.x-m.getX(),g.y-m.getY());if(d<best){best=d;closest=g;}}if(closest!=null){performClick();performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);select.pick(new ArrayList<>(closest.items));}return true;}});
     }
@@ -37,14 +37,14 @@ final class WorldMap extends View {
     float x(double lon){return getWidth()/2f+wrap((float)lon-centerLon)*unit();}
     float y(double lat){return getHeight()/2f+(merc(lat)-centerY)*unit();}
     void clamp(){centerLon=wrap(centerLon);float half=getHeight()/2f/unit(),max=Math.max(0,180-half);centerY=Math.max(-max,Math.min(max,centerY));}
-    void scale(float factor,float sx,float sy){float before=unit(),lon=centerLon+(sx-getWidth()/2f)/before,yy=centerY+(sy-getHeight()/2f)/before;zoom=Math.max(1,Math.min(detail.mode!=0?Math.max(48,262144f*256/Math.max(1,getWidth())):48,zoom*factor));centerLon=lon-(sx-getWidth()/2f)/unit();centerY=yy-(sy-getHeight()/2f)/unit();clamp();invalidate();}
+    void scale(float factor,float sx,float sy){float before=unit(),lon=centerLon+(sx-getWidth()/2f)/before,yy=centerY+(sy-getHeight()/2f)/before;zoom=Math.max(1,Math.min(detail.mode==3?Math.max(1,256f*256/Math.max(1,getWidth())):detail.mode!=0?Math.max(48,262144f*256/Math.max(1,getWidth())):48,zoom*factor));centerLon=lon-(sx-getWidth()/2f)/unit();centerY=yy-(sy-getHeight()/2f)/unit();clamp();invalidate();}
     void world(){zoom=1;centerLon=0;centerY=0;clamp();invalidate();}
-    void local(double lat,double lon){zoom=detail.mode==0?14:Math.max(14,4096f*256/Math.max(1,getWidth()));centerLon=(float)lon;centerY=merc(lat);clamp();invalidate();}
+    void local(double lat,double lon){zoom=detail.mode==0?14:detail.mode==3?Math.max(1,128f*256/Math.max(1,getWidth())):Math.max(14,4096f*256/Math.max(1,getWidth()));centerLon=(float)lon;centerY=merc(lat);clamp();invalidate();}
     void filter(String f){filter=f;invalidate();}
-    void setDetail(int mode){detail.setMode(mode);if(mode==0&&zoom>48){zoom=48;clamp();invalidate();}}
-    void closeDetail(){detail.close();}
+    void setDetail(int mode){detail.setMode(mode);if(mode==3){zoom=Math.min(zoom,Math.max(1,256f*256/Math.max(1,getWidth())));clamp();invalidate();}if(mode==0&&zoom>48){zoom=48;clamp();invalidate();}}
+    void closeDetail(){detail.close();radar.close();}
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();detail.resume();}
-    @Override protected void onDetachedFromWindow(){detail.pause();super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){detail.pause();radar.pause();super.onDetachedFromWindow();}
     void update(List<Pin> p){pins.clear();pins.addAll(p);invalidate();}
     boolean visible(Pin p){return p.category.equals("Home")||filter.equals("All")||p.category.equals(filter);}
     @Override protected void onSizeChanged(int a,int b,int c,int d){super.onSizeChanged(a,b,c,d);if(!fitted){zoom=minZoom();fitted=true;}clamp();}
@@ -75,10 +75,11 @@ final class WorldMap extends View {
         else {path.moveTo(x,y-r*.6f);path.lineTo(x+r*.55f,y+r*.48f);path.lineTo(x-r*.55f,y+r*.48f);path.close();}
         c.drawPath(path,paint);paint.setStyle(Paint.Style.FILL);
     }
-    @Override protected void onDraw(Canvas c){super.onDraw(c);base(c);boolean complete=detail.draw(c);if(!complete&&detail.loaded==0)placeLabels(c);clusters();for(Group g:displayed)marker(c,g);
+    void drawTelemetry(Canvas c){if(!gpsWanted)return;android.location.Location f=deviceFix;boolean fresh=f!=null&&android.os.SystemClock.elapsedRealtimeNanos()-f.getElapsedRealtimeNanos()<15000000000L;String s="GPS • waiting for fresh fix";if(fresh){float x=x(f.getLongitude()),y=y(f.getLatitude());float metresPerPx=(float)(111320*Math.cos(Math.toRadians(f.getLatitude()))/unit());if(metresPerPx>0&&f.hasAccuracy()){paint.setStyle(Paint.Style.FILL);paint.setColor(0x3347f4e6);c.drawCircle(x,y,Math.min(dp(200),f.getAccuracy()/metresPerPx),paint);}paint.setColor(0xff45f4e6);c.drawCircle(x,y,dp(6),paint);paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.6f));c.drawCircle(x,y,dp(6),paint);paint.setStyle(Paint.Style.FILL);s=String.format(Locale.US,"GPS ±%.0f m%s",f.hasAccuracy()?f.getAccuracy():0,f.hasSpeed()?String.format(Locale.US," • %.1f km/h",f.getSpeed()*3.6):"");}float left=dp(9),top=dp(42);paint.setColor(0xe6091923);c.drawRoundRect(left,top,left+dp(220),top+dp(25),dp(7),dp(7),paint);label(c,s,left+dp(6),top+dp(17),0xff82f2e9,11,true);}
+    @Override protected void onDraw(Canvas c){super.onDraw(c);base(c);boolean complete=detail.draw(c);radar.draw(c);if(!complete&&detail.loaded==0)placeLabels(c);clusters();for(Group g:displayed)marker(c,g);
         float margin=dp(12),bottom=getHeight()-dp(53);paint.setColor(0xdc091923);c.drawRoundRect(margin,dp(9),margin+dp(140),dp(36),dp(8),dp(8),paint);label(c,"N  ↑  /  "+(detail.eligible()?"Z"+detail.level:String.format(Locale.US,"%.1f×",zoom)),margin+dp(9),dp(27),0xffa9e7df,11,true);
         double kmPerPx=111.32*Math.cos(Math.toRadians(inverse(centerY)))/unit();double maxKm=Math.max(.001,kmPerPx*dp(86)),pow=Math.pow(10,Math.floor(Math.log10(maxKm))),length=Math.max(pow,Math.floor(maxKm/pow)*pow);float w=(float)(length/kmPerPx);
         paint.setColor(0xff9ebac5);paint.setStrokeWidth(dp(1.5f));c.drawLine(margin,bottom,margin+w,bottom,paint);c.drawLine(margin,bottom-dp(4),margin,bottom,paint);c.drawLine(margin+w,bottom-dp(4),margin+w,bottom,paint);label(c,length<1?String.format(Locale.US,"%.0f m",length*1000):String.format(Locale.US,"%.0f km",length),margin,bottom-dp(7),0xff9ebac5,10,false);
-        paint.setColor(0xee07131e);c.drawRect(0,getHeight()-dp(45),getWidth(),getHeight(),paint);label(c,detail.label(),margin,getHeight()-dp(25),0xffd5e7ec,10,false);label(c,"Natural Earth fallback • not for navigation",margin,getHeight()-dp(8),0xffa9bec7,10,false);
+        paint.setColor(0xee07131e);c.drawRect(0,getHeight()-dp(45),getWidth(),getHeight(),paint);label(c,detail.label(),margin,getHeight()-dp(25),0xffd5e7ec,10,false);label(c,radar.enabled?radar.label():"Imagery is not live • not a safe route",margin,getHeight()-dp(8),0xffa9bec7,10,false);drawTelemetry(c);
     }
 }
