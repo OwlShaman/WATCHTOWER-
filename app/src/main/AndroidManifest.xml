@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -13,6 +15,7 @@
     <activity android:name=".IncidentActivity" android:exported="false"/>
     <activity android:name=".RadioActivity" android:exported="false"/>
     <activity android:name=".CompassActivity" android:exported="false"/>
+    <activity android:name=".CommsActivity" android:exported="false"/>
     <service android:name=".MonitorJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false"/>
   </application>
 </manifest>

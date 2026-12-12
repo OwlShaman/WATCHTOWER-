@@ -1,0 +1,9 @@
+# WATCHTOWER COMMS — design and acceptance gates
+
+Encrypted P2P messaging is not implemented in v0.4.7. Use established upstream protocol implementations; no ad-hoc cipher or plaintext fallback. Serverless messaging is distinct from server-backed agency feeds. Single APK, no root or external hardware.
+
+Sources: https://briarproject.org/how-it-works/ ; https://briarproject.org/quick-start/ ; https://code.briarproject.org/briar/briar-spec ; https://code.briarproject.org/briar/briar . Study BQP mutual QR commitments and ephemeral key confirmation; BTP authenticated transport and key rotation; BSP offer/request/message/ack synchronization. Pin reviewed Bramble upstream components subject to license/dependency review. Do not claim upstream audit covers WATCHTOWER integration.
+
+Requirements: local encrypted identity/store, mutual QR scans plus authenticated Bluetooth connection, both users confirm before persisting contact. No remote link-only pairing, public directory, phone numbers or email. Bluetooth names and MACs do not authenticate identity. Private messages synchronize only sender-recipient over Bluetooth or local Wi-Fi; optional Tor later. Group relay only with explicit access control and consent. Queue and deduplicate messages; distinguish queued, sent and delivered using authenticated acknowledgements. SOS location/time/accuracy to selected trusted contacts, never automatic public broadcast, stale fixes marked, no guaranteed delivery or 911 call. Current offline QR SOS is unencrypted and unauthenticated. Ordinary local reset requires explicit confirmation, cannot erase remote copies or guarantee forensic erasure.
+
+Before claiming security: review upstream licenses, dependency pinning, two-device airplane mode tests, mutual pairing including rejection of invalid keys and one-sided scan, reconnect and replay tests, storage protection, permissions, SOS acknowledgements, battery and background tests; independent security review.

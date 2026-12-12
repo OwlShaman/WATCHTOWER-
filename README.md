@@ -43,3 +43,6 @@ Native compass screen in Home, Settings and saved field maps. Rotation-vector se
 
 ## 0.4.6 Premium field compass and concise About page
 Native high-resolution density-aware instrument dial with cached anti-aliased metallic bezel, engraved decorative face, fine one-degree ticks, rotating rose and fixed heading index, amber/teal status accents and actual GPS/heading readouts. Add independent temporary compass waypoints, coordinate copy, elevation in m/ft and calibration help. No simulated readings or guaranteed angular accuracy. One scrolling About page with concise feature overview, quick start and offline limitations. Device rendering and sensor behavior require testing.
+
+## 0.4.7 Emergency communications foundation
+Fresh GPS SOS location card, in-app QR scanner, optional system share, no automatic remote transmission. Explicit user-controlled local Android data reset. COMMS_DESIGN.md records Bramble integration requirements and security acceptance tests. No authenticated contact pairing or encrypted P2P transport yet. Compilation and device testing required.
