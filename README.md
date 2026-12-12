@@ -28,3 +28,6 @@ Expanded field map mode, adjustable 3/5/7 square tile counts, optional downloada
 
 ## 0.4.1 About and user guide
 Added a native, offline-accessible About & User Guide screen linked from Settings and Home. Expandable sections cover purpose, benefits, first-time setup, dashboard, alerts, weather history, map downloads, GPS and retracing, blackout limitations, settings, source attribution, privacy and safety. No new surveillance, emergency delivery or satellite capability added. Existing experimental feature limitations are described in the guide.
+
+## 0.4.2 Detailed online mapping
+Larger headline ticker, three basemap modes, native USGS visible-area raster tiles at progressive zoom levels up to requested z16 in the contiguous U.S., with existing hazard markers retained. Bounded in-memory cache and two workers; no persistent tile download from the online viewer, no bulk tile retrieval on detected constrained networks. Missing detail falls back to Natural Earth overview with explicit attribution and coverage count; imagery is not live. Added max-detail z16 offline pack option (smaller geographic extent at the same tile count). Old offline packages unchanged. No seamless offline tile pyramid yet. Verify provider tile availability, navigation readability and device performance.
