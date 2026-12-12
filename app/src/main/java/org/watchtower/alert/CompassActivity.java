@@ -13,7 +13,7 @@ import android.view.*;
 import android.widget.*;
 import java.util.Locale;
 
-public final class CompassActivity extends Activity implements SensorEventListener {
+public final class CompassActivity extends GateActivity implements SensorEventListener {
  static final int TEAL=0xff64e7ed, AMBER=0xffffbf69, MUTED=0xffa4bdc9;
  SensorManager sensors; Sensor rotation,magnet,accel; LocationManager gps;
  final float[] matrix=new float[9],oriented=new float[9],angles=new float[3];

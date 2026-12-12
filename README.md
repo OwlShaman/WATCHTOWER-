@@ -46,3 +46,6 @@ Native high-resolution density-aware instrument dial with cached anti-aliased me
 
 ## 0.4.7 Emergency communications foundation
 Fresh GPS SOS location card, in-app QR scanner, optional system share, no automatic remote transmission. Explicit user-controlled local Android data reset. COMMS_DESIGN.md records Bramble integration requirements and security acceptance tests. No authenticated contact pairing or encrypted P2P transport yet. Compilation and device testing required.
+
+## 0.4.8 Offline access lock and back navigation
+Mandatory first-run password confirmation (8–64 characters), masked telephone keypad, tap numbers and hold for case/symbol choices; PBKDF2-HMAC-SHA256 (600,000 iterations), random salt and Android Keystore HMAC verifier; no plaintext password stored. Local retry delays, lock after all app activities stop, manual lock in Settings. No account, recovery other than ordinary app reset, or claim of encrypted map/storage protection. FLAG_SECURE limits OS screenshots and task previews. Main tab history, expanded map collapse, map/library/area back transitions, and confirmation before leaving Home. Native back gesture uses legacy callback opt-out for predictive animation. Build and physical device testing required, including permission dialogs and QR scanning.

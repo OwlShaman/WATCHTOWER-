@@ -16,7 +16,7 @@ import org.json.*;
 import java.time.Instant;
 import java.util.Locale;
 
-public final class CommsActivity extends androidx.activity.ComponentActivity {
+public final class CommsActivity extends GateActivity {
  static final int TEAL=0xff64e7ed,AMBER=0xffffbf69,RED=0xffff8178,MUTED=0xffa6beca;
  LinearLayout body;TextView status,report;ImageView qr;Button share;EditText note;LocationManager manager;Location fix;boolean listening=false;String human="";
  final Handler handler=new Handler(Looper.getMainLooper());

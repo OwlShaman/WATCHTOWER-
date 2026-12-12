@@ -7,7 +7,7 @@ import android.view.*;
 import android.widget.*;
 import java.net.URL;
 
-public final class RadioActivity extends Activity {
+public final class RadioActivity extends GateActivity {
  LinearLayout body; TextView status; MediaPlayer player; int generation=0; final Handler h=new Handler(Looper.getMainLooper());
  final Runnable watch=new Runnable(){public void run(){if(player!=null&&!NetMode.bulk(RadioActivity.this))stop("Stopped: ordinary internet unavailable.");h.postDelayed(this,2000);}};
  int dp(int i){return Math.round(i*getResources().getDisplayMetrics().density);}
