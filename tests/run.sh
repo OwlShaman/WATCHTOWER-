@@ -16,3 +16,5 @@ java -cp "$build" org.watchtower.alert.SafetySignalsTest
 
 javac -d "$build" app/src/main/java/org/watchtower/alert/FlowMath.java tests/FlowMathTest.java
 java -cp "$build" org.watchtower.alert.FlowMathTest
+
+if command -v node >/dev/null; then node tests/reserve.cjs; fi

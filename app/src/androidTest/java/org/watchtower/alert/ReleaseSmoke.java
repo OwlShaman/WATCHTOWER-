@@ -24,6 +24,20 @@ public final class ReleaseSmoke extends Instrumentation {
      v.draw(new android.graphics.Canvas(image));frame.set(image);
  });
  android.graphics.Bitmap b=frame.get();check(b!=null&&b.getWidth()>0&&b.getHeight()>0,"Screenshot "+name);try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-"+name+".png",Context.MODE_PRIVATE)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode screenshot");}finally{b.recycle();}}
+ String script(ReserveActivity kit,String code)throws Exception{
+    java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+    AtomicReference<String> value=new AtomicReference<>();
+    runOnMainSync(()->kit.browser.evaluateJavascript(code,v->{value.set(v);done.countDown();}));
+    check(done.await(25,java.util.concurrent.TimeUnit.SECONDS),"Reserve script timeout");
+    return value.get();
+ }
+ void waitKit(ReserveActivity kit,String test)throws Exception{
+    for(int i=0;i<60;i++){
+        if("true".equals(script(kit,test)))return;
+        SystemClock.sleep(400);
+    }
+    throw new AssertionError("Reserve check "+test+" failed. "+script(kit,"document.body && document.body.innerText.slice(0,190)"));
+ }
  @Override public void onStart(){Bundle result=new Bundle();try{
  Context ctx=getTargetContext();check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
  check(!new PasscodeStore(ctx).configured()&&!Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Requires clean disposable emulator data");
@@ -43,7 +57,7 @@ public final class ReleaseSmoke extends Instrumentation {
  });
  capture("regional");
  ui(()->{
-    check(ctx.getPackageName().equals("org.watchtower.alert.flow"),"Isolated Flow preview");
+    check(ctx.getPackageName().equals("org.watchtower.alert.reserve"),"Isolated Reserve preview");
     check(main.map.cities.size()>7000,"Expanded offline gazetteer");
     java.util.List<WorldMap.City> hits=main.map.atlas.search("Eugene");
     check(!hits.isEmpty()&&hits.get(0).region.contains("Oregon"),"Eugene in offline search");
@@ -180,6 +194,23 @@ public final class ReleaseSmoke extends Instrumentation {
  ui(()->weatherFeeds.satellite(main.air));capture("satellite");
  ui(()->weatherFeeds.fires(main.air));capture("fire-edge");
  ui(()->{main.show("History");check(!main.air.playing,"Stop playback off map");});
+ ReserveActivity kit=(ReserveActivity)launch(ReserveActivity.class);
+ waitKit(kit,"typeof totals==='function' && !!document.querySelector('main h1')");
+ capture("reserve");
+ check("true".equals(script(kit,"state.people[0].count=4;state.days=90;go('stores');totals().waterGap===360 && recipes.length>=185")),"Reserve water math");
+ capture("kitchen");
+ script(kit,"go('garden');actions.newBed();document.querySelector('#planted').value=plus(today(),-46);actions.saveBed();actions.plant(0);actions.picked();");
+ waitKit(kit,"document.querySelectorAll('#bedGrid button').length===24 && live(state.beds[0])===23");
+ capture("garden");
+ script(kit,"go('read',searchGuides('my buddy cut his leg and it won’t stop bleeding')[0].id)");
+ waitKit(kit,"document.querySelector('h1').textContent==='Severe bleeding'");
+ capture("first-aid");
+ script(kit,"go('routes')");
+ waitKit(kit,"!!roads && roads.lines.length>12000");
+ check("true".equals(script(kit,"origin=[-123.101,44.051];finish=[-123.087,44.055];path=trace(roads.lines,origin,finish,[]);draw();path.length>1000")),"Lane route");
+ capture("route");
+ android.util.Log.i("PreviewFeeds","Reserve coverage "+script(kit,"[sites.forests.length,listings.length,roads.lines.length,recipes.length,books.length]"));
+ ui(kit::finish);
  ui(main::finish);result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_PASS\n");finish(Activity.RESULT_OK,result);
  }catch(Throwable t){result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_FAIL\n"+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}}
 }

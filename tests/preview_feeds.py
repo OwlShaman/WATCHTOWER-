@@ -22,7 +22,7 @@ for key in ("EQ","NASA"):
 def fetch(item):
     name,url=item
     try:
-        req=urllib.request.Request(url,headers={'User-Agent':'WATCHTOWER-Android/0.7.0 (prototype)'})
+        req=urllib.request.Request(url,headers={'User-Agent':'WATCHTOWER-Android/0.8.0 (prototype)'})
         with urllib.request.urlopen(req,timeout=10) as r:
             if r.url!=url and not (url.startswith("https://www.ungeneva.org/") and r.url.startswith("https://www.ungeneva.org/")): raise ValueError('redirect to '+r.url.split('?')[0])
             limit=24_000_000 if name=="NASA" else 2_500_000
@@ -47,7 +47,7 @@ def stage(name,data):
     # the public feed, pipe it locally on the emulator, then verify the copy.
     dest="files/"+name+".xml"
     temp="/data/local/tmp/watchtower-"+name+".xml"
-    package="org.watchtower.alert.flow"
+    package="org.watchtower.alert.reserve"
     expected=hashlib.sha256(data).hexdigest()
     with tempfile.NamedTemporaryFile() as f:
         f.write(data)

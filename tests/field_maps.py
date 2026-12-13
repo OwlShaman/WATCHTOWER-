@@ -44,22 +44,29 @@ def forests():
         except Exception as e:print("Field kit forest service",str(e)[:140])
     raise ValueError("No forest data")
 def services():
-    query='[out:json][timeout:20];(nwr["amenity"~"^(pharmacy|clinic|hospital|doctors|drinking_water|fuel|shelter|fire_station|library|community_centre)$"](43.935,-123.25,44.154,-122.90);nwr["shop"~"^(supermarket|hardware|convenience)$"](43.935,-123.25,44.154,-122.90););out center;'
-    for host in ["overpass-api.de","overpass.kumi.systems","overpass.private.coffee"]:
-        try:
-            root=json.loads(read("https://"+host+"/api/interpreter?"+urllib.parse.urlencode(dict(data=query))))
-            break
-        except Exception as e:print("Field kit service",host,str(e)[:90])
-    else:raise ValueError("No regional services")
-    data=[]
-    for p in root["elements"]:
-        point=p.get("center",p)
-        t=p["tags"]
-        kind=t.get("amenity") or t.get("shop")
-        if kind and 'lat' in point:
-            data.append([kind,t.get("name","")[:100],point["lat"],point["lon"],p["type"]+str(p["id"])])
-    if not data:raise ValueError('No nearby results')
-    return data
+    # Filter a public regional snapshot locally. No queries based on user coordinates.
+    import tempfile,subprocess,sys
+    subprocess.run([sys.executable,"-m","pip","install","--quiet","--only-binary=:all:","osmium>=4.0,<5"],timeout=80,check=True)
+    import osmium
+    types="pharmacy clinic hospital doctors drinking_water fuel shelter fire_station library community_centre".split()
+    pairs=[("amenity",t) for t in types]+[("shop",t) for t in ("supermarket","hardware","convenience")]
+    with tempfile.TemporaryDirectory() as folder:
+        file=pathlib.Path(folder)/"oregon.osm.pbf"
+        subprocess.run(["curl","-fsSL","--max-time","120","--max-filesize","480000000","https://download.geofabrik.de/north-america/us/oregon-latest.osm.pbf","-o",str(file)],check=True,timeout=125)
+        items=osmium.FileProcessor(str(file)).with_locations().with_filter(osmium.filter.TagFilter(*pairs))
+        data=[]
+        for p in items:
+            if p.is_node():lat,lon=p.location.lat,p.location.lon
+            elif p.is_way():
+                pts=[(n.location.lat,n.location.lon) for n in p.nodes if n.location.valid()]
+                if not pts:continue
+                lat,lon=[sum(a)/len(a) for a in zip(*pts)]
+            else:continue
+            if not (43.935<lat<44.154 and -123.25<lon<-122.90):continue
+            kind=next(v for k,v in pairs if p.tags.get(k)==v)
+            data.append([kind,p.tags.get("name","")[:100],round(lat,6),round(lon,6),("node" if p.is_node() else "way")+str(p.id)])
+        if not data:raise ValueError("No services found")
+        return data
 def bundle():
     data=dict(date=str(datetime.date.today()),roads="",counties=[],forests=[],services=[])
     with concurrent.futures.ThreadPoolExecutor(4) as pool:

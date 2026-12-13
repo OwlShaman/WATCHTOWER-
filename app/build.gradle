@@ -2,11 +2,11 @@ plugins { id 'com.android.application' }
 android {
     namespace 'org.watchtower.alert'
     compileSdk 35
-    defaultConfig { applicationId 'org.watchtower.alert'; minSdk 26; targetSdk 35; versionCode 34; versionName '0.7.0'; testInstrumentationRunner 'org.watchtower.alert.ReleaseSmoke' }
+    defaultConfig { applicationId 'org.watchtower.alert'; minSdk 26; targetSdk 35; versionCode 35; versionName '0.8.0'; testInstrumentationRunner 'org.watchtower.alert.ReleaseSmoke' }
     buildTypes {
         debug {
             // The disposable CI certificate cannot replace an installed production or prior prototype APK.
-            applicationIdSuffix ".flow"
+            applicationIdSuffix ".reserve"
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
