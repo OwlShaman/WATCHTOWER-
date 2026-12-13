@@ -64,3 +64,6 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     for name,data in pool.map(fetch,urls.items()):
         if data:
             stage(name,data)
+
+import atmosphere_feeds
+atmosphere_feeds.check(fetch,stage)
