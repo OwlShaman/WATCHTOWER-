@@ -52,7 +52,7 @@ def services():
     pairs=[("amenity",t) for t in types]+[("shop",t) for t in ("supermarket","hardware","convenience")]
     with tempfile.TemporaryDirectory() as folder:
         file=pathlib.Path(folder)/"oregon.osm.pbf"
-        subprocess.run(["curl","-fsSL","--max-time","120","--max-filesize","480000000","https://download.geofabrik.de/north-america/us/oregon-latest.osm.pbf","-o",str(file)],check=True,timeout=125)
+        subprocess.run(["curl","-fsSL","--max-time","430","--max-filesize","480000000","https://download.geofabrik.de/north-america/us/oregon-latest.osm.pbf","-o",str(file)],check=True,timeout=435)
         items=osmium.FileProcessor(str(file)).with_locations().with_filter(osmium.filter.TagFilter(*pairs))
         data=[]
         for p in items:

@@ -26,7 +26,7 @@ function copyText(text){
  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>toast('Copied')).catch(fallback);else fallback()
 }
 views.comms=()=>{
- main.innerHTML=title('Check-ins','Save messages on this device. Use the share sheet to choose a recipient. Sending and delivery depend on the app you choose.')+'<section class="panel">'+field('Person or group','who')+select('Status','condition',[['Checking in','Checking in'],['At meeting point','At meeting point'],['Need assistance','Need assistance'],['Schedule change','Schedule change']],'Checking in')+body('msg','','Meeting place, time and next contact')+btn('draft','Save draft','primary')+(native?btn('open','SOS & location tools','','sos'):'')+'</section>'+state.messages.map(m=>'<section class="panel"><small>Draft • '+esc(m.who)+'</small><div class="note">'+esc(m.text)+'</div><div class="row">'+btn('shareMsg','Share','',m.id)+btn('copyMsg','Copy','tiny',m.id)+btn('delMsg','Delete','tiny',m.id)+'</div></section>').join('')+btn('guide','Family contact plan','','family');
+ main.innerHTML=title('Check-ins','Save messages on this device. Use the share sheet to choose a recipient. Sending and delivery depend on the app you choose.')+'<section class="panel">'+field('Person or group','who')+select('Status','condition',[['Checking in','Checking in'],['At meeting point','At meeting point'],['Need assistance','Need assistance'],['Schedule change','Schedule change']],'Checking in')+body('msg','','Meeting place, time and next contact')+btn('draft','Save draft','primary')+(native?btn('open','Scan offline check-in','','scan')+btn('open','SOS & location tools','','sos'):'')+'</section>'+state.messages.map(m=>'<section class="panel"><small>'+(m.received?'Scanned • Unverified':'Draft • '+esc(m.who))+'</small><div class="note">'+esc(m.text)+'</div><div class="row">'+btn('shareMsg','Share','',m.id)+(native?btn('qrMsg','QR code','tiny',m.id):'')+btn('copyMsg','Copy','tiny',m.id)+btn('delMsg','Delete','tiny',m.id)+'</div></section>').join('')+btn('guide','Family contact plan','','family');
 };
 actions.draft=()=>{state.messages.unshift({id:uid(),who:get('who').slice(0,90),text:new Date().toLocaleString()+' • '+get('condition')+'\n'+get('msg')});record('Check-in drafted');draw()};
 const message=id=>state.messages.find(m=>m.id===id).text;
@@ -68,3 +68,8 @@ actions.exportData=()=>{let data=JSON.stringify({format:'watchtower-reserve-1',d
 };
 actions.restoreData=()=>pickFile('.json',5500000,buf=>{let obj=JSON.parse(new TextDecoder().decode(buf),(k,v)=>['__proto__','constructor','prototype'].includes(k)?undefined:v);if(obj.format!=='watchtower-reserve-1')throw Error('Choose a WATCHTOWER field kit backup.');let next=checkState(obj.data);if(!confirm('Replace this device’s field kit with the selected backup?'))return;localStorage.setItem(key,JSON.stringify(next));state=next;roads=null;clearRoute();trail.length=0;record('Restored field kit');go('home')});
 
+
+function acceptMessage(value){
+ state.messages.unshift({id:uid(),who:'Scanned',text:value,received:true});record('Scanned check-in saved');go('comms')
+}
+actions.qrMsg=id=>prompt('kit:qr',message(id));

@@ -57,7 +57,7 @@ function searchGuides(q){
  /childbirth|birth|baby (is )?coming|in labo[u]?r|contractions/.test(text)?'birth':
  /\b(gunshot|gun shot|shot|bullet|stabbed|penetrating)\b/.test(text)?'trauma':
  /unresponsive|not breathing|isn t breathing|no pulse|gasping|cpr|stopped breathing|won t wake/.test(text)?(young?'child':'8'):
- /chok|food stuck|can t (speak|cry)/.test(text)?(isBaby?'baby':'11'):
+ /chok|food stuck|can t cry/.test(text)?(isBaby?'baby':'11'):
  /\b(bleed\w*|gash|cut|blood|hemorrhage)\b/.test(text)?'9':
  /\b(scald\w*|burnt|burns|burned)\b/.test(text)?'10':/monoxide|generator|co alarm/.test(text)?'generator':'';
  let query=a(q),docs=books.map(b=>({b,title:a(b.label),keywords:a(b.keys),body:a(b.urgent+' '+b.steps.join(' '))}));
@@ -82,6 +82,12 @@ actions.best=()=>{if(currentQuery){let b=searchGuides(currentQuery)[0];if(b)go('
 actions.guide=id=>go('read',id);
 function diagram(b){
  let [label,sub,paths]=({
+ burns:['Cool the burn','Running water • no ice','M29 52V25H87V44H128Q147 44 147 60V75H122V66H57V52ZM55 25V14M42 14H68M122 86L113 104M136 86L127 104M150 86L141 104M90 119H160'],
+ choke:['Severe choking','Adult or child • repeat','M22 22H67V48H42V66Q75 58 75 92Q75 122 23 113M109 22H154V48H129V66Q162 58 162 92Q162 122 110 113M81 69H101M91 59V79'],
+ food:['Keep doors closed','4 hours • refrigerator','M47 15H126V125H47ZM47 54H126M61 29V41M61 71V86M91 71a19 19 0 1 0 .1 0M91 80V91L101 95'],
+ filter:['Separate containers','Raw and clean water','M12 100V49L24 29H53L64 49V100ZM103 100V49L115 29H144L155 49V100ZM20 67H56M112 67H146M84 27V107'],
+ fire:['Drown, stir, repeat','Check for cold embers','M30 108L144 128M30 128L144 108M71 98Q44 75 73 49L77 68L92 20Q131 81 102 96M112 16L136 45M126 16L146 38'],
+ hygiene:['Wash with soap','Use safe water','M42 127H126V66L108 47H60L42 66ZM68 47V31H100V47M83 31V18H135V29M68 86H100M83 71V101'],
  cpr:['Chest compressions','100–120 per minute','M42 124V72L70 60M134 124V72L106 60M88 22V92M78 81L88 92L98 81M62 100H114M68 108H108'],
  pressure:['Keep pressing','Do not lift to check','M20 98Q46 84 88 94T154 92V118H20ZM60 88V75H118V88ZM89 20V62M76 51L89 63L102 51'],
  cover:['Shelter inside','Away from windows','M20 73L87 19L154 73M38 61V123H138V61M73 123V85H102V123M84 101H92'],
@@ -93,7 +99,7 @@ function diagram(b){
  tent:['Tarp shelter','Keep flames outside','M11 119H164M18 119L66 34L118 119M66 34L126 47L161 119M65 35V119M37 119L65 82L94 119'],
  garden:['Plan spacing','Check your seed packet','M25 109H148M87 108V59Q27 68 26 23Q85 22 87 59Q90 26 144 28Q141 74 87 68'],
  baby:['Infant choking','Back blows + chest thrusts','M22 24H62V54H30L22 93H48Q78 92 62 120H22M112 24H152V54H120L112 93H138Q168 92 152 120H112M78 69H97M87 59V79']
- })[b.id==='10'?'water':b.id==='coldfood'?'food':b.id==='1'?'exit':b.id==='4'?'cover':b.id==='13'?'aid':b.art]||['Follow the steps','Check for danger first','M30 29H141V121H30ZM53 49H118M53 65H119M53 82H92M53 99H108'];
+ })[b.id==='10'?'burns':b.id==='11'?'choke':b.id==='coldfood'?'food':b.id==='1'?'exit':b.id==='4'?'cover':b.id==='13'?'aid':b.art]||['Follow the steps','Check for danger first','M30 29H141V121H30ZM53 49H118M53 65H119M53 82H92M53 99H108'];
  return '<svg role="img" aria-label="'+esc(label+' • '+sub)+'" class="pic" viewBox="0 0 400 145"><g fill="none" stroke="#8cefd0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths+'"/></g><text x="177" y="66" fill="#ddf8ed" font-size="16" font-weight="bold">'+esc(label)+'</text><text x="177" y="91" fill="#a8c2d1" font-size="14">'+esc(sub)+'</text></svg>'
 }
 function source(agency,url){return '<a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(agency)+' ↗</a>'}

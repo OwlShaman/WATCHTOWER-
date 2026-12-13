@@ -18,10 +18,37 @@ public final class ReserveActivity extends GateActivity {
     boolean ready;
     ValueCallback<Uri[]> chooser;
     String backup;
+    androidx.activity.result.ActivityResultLauncher<com.journeyapps.barcodescanner.ScanOptions> scanner;
+    void showCode(String message){
+        if(message.isEmpty()||message.getBytes(StandardCharsets.UTF_8).length>600){notice("Use 600 bytes or fewer for a QR message.");return;}
+        try{
+            com.google.zxing.common.BitMatrix bits=new com.google.zxing.qrcode.QRCodeWriter().encode(
+                "WT-CHECKIN-1\n"+message,com.google.zxing.BarcodeFormat.QR_CODE,650,650,
+                java.util.Collections.singletonMap(com.google.zxing.EncodeHintType.CHARACTER_SET,"UTF-8"));
+            android.graphics.Bitmap bitmap=new com.journeyapps.barcodescanner.BarcodeEncoder().createBitmap(bits);
+            ImageView image=new ImageView(this);image.setAdjustViewBounds(true);
+            image.setImageBitmap(bitmap);image.setContentDescription("Plain text check-in QR code");
+            new android.app.AlertDialog.Builder(this).setTitle("Show to the recipient")
+                .setMessage("Anyone who scans this code can read the message.").setView(image)
+                .setPositiveButton("Done",null).show();
+        }catch(Exception e){notice("Unable to create the code.");}
+    }
+    void readMessage(String value){
+        String prefix="WT-CHECKIN-1\n";
+        if(value==null)return;
+        if(!value.startsWith(prefix)||value.length()>640){notice("This is not a WATCHTOWER check-in.");return;}
+        String text=value.substring(prefix.length()).trim();
+        if(text.isEmpty())return;
+        new android.app.AlertDialog.Builder(this).setTitle("Unverified check-in")
+            .setMessage(text).setNegativeButton("Discard",null)
+            .setPositiveButton("Save locally",(d,w)->browser.evaluateJavascript(
+                "acceptMessage("+org.json.JSONObject.quote(text)+")",null)).show();
+    }
     static final Set<String> FILES=new java.util.HashSet<>(java.util.Arrays.asList(
         "index.html","kit.css","region.js","manual.js","kit.js","garden.js","journal.js","library.js","routes.js","stores.js"));
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
+        scanner=registerForActivityResult(new com.journeyapps.barcodescanner.ScanContract(),r->readMessage(r.getContents()));
         browser=new WebView(this);
         browser.setBackgroundColor(0xff071117);
         browser.setOnApplyWindowInsetsListener((v,i)->{
@@ -78,7 +105,8 @@ public final class ReserveActivity extends GateActivity {
                         backup=value;
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/json").putExtra(Intent.EXTRA_TITLE,"WATCHTOWER-"+java.time.LocalDate.now()+".json"),SAVE);
-                    }else if(message.equals("kit:open"))open(value);
+                    }else if(message.equals("kit:qr"))showCode(value);
+                    else if(message.equals("kit:open"))open(value);
                     else if(message.equals("kit:copy")&&value.length()<12000){
                         getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Field kit",value));
                     }else if(message.equals("kit:share")&&value.length()<12000){
@@ -100,6 +128,10 @@ public final class ReserveActivity extends GateActivity {
     void notice(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     void open(String key){
         switch(key){
+            case "scan":scanner.launch(new com.journeyapps.barcodescanner.ScanOptions()
+                .setDesiredBarcodeFormats("QR_CODE")
+                .setPrompt("Scan a WATCHTOWER check-in").setBeepEnabled(false)
+                .setBarcodeImageEnabled(false).setOrientationLocked(false));break;
             case "exit":finish();break;
             case "sos":startActivity(new Intent(this,CommsActivity.class).putExtra("sos",true));break;
             case "radio":startActivity(new Intent(this,RadioActivity.class));break;

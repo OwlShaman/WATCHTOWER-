@@ -23,7 +23,13 @@ public final class ReleaseSmoke extends Instrumentation {
      android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(v.getWidth(),v.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
      v.draw(new android.graphics.Canvas(image));frame.set(image);
  });
- android.graphics.Bitmap b=frame.get();check(b!=null&&b.getWidth()>0&&b.getHeight()>0,"Screenshot "+name);try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-"+name+".png",Context.MODE_PRIVATE)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode screenshot");}finally{b.recycle();}}
+ android.graphics.Bitmap b=frame.get();
+ if(name.equals("route")){
+    SystemClock.sleep(600);
+    android.graphics.Bitmap actual=getUiAutomation().takeScreenshot();
+    if(actual!=null){b.recycle();b=actual;}
+ }
+ check(b!=null&&b.getWidth()>0&&b.getHeight()>0,"Screenshot "+name);try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-"+name+".png",Context.MODE_PRIVATE)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode screenshot");}finally{b.recycle();}}
  String script(ReserveActivity kit,String code)throws Exception{
     java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
     AtomicReference<String> value=new AtomicReference<>();
@@ -208,7 +214,10 @@ public final class ReleaseSmoke extends Instrumentation {
  script(kit,"go('routes')");
  waitKit(kit,"!!roads && roads.lines.length>12000");
  check("true".equals(script(kit,"origin=[-123.101,44.051];finish=[-123.087,44.055];path=trace(roads.lines,origin,finish,[]);draw();path.length>1000")),"Lane route");
+ waitKit(kit,"(()=>{let c=document.querySelector('#road'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,total=0;for(let i=0;i<d.length;i+=4)if(d[i+1]>68)total++;return total>4000})()");
  capture("route");
+ check("true".equals(script(kit,"go('comms');acceptMessage('<b>Plain only</b>');document.querySelector('main .note').textContent==='<b>Plain only</b>'&&!document.querySelector('main .note b')")),"Check-in contents must stay plain text");
+ check("true".equals(script(kit,"checkState(JSON.parse(localStorage.getItem(key))).beds.length===1")),"Restore validation");
  android.util.Log.i("PreviewFeeds","Reserve coverage "+script(kit,"[sites.forests.length,listings.length,roads.lines.length,recipes.length,books.length]"));
  ui(kit::finish);
  ui(main::finish);result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_PASS\n");finish(Activity.RESULT_OK,result);

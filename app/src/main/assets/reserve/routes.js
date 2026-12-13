@@ -104,10 +104,21 @@ function classify(k){return /hospital|pharmacy|clinic|doctors/.test(k)?'medical'
 const listings=sites.services.map(([k,n,lat,lon,id])=>({k:classify(k),name:n||k.replaceAll('_',' '),lat,lon,id,status:'Unverified',note:k.replaceAll('_',' '),source:true}));
 const avoidList=()=>state.spots.filter(s=>s.k==='avoid');
 function pins(){return [...listings.filter(s=>!state.spots.some(x=>x.id===s.id)),...state.spots]}
+// Cache envelopes so panning never repaints the whole country at street scale.
+let outlines;
+function forestBounds(){
+ if(outlines)return outlines;
+ outlines=sites.forests.map(([name,rings])=>{
+   let x1=180,x2=-180,y1=90,y2=-90;
+   for(let ring of rings)for(let [x,y] of ring){x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
+   return {name,rings,x1,x2,y1,y2}
+ });
+ return outlines;
+}
 function paintRoad(){
  let c=$('#road');if(!c||page!=='routes')return;
  let w=c.clientWidth,h=c.clientHeight,d=Math.min(2,devicePixelRatio||1);if(!w||!h)return;
- c.width=w*d;c.height=h*d;let ctx=c.getContext('2d');ctx.scale(d,d);
+ c.width=w*d;c.height=h*d;let ctx=c.getContext('2d',{alpha:false,willReadFrequently:true});ctx.scale(d,d);
  let m=view.z*.001,sy=m*111195,sx=sy*factor(view.y),C=x=>w/2+(x-view.x)*sx,R=y=>h/2+(view.y-y)*sy,labels=[],occupied=[];
  ctx.fillStyle='#071c28';ctx.fillRect(0,0,w,h);ctx.lineWidth=.7;ctx.strokeStyle='#12303f';
  for(let j=0;j<Math.max(w,h);j+=55){ctx.beginPath();ctx.moveTo(j,0);ctx.lineTo(j,h);ctx.moveTo(0,j);ctx.lineTo(w,j);ctx.stroke()}
@@ -116,7 +127,8 @@ function paintRoad(){
    if(!force&&(x<5||x+a>w-6||y<17||y>h-23||occupied.some(r=>x<r[1]+7&&x+a>r[0]-7&&Math.abs(r[2]-y)<20)))return;
    occupied.push([x,x+a,y]);ctx.lineWidth=3;ctx.strokeStyle='#05151f';ctx.strokeText(str,x,y);ctx.fillStyle=col;ctx.fillText(str,x,y)
  }
- if(features.forests!==false)for(let [name,rings] of sites.forests){
+ if(features.forests!==false)for(let {name,rings,x1,x2,y1,y2} of forestBounds()){
+    if(C(x2)<0||C(x1)>w||R(y1)<0||R(y2)>h)continue;
     let visible=false,x=0,y=0,n=0;ctx.beginPath();
     for(let ring of rings){if(!ring.length)continue;let t=C(ring[0][0]),r=R(ring[0][1]);ctx.moveTo(t,r);for(let p of ring){let a=C(p[0]),b=R(p[1]);if(a>=0&&a<w&&b>=0&&b<h)visible=true;ctx.lineTo(a,b);x+=a;y+=b;n++}ctx.closePath()}
     ctx.fillStyle='#21544492';ctx.strokeStyle='#60b991aa';ctx.lineWidth=1;ctx.fill('evenodd');ctx.stroke();if(visible&&n)labels.push([name,x/n,y/n,'#91deb0'])
@@ -132,6 +144,7 @@ function paintRoad(){
  if(path){ctx.strokeStyle='#8ff8d3';ctx.lineWidth=4;ctx.beginPath();path.list.forEach(([x,y],i)=>i?ctx.lineTo(C(x),R(y)):ctx.moveTo(C(x),R(y)));ctx.stroke()}
  let marks=pins().filter(p=>features[p.k]!==false||p.k==='avoid');c.marks=[];
  for(let p of marks){
+   if(p.source&&view.z<6)continue;
    let x=C(p.lon),y=R(p.lat),avoid=p.k==='avoid',color=categories[p.k][1];if(avoid){ctx.beginPath();ctx.arc(x,y,p.radius*m,0,Math.PI*2);ctx.fillStyle='#ff715c33';ctx.fill();ctx.lineWidth=1.8;ctx.strokeStyle=color;ctx.stroke()}
    if(x<0||x>w||y<0||y>h)continue;
    ctx.beginPath();ctx.arc(x,y,p.source?4:6,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#09202f';ctx.lineWidth=1.5;ctx.stroke();c.marks.push({p,x,y});
@@ -163,6 +176,11 @@ function place(pt,existing){
  actions.deleteSpot=()=>{if(confirm('Remove this local mark?')){state.spots=state.spots.filter(s=>s.id!==i.id);path=null;save();closeBox();draw()}};
  actions.useA=()=>{origin=[i.lon,i.lat];mode='finish';closeBox();path=null;draw()};actions.useB=()=>{finish=[i.lon,i.lat];mode='view';closeBox();path=null;draw()}
 }
+actions.forest=()=>{
+ modal('National forests',field('Search by name','forestQ','','search','placeholder="Willamette"')+'<small>USFS administrative areas. Verify access and current restrictions separately.</small><div id="forestRows" class="list"></div>');
+ let filter=()=>{$('#forestRows').innerHTML=forestBounds().map((f,i)=>[f,i]).filter(([f])=>f.name.toLowerCase().includes(get('forestQ').toLowerCase())).map(([f,i])=>btn('toForest',esc(f.name),'tiny',i)).join('')||'<p>No match in the stored data.</p>'};filter();$('#forestQ').oninput=filter
+};
+actions.toForest=i=>{let f=forestBounds()[i];if(!f)return;closeBox();let y=(f.y1+f.y2)/2;features.forests=true;view={x:(f.x1+f.x2)/2,y,z:Math.max(.008,Math.min(40,.82*Math.min($('#road').clientWidth/((f.x2-f.x1)*111.195*factor(y)),$('#road').clientHeight/((f.y2-f.y1)*111.195))))};paintRoad();$('#road').scrollIntoView({block:'center'})};
 function countyName(k){return sites.counties.find(c=>c[0]===k)?.[1]||k}
 async function loadRoads(code,custom=null){
  let token=++openIndex;try{
@@ -197,7 +215,7 @@ actions.trip=id=>{let t=state.trips.find(t=>t.id===id);if(t.code!==state.county)
 actions.layer=k=>{features[k]=features[k]===false;draw()};
 actions.focusMark=id=>{let p=pins().find(p=>p.id===id);view={x:p.lon,y:p.lat,z:110};paintRoad();$('#road').scrollIntoView({block:'center'});place(null,p)};
 views.routes=()=>{
- main.innerHTML='<div class="row between"><div class="grow"><h2>'+esc(countyName(state.county))+'</h2><small id="loading">'+(roads?num(roads.lines.length)+' road lines • 2025':'Reading county data…')+'</small></div>'+btn('packs','Maps ↓','tiny')+'</div><div class="chipbar">'+Object.entries({view:'Explore',pin:'+ Place',avoid:'Avoid',start:'A Start',finish:'B End'}).map(([k,t])=>btn('mode',t,mode===k?'on':'',k)).join('')+'</div><div class="mapBox"><canvas id="road" aria-label="Offline county road reference"></canvas><div class="overlay">'+btn('zoom','+','','in')+btn('zoom','−','','out')+btn('center','⌂')+'</div></div><small id="coords"></small><small>US Census TIGER/Line • USFS administrative boundaries • '+source('© OpenStreetMap contributors (ODbL)','https://www.openstreetmap.org/copyright')+' • '+esc(sites.date||'')+'</small><div class="row">'+btn('compute','Plan around marks','primary grow')+btn('clearPath','Clear route')+'</div><div id="pathInfo" class="stack compact">'+(path?'<b class="mint">'+num(path.length/1609.344,2)+' mi on mapped lines</b><small>Gaps to A and B • '+path.snap.map(n=>num(n,0)+' m').join(' / ')+'</small><details><summary>Road names</summary>'+esc(path.names.join(' → '))+'</details>'+btn('saveTrip','Save endpoints'):esc({start:'Tap a starting point.',finish:'Tap your destination.',avoid:'Tap the center of the area to avoid.',pin:'Tap to save a place.',view:'Drag to move. Tap places for status and notes.'}[mode]))+'</div><div class="callout">Planning sketch only. Local and secondary road lines can be disconnected or inaccessible. One-way rules, bridges, closures and live hazards are not verified. Only your avoid circles exclude roads. Confirm access before travel.</div><section class="panel"><h2>Layers</h2><div class="row">'+Object.entries(categories).filter(([k])=>k!=='avoid').map(([k,v])=>btn('layer','<span style="color:'+v[1]+'">●</span> '+v[0],'tiny '+(features[k]===false?'':'on'),k)).join('')+btn('layer','Forest outlines','tiny '+(features.forests===false?'':'on'),'forests')+'</div><small>'+num(sites.forests.length)+' USFS administrative areas • '+listings.length+' Eugene–Springfield service listings. Listings have no confirmed operating status. Forest outlines do not establish public access.</small>'+field('Search saved places & listings','placeQ','','search')+'<div class="list" id="marks"></div></section>'+state.trips.map(t=>row('routes',t.name,countyName(t.code)+' • recalculate using current marks','trip',t.id)).join('')+(native?btn('open','Forest Service trails & downloaded topo maps','','field'):'');
+ main.innerHTML='<div class="row between"><div class="grow"><h2>'+esc(countyName(state.county))+'</h2><small id="loading">'+(roads?num(roads.lines.length)+' road lines • 2025':'Reading county data…')+'</small></div>'+btn('forest','Forests','tiny')+btn('packs','Maps ↓','tiny')+'</div><div class="chipbar">'+Object.entries({view:'Explore',pin:'+ Place',avoid:'Avoid',start:'A Start',finish:'B End'}).map(([k,t])=>btn('mode',t,mode===k?'on':'',k)).join('')+'</div><div class="mapBox"><canvas id="road" aria-label="Offline county road reference"></canvas><div class="overlay">'+btn('zoom','+','','in')+btn('zoom','−','','out')+btn('center','⌂')+'</div></div><small id="coords"></small><small>US Census TIGER/Line • USFS administrative boundaries • '+source('© OpenStreetMap contributors (ODbL)','https://www.openstreetmap.org/copyright')+' • '+esc(sites.date||'')+'</small><div class="row">'+btn('compute','Plan around marks','primary grow')+btn('clearPath','Clear route')+'</div><div id="pathInfo" class="stack compact">'+(path?'<b class="mint">'+num(path.length/1609.344,2)+' mi on mapped lines</b><small>Gaps to A and B • '+path.snap.map(n=>num(n,0)+' m').join(' / ')+'</small><details><summary>Road names</summary>'+esc(path.names.join(' → '))+'</details>'+btn('saveTrip','Save endpoints'):esc({start:'Tap a starting point.',finish:'Tap your destination.',avoid:'Tap the center of the area to avoid.',pin:'Tap to save a place.',view:'Drag to move. Tap places for status and notes.'}[mode]))+'</div><div class="callout">Planning sketch only. Local and secondary road lines can be disconnected or inaccessible. One-way rules, bridges, closures and live hazards are not verified. Only your avoid circles exclude roads. Confirm access before travel.</div><section class="panel"><h2>Layers</h2><div class="row">'+Object.entries(categories).filter(([k])=>k!=='avoid').map(([k,v])=>btn('layer','<span style="color:'+v[1]+'">●</span> '+v[0],'tiny '+(features[k]===false?'':'on'),k)).join('')+btn('layer','Forest outlines','tiny '+(features.forests===false?'':'on'),'forests')+'</div><small>'+num(sites.forests.length)+' USFS administrative areas • '+listings.length+' Eugene–Springfield service listings. Listings have no confirmed operating status. Forest outlines do not establish public access.</small>'+field('Search saved places & listings','placeQ','','search')+'<div class="list" id="marks"></div></section>'+state.trips.map(t=>row('routes',t.name,countyName(t.code)+' • recalculate using current marks','trip',t.id)).join('')+(native?btn('open','Forest Service trails & downloaded topo maps','','field'):'');
  let filter=()=>{$('#marks').innerHTML=pins().filter(p=>(p.name+' '+p.k+' '+p.note).toLowerCase().includes(get('placeQ').toLowerCase())).slice(0,18).map(p=>row('routes',p.name,p.status+(p.k==='avoid'?' • '+p.radius+' m':'')+(p.time?' • '+new Date(p.time).toLocaleDateString():''),'focusMark',p.id)).join('')};
  $('#placeQ').oninput=filter;filter();mapInput();if(!roads)loadRoads(state.county)
 };
