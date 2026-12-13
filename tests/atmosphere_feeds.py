@@ -13,12 +13,13 @@ FIRE="https://services3.arcgis.com/T4QMspbfLg3qTGWY/ArcGIS/rest/services/WFIGS_I
 STATIONS="https://aviationweather.gov/api/data/metar"
 WIND="https://api.open-meteo.com/v1/forecast"
 
-def parameters():
+def parameters(n):
     lat,lon=[],[]
-    for j in range(7):
-        def hour(i):
-            lon.append(f"{-129+i*2:.4f}")
-            lat.append(f"{math.degrees(math.atan(math.sinh(math.radians(55-j*2)))):.4f}")
+    for j in range(n):
+        for i in range(n):
+            lon.append(f"{-129+i*12/(n-1):.4f}")
+            lat.append(f"{math.degrees(math.atan(math.sinh(math.radians(55-j*12/(n-1))))):.4f}")
+    assert len(lat)==len(lon)==n*n
     return ",".join(lat),",".join(lon)
 
 def check(fetch,stage):
@@ -26,12 +27,17 @@ def check(fetch,stage):
         name,raw=fetch((key,url+"?"+urllib.parse.urlencode(args,safe=",")))
         if not raw:raise ValueError("No response")
         return raw
-    def wind():
-        lat,lon=parameters()
+    def grid(n):
+        lat,lon=parameters(n)
         raw=get("wind",WIND,dict(latitude=lat,longitude=lon,hourly="wind_speed_10m,wind_direction_10m,wind_gusts_10m",forecast_hours=9,past_hours=1,wind_speed_unit="mph",timeformat="unixtime",timezone="GMT"))
         obj=json.loads(raw)
         print("Flow check wind",len(obj),obj[0]["hourly"]["time"][:3],obj[0]["hourly_units"])
         stage("wind",raw)
+    def wind():
+        try:grid(7)
+        except ValueError as exc:
+            if "429" in str(exc):raise
+            grid(3)
     def stations():
         raw=get("stations",STATIONS,dict(format="json",bbox="39,-129,50,-117"))
         obj=json.loads(raw)

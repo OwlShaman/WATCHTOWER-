@@ -6,7 +6,7 @@ Use **Map → Wind** for a regional wind field, **Smoke** for forecast or observ
 
 | Layer | Source and meaning | Check interval on an open map |
 | --- | --- | --- |
-| Wind | [Open-Meteo](https://open-meteo.com/) model, 10 m winds, gusts and forecast hours. Regional 7 × 7 grid. Direction is interpolated by vector components, and arrows travel downwind. | 15 min |
+| Wind | [Open-Meteo](https://open-meteo.com/) model, 10 m winds, gusts and forecast hours. Regional 7 × 7 grid with a labeled 3 × 3 fallback for shorter requests. Direction is interpolated by vector components, and arrows travel downwind. | 15 min |
 | Stations | [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/) METAR wind reports in the region. White speeds in mph appear at +0h and expire after 90 minutes. | 2 min |
 | Smoke forecast | [Environment and Climate Change Canada GeoMet](https://eccc-msc.github.io/open-data/msc-data/nwp_raqdps/readme_raqdps-geomet_en/), RAQDPS surface PM2.5 wildfire smoke plume. Available time slices only. | 10 min |
 | Smoke history | [NOAA HMS](https://www.ospo.noaa.gov/products/land/hms.html) satellite analysis. Only observed windows are displayed. Consecutive hours can share an outline. Missing observations are skipped. | 15 min |

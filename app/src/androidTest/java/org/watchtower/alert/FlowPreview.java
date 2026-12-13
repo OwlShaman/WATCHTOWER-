@@ -31,7 +31,22 @@ final class FlowPreview {
         assertThat(SmokeFrame.catalog(sample).available(then+HOUR)&&!SmokeFrame.catalog(sample).available(then+4*HOUR),"Forecast validity");
         String wind=PreviewFeeds.read(c,"wind"),obs=PreviewFeeds.read(c,"stations"),fires=PreviewFeeds.read(c,"perimeters"),hms=PreviewFeeds.read(c,"plumes"),meta=PreviewFeeds.read(c,"smoketimes");
         if(wind!=null){
-            fields=FlowFeeds.wind(wind);assertThat(fields.size()>=7,"Forecast horizon");
+            org.json.JSONArray all=new org.json.JSONArray(wind);
+            int side=all.length()==9?3:7;
+            long valid=all.getJSONObject(0).getJSONObject("hourly").getJSONArray("time").getLong(1)*1000L;
+            fields=FlowFeeds.wind(wind,side,valid);assertThat(fields.size()>=7,"Forecast horizon");
+            org.json.JSONArray smaller=new org.json.JSONArray();
+            for(int y=0;y<side;y+=(side-1)/2)for(int x=0;x<side;x+=(side-1)/2)smaller.put(all.get(y*side+x));
+            Map<Long,Grid> coarse=FlowFeeds.loadWind(n->{
+                if(n==7)throw new IOException("HTTP 400");
+                return smaller.toString();
+            },valid);
+            assertThat(coarse.get(valid).N==3,"Recover from large request rejection");
+            try{
+                FlowFeeds.loadWind(n->{assertThat(n==7,"No fallback on throttling");throw new IOException("HTTP 429");},valid);
+                throw new AssertionError("Rate limit must stop");
+            }catch(IOException expected){}
+            Log.i("PreviewFeeds","FlowTest wind fallback passed");
             Log.i("PreviewFeeds","FlowTest wind "+fields.size());
         }
         if(obs!=null){observations=FlowFeeds.stations(obs,now);Log.i("PreviewFeeds","FlowTest stations "+observations.size());}

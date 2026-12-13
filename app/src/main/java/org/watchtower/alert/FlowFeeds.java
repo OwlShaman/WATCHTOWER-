@@ -14,18 +14,28 @@ final class FlowFeeds {
     static final String FIRE="https://services3.arcgis.com/T4QMspbfLg3qTGWY/ArcGIS/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query";
 
     static String get(String url)throws Exception{return new String(FieldData.bytes(url,2500000),StandardCharsets.UTF_8);}
-    static String windUrl(Box b){
+    interface WindReader {String read(int n)throws Exception;}
+    static Map<Long,Grid> loadWind(WindReader reader,long hour)throws Exception{
+        try{return wind(reader.read(Grid.FULL),Grid.FULL,hour);}
+        catch(IOException e){
+            String message=String.valueOf(e.getMessage());
+            if(message.startsWith("HTTP ")&&!message.equals("HTTP 400")&&!message.equals("HTTP 414")&&!message.startsWith("HTTP 5"))throw e;
+            if(Thread.currentThread().isInterrupted())throw e;
+            return wind(reader.read(Grid.COARSE),Grid.COARSE,hour);
+        }
+    }
+    static String windUrl(Box b,int n){
         StringBuilder lon=new StringBuilder(),lat=new StringBuilder();
-        for(int y=0;y<Grid.N;y++)for(int x=0;x<Grid.N;x++){
+        for(int y=0;y<n;y++)for(int x=0;x<n;x++){
             if(lat.length()!=0){lat.append(",");lon.append(",");}
-            lat.append(String.format(Locale.US,"%.4f",latitude(b.cy+b.span*(y/(Grid.N-1.0)-.5))));
-            lon.append(String.format(Locale.US,"%.4f",wrap(b.cx+b.span*(x/(Grid.N-1.0)-.5))));
+            lat.append(String.format(Locale.US,"%.4f",latitude(b.cy+b.span*(y/(n-1.0)-.5))));
+            lon.append(String.format(Locale.US,"%.4f",wrap(b.cx+b.span*(x/(n-1.0)-.5))));
         }
         return WIND+"?latitude="+lat+"&longitude="+lon+"&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&forecast_hours=9&past_hours=1&wind_speed_unit=mph&timeformat=unixtime&timezone=GMT";
     }
-    static Map<Long,Grid> wind(String raw)throws Exception{
+    static Map<Long,Grid> wind(String raw,int n,long hour)throws Exception{
         JSONArray cells=new JSONArray(raw);
-        if(cells.length()!=Grid.N*Grid.N)throw new IOException("Incomplete wind grid");
+        if(cells.length()!=n*n)throw new IOException("Incomplete wind grid");
         Map<Long,Grid> fields=new TreeMap<>();
         for(int i=0;i<cells.length();i++){
             JSONObject cell=cells.getJSONObject(i),data=cell.getJSONObject("hourly"),units=cell.getJSONObject("hourly_units");
@@ -35,10 +45,11 @@ final class FlowFeeds {
                 long time=times.getLong(k)*1000;
                 if(time!=hour(time)||time<=0)continue;
                 Grid g=fields.get(time);
-                if(g==null){g=new Grid(time);fields.put(time,g);}
+                if(g==null){g=new Grid(time,n);fields.put(time,g);}
                 g.put(i,speed.optDouble(k),from.optDouble(k),gust.optDouble(k));
             }
         }
+        if(!fields.containsKey(hour))throw new IOException("Current wind hour missing");
         return fields;
     }
     static class Station {

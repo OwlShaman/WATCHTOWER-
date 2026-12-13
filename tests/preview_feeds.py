@@ -36,6 +36,9 @@ def fetch(item):
             if item is not None: print("Public recall date and link",item.findtext("pubDate"),(item.findtext("link") or "")[:30])
         return name,data
     except (ValueError,OSError,urllib.error.URLError) as e:
+        if name=="wind" and isinstance(e,urllib.error.HTTPError):
+            print("Wind response",e.code,e.read(220))
+            if e.code==429:raise ValueError("HTTP 429")
         print(name,"preview unavailable",str(e)[:120])
         return name,None
 

@@ -201,11 +201,10 @@ final class AirLayers {
     void request(int id){
         Box b=box;long t=base;
         switch(id){
-            case WIND:run(id,()->{
-                Map<Long,FlowMath.Grid> data=FlowFeeds.wind(FlowFeeds.get(FlowFeeds.windUrl(b)));
-                if(!data.containsKey(t))throw new java.io.IOException();
-                return data;
-            },r->grids=r);break;
+            case WIND:run(id,()->FlowFeeds.loadWind(n->{
+                if(Thread.currentThread().isInterrupted()||!NetMode.bulk(a))throw new InterruptedException();
+                return FlowFeeds.get(FlowFeeds.windUrl(b,n));
+            },t),r->grids=r);break;
             case OBS:run(id,()->FlowFeeds.stations(FlowFeeds.get(FlowFeeds.stationUrl(b)),System.currentTimeMillis()),r->stations=r);break;
             case FIRE:run(id,()->FlowFeeds.fires(FlowFeeds.get(FlowFeeds.fireUrl(b))),r->borders=r);break;
             case SMOKE:requestSmoke(b,t);break;
@@ -283,6 +282,7 @@ final class AirLayers {
             if(ready){
                 msg.append(mid.speed()<.5?"":"From ").append(describe(mid));
                 if(Double.isFinite(mid.gust))msg.append(String.format(Locale.US,"   ·   Gust %.0f",mid.gust));
+                if(g.N==FlowMath.Grid.COARSE)msg.append("  ·  coarse");
                 if(states[WIND]!=null||!NetMode.bulk(a))msg.append("  ·  saved");
             }else msg.append(state(WIND));
             if(offset==0){
@@ -353,7 +353,7 @@ final class AirLayers {
     void details(){
         StringBuilder text=new StringBuilder();
         text.append(historyMode?"Satellite hour ":"Forecast valid ").append(stamp(historyMode?historyTime():valid())).append(". The slider changes wind and smoke together. +0h starts at the current clock hour.\n\n");
-        text.append("WIND   ·   Open-Meteo\nThe center estimate uses a 7 × 7 regional model grid, 10 m above ground. The bearing is where wind comes from. Arrows travel downwind. Streak speed is illustrative. Tap a point for its interpolated forecast.\n");
+        text.append("WIND   ·   Open-Meteo\nThe center estimate uses a 7 × 7 regional grid of model winds 10 m above ground. Coarse means a 3 × 3 backup grid is in use. The bearing is where wind comes from. Arrows travel downwind. Streak speed is illustrative. Tap a point for its interpolated forecast.\n");
         text.append("Blue under 8 mph, mint 8–15, yellow 16–24, orange 25–39, pink 40+.\n");
         text.append("White labels show measured station speeds in mph. NOAA METAR observations up to 90 minutes old appear only at +0h. Stations can differ from local conditions.\n");
         if(wind)text.append("Wind checked ").append(stamp(success[WIND])).append(" · Stations ").append(stamp(success[OBS])).append("\n");

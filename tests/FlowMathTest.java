@@ -11,6 +11,9 @@ public class FlowMathTest {
         g.put(0,10,350,16);g.put(1,10,10,14);test(g.sample(1.0/12,0,v)&&v.y>9.8&&v.gust==15,"circular mean");
         test(!g.sample(1.1,0,v),"no extrapolation");
         g.put(6,Double.NaN,3,4);test(!g.sample(1,0,v),"invalid observation");
+        FlowMath.Grid small=new FlowMath.Grid(0,3);
+        for(int i=0;i<9;i++)small.put(i,10+i,270,25);
+        test(small.sample(.5,.5,v)&&v.speed()==14&&small.sample(.75,.75,v)&&v.speed()==16,"coarse field centers and edges");
         FlowMath.Box b=new FlowMath.Box(179,-45,12);
         test(b.wraps()&&Math.abs(b.u(-179)-2.0/3)<.000001&&b.fits(-179,-45,7,7),"date line");
         test(!b.fits(120,-40,7,7)&&!b.fits(179,-45,1,1),"reject unrelated viewport or wrong scale");

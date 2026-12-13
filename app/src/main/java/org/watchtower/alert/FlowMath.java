@@ -35,11 +35,17 @@ final class FlowMath {
         double from(){return speed()<.25?Double.NaN:(Math.toDegrees(Math.atan2(-x,y))+360)%360;}
     }
     static final class Grid {
-        static final int N=7;
-        final double[] x=new double[N*N],y=new double[N*N],gust=new double[N*N];
-        final boolean[] valid=new boolean[N*N];
+        static final int FULL=7,COARSE=3;
+        final int N;
+        final double[] x,y,gust;
+        final boolean[] valid;
         final long time;
-        Grid(long t){time=t;}
+        Grid(long t){this(t,FULL);}
+        Grid(long t,int n){
+            if(n!=FULL&&n!=COARSE)throw new IllegalArgumentException("Unknown forecast grid");
+            time=t;N=n;
+            x=new double[n*n];y=new double[n*n];gust=new double[n*n];valid=new boolean[n*n];
+        }
         void put(int i,double mph,double from,double gustMph){
             if(i<0||i>=N*N||!Double.isFinite(mph)||mph<0||mph>300||(!Double.isFinite(from)||from<0||from>360)&&mph>0)return;
             double a=Math.toRadians(mph==0?0:from);
