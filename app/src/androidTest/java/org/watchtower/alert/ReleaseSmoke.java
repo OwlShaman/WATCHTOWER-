@@ -11,10 +11,19 @@ public final class ReleaseSmoke extends Instrumentation {
  @Override public void onCreate(Bundle b){super.onCreate(b);start();}
  void check(boolean condition,String name){if(!condition)throw new AssertionError(name);}
  void ui(Runnable r){AtomicReference<Throwable> error=new AtomicReference<>();runOnMainSync(()->{try{r.run();}catch(Throwable t){error.set(t);}});if(error.get()!=null)throw new AssertionError(error.get());waitForIdleSync();}
- Activity launch(Class<? extends Activity> cls){Intent i=new Intent(getTargetContext(),cls);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);Activity a=startActivitySync(i);waitForIdleSync();return a;}
+ Activity visibleScreen;
+ Activity launch(Class<? extends Activity> cls){Intent i=new Intent(getTargetContext(),cls);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);Activity a=startActivitySync(i);waitForIdleSync();visibleScreen=a;return a;}
  View find(View v,String label){if(v instanceof TextView&&label.contentEquals(((TextView)v).getText()))return v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View hit=find(g.getChildAt(i),label);if(hit!=null)return hit;}}return null;}
  void click(View v,String label){View hit=find(v,label);check(hit!=null,"Missing control: "+label);check(hit.performClick(),"Click failed: "+label);}
- void capture(String name)throws Exception{waitForIdleSync();SystemClock.sleep(420);android.graphics.Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()>0&&b.getHeight()>0,"Screenshot "+name);try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-"+name+".png",Context.MODE_PRIVATE)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode screenshot");}finally{b.recycle();}}
+ void capture(String name)throws Exception{waitForIdleSync();SystemClock.sleep(420);AtomicReference<android.graphics.Bitmap> frame=new AtomicReference<>();
+ ui(()->{
+     Window window=visibleScreen.getWindow();
+     check((window.getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)==0,"Capture permitted");
+     View v=window.getDecorView();
+     android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(v.getWidth(),v.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+     v.draw(new android.graphics.Canvas(image));frame.set(image);
+ });
+ android.graphics.Bitmap b=frame.get();check(b!=null&&b.getWidth()>0&&b.getHeight()>0,"Screenshot "+name);try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-"+name+".png",Context.MODE_PRIVATE)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode screenshot");}finally{b.recycle();}}
  @Override public void onStart(){Bundle result=new Bundle();try{
  Context ctx=getTargetContext();check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
  check(!new PasscodeStore(ctx).configured()&&!Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Requires clean disposable emulator data");
@@ -34,7 +43,7 @@ public final class ReleaseSmoke extends Instrumentation {
  });
  capture("regional");
  ui(()->{
-    check(ctx.getPackageName().equals("org.watchtower.alert.atlas"),"Isolated Atlas preview");
+    check(ctx.getPackageName().equals("org.watchtower.alert.pulse"),"Isolated Pulse preview");
     check(main.map.cities.size()>7000,"Expanded offline gazetteer");
     java.util.List<WorldMap.City> hits=main.map.atlas.search("Eugene");
     check(!hits.isEmpty()&&hits.get(0).region.contains("Oregon"),"Eugene in offline search");
@@ -43,7 +52,7 @@ public final class ReleaseSmoke extends Instrumentation {
  });
  SystemClock.sleep(850);capture("oregon");
  ui(()->main.map.setDetail(1));
- ui(()->{main.map.world();main.show("History");check(main.newsDesk.chips.size()==7,"News topics");main.newsDesk.chips.get(1).performClick();check(main.newsDesk.topic==1,"News filtering");main.newsDesk.chips.get(0).performClick();});
+ ui(()->{main.map.world();main.show("History");check(main.newsDesk.chips.size()==11,"News topics");main.newsDesk.chips.get(1).performClick();check(main.newsDesk.topic==1,"News filtering");main.newsDesk.chips.get(0).performClick();});
  capture("intel");
  ui(()->main.show("Settings"));capture("settings");ui(()->main.show("Home"));
  ui(()->{Engine.prefs(ctx).edit().putBoolean("protect_screens",true).commit();main.applyScreenProtection();check((main.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0,"Optional screenshot protection");Engine.prefs(ctx).edit().putBoolean("protect_screens",false).commit();main.applyScreenProtection();});
@@ -83,15 +92,37 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONObject fire=new JSONObject().put("category","Fires").put("lat",45).put("lon",-120).put("observed",now.minusSeconds(60).toString());check(WatchPolicy.nearby(fire,"NASA global natural events","45,-120",now)&&!WatchPolicy.nearby(fire,"NASA global natural events","0,0",now),"Nearby wildfire radius");
  check(!WatchPolicy.due(100000,90000,60000)&&WatchPolicy.due(150000,90000,60000),"Source refresh throttling");
  android.graphics.Bitmap black=android.graphics.Bitmap.createBitmap(256,256,android.graphics.Bitmap.Config.ARGB_8888);black.eraseColor(android.graphics.Color.BLACK);check(DetailTiles.usableSatellite(black)==null,"Reject blank satellite tile");black.setPixel(0,0,android.graphics.Color.WHITE);check(DetailTiles.usableSatellite(black)==null,"Reject almost entirely blank tile");for(int x=0;x<30;x++)for(int y=0;y<30;y++)black.setPixel(x,y,android.graphics.Color.WHITE);android.graphics.Bitmap visible=DetailTiles.usableSatellite(black);check(visible!=null&&android.graphics.Color.alpha(visible.getPixel(100,100))==0&&visible.getPixel(0,0)==android.graphics.Color.WHITE,"Preserve useful satellite pixels and reveal base beneath gaps");black.recycle();visible.recycle();
+ visibleScreen=main;
+ JSONObject publication=new JSONObject().put("Title","Test report").put("Summary","Advisory").put("PublicationDate",now.toString()).put("UrlName","test-report");
+ JSONObject envelope=new JSONObject().put("value",new JSONArray().put(publication));
+ JSONArray health=Bulletins.readWho(envelope.toString(),now);
+ check(health.length()==1&&!WatchPolicy.nearby(health.getJSONObject(0),Bulletins.WHO,"0,0",now),"WHO advisory isolation");
+ check(Bulletins.readWho(envelope.toString(),now.plusSeconds(32L*86400)).length()==0,"Old bulletins removed");
+ check(Bulletins.readCpsc(rss.replace("example.org","www.cpsc.gov"),now).length()==2,"Consumer notices");
+ JSONObject cap=new JSONObject().put("status","Actual").put("messageType","Alert").put("expires",now.plusSeconds(900).toString()).put("event","Civil Danger Warning").put("instruction","Official text").put("areaDesc","Example county");
+ JSONObject warning=new JSONObject().put("features",new JSONArray().put(new JSONObject().put("properties",cap)));
+ JSONObject localItem=Engine.readNws(warning,now).getJSONObject(0);
+ check("Civil Danger Warning".equals(localItem.getString("title"))&&"Example county".equals(localItem.getString("area"))&&localItem.optBoolean("notify"),"Local CAP type and instructions preserved");
+ cap.put("status","Test");check(Engine.readNws(warning,now).length()==0,"Ignore CAP tests");
+ JSONObject first=NewsIntel.article("Mass shooting reported","Test only","https://example.org/one","Test",Instant.now(),false);
+ JSONObject second=NewsIntel.article("Hospital ransomware outage","Test only","https://example.org/two","Test",Instant.now(),false);
+ JSONObject expired=NewsIntel.article("Chemical spill","Test only","https://example.org/old","Test",Instant.now().minusSeconds(200000),false);
+ JSONObject batch=new JSONObject().put("checked",Instant.now().toString()).put("items",new JSONArray().put(first).put(second).put(expired));
+ ui(()->{main.show("Home");main.newsDesk.update(batch);
+    check(main.newsDesk.stories.size()==2,"Expire old news");
+    String was=main.newsDesk.headline.getText().toString();main.newsDesk.advance();
+    check(!was.contentEquals(main.newsDesk.headline.getText()),"Home advances without a query");
+ });
  PreviewFeeds.load(ctx);
+ ui(()->{main.show("Home");main.map.world();main.render();});
+ capture("populated");
  ui(()->{main.render();main.show("Map");main.map.world();});
  capture("reports");
  ui(()->main.show("History"));
  capture("news");
  ui(()->{
-    main.newsDesk.search.setText("zzzzzzzzzzzz");
-    check(main.newsDesk.list.getChildCount()==1,"No hits message");
-    main.newsDesk.search.setText("");
+    main.newsDesk.bulletins.performClick();check(main.newsDesk.official,"Open direct agency notices");
+    main.newsDesk.bulletins.performClick();check(!main.newsDesk.official,"Return to news");
     main.newsDesk.order.performClick();check(main.newsDesk.latest,"Change news sort");
     main.newsDesk.health.performClick();check(main.newsDesk.sources.getVisibility()==View.VISIBLE,"Source detail");
  });

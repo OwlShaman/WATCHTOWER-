@@ -27,7 +27,7 @@ final class Engine {
         String read(int hops) throws Exception {
             URL u=new URL(address); if(!u.getProtocol().equals("https")) throw new IOException("HTTPS required");
             javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();
-            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.5.0 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.6.0 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
             try { int code=c.getResponseCode();
                 if((code==301||code==302||code==307||code==308)&&hops<2&&"www.ungeneva.org".equals(u.getHost())){
                     String target=c.getHeaderField("Location");
@@ -47,12 +47,15 @@ final class Engine {
     static String point(Context c){return prefs(c).getString("point","44.0521,-123.0868");}
     static JSONObject item(String id,String title,String description,String expiry,boolean notify) throws JSONException{return new JSONObject().put("id",id).put("title",title).put("description",description).put("expiry",expiry).put("notify",notify);}
     static JSONArray nws(String point) throws Exception {
-        JSONObject doc=new JSONObject(get(NWS+"?point="+point));JSONArray out=new JSONArray(),fs=doc.getJSONArray("features");
+        return readNws(new JSONObject(get(NWS+"?point="+point)),Instant.now());
+    }
+    static JSONArray readNws(JSONObject doc,Instant now)throws Exception{
+        JSONArray out=new JSONArray(),fs=doc.getJSONArray("features");
         for(int i=0;i<fs.length();i++) {JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");String exp=p.optString("expires"),name=p.optString("event","Official alert");
-            if(!Rules.validAlert(p.optString("status"),p.optString("messageType"),exp,Instant.now()))continue;
+            if(!Rules.validAlert(p.optString("status"),p.optString("messageType"),exp,now))continue;
             boolean sec=Rules.security(name),urgent=sec||Arrays.asList("Severe","Extreme").contains(p.optString("severity"));
-            String detail=sec?"Official public safety emergency. Follow local authorities; call emergency services when safe.":p.optString("severity")+" • "+p.optString("areaDesc")+"\n"+p.optString("instruction");
-            JSONObject report=item(f.optString("id")+p.optString("sent"),sec?"Public safety emergency":name,detail,exp,urgent).put("severity",p.optString("severity")).put("observed",p.optString("sent")).put("certainty",p.optString("certainty")).put("urgency",p.optString("urgency")).put("issuer",p.optString("senderName"));if(!sec)report.put("eventDescription",p.optString("description")).put("area",p.optString("areaDesc")).put("instruction",p.optString("instruction"));out.put(report);
+            String detail=p.optString("severity")+" • "+p.optString("areaDesc")+"\n"+p.optString("instruction");
+            JSONObject report=item(f.optString("id")+p.optString("sent"),name,detail,exp,urgent).put("severity",p.optString("severity")).put("observed",p.optString("sent")).put("certainty",p.optString("certainty")).put("urgency",p.optString("urgency")).put("issuer",p.optString("senderName"));report.put("eventDescription",p.optString("description")).put("area",p.optString("areaDesc")).put("instruction",p.optString("instruction"));out.put(report);
         }return out;
     }
     static JSONArray quake(String point) throws Exception {return quakeData(point,get(EQ));}
@@ -80,9 +83,17 @@ final class Engine {
     }
     static JSONArray solar()throws Exception{JSONArray rows=new JSONArray(get(KP));for(int i=rows.length()-1;i>=0;i--){Object row=rows.get(i);String time;double value;if(row instanceof JSONObject){JSONObject o=(JSONObject)row;time=o.optString("time_tag");value=o.optDouble("Kp",o.optDouble("kp"));}else if(row instanceof JSONArray){JSONArray a=(JSONArray)row;time=a.optString(0);value=a.optDouble(1);}else continue;if(time.isEmpty()||!Double.isFinite(value)||value<0||value>9)continue;return new JSONArray().put(item("kp","Planetary Kp: "+value,"Observation time (UTC): "+time+". Global measurement, not a point on the map.","",false));}throw new IOException("No valid Kp observation");}
     interface Fetch {JSONArray run()throws Exception;}
-    static synchronized void poll(Context c)throws Exception{
-        JSONObject state=load(c,"state");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
-        if(Thread.currentThread().isInterrupted()||!NetMode.online(c))return;if(NetMode.limited(c)){if(!prefs(c).getBoolean("satellite_opt",false))return;LIMIT.set(262144);try{source(c,state,"NWS local alerts",()->nws(point));}finally{LIMIT.remove();}return;}source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,"GDACS global disaster advisories",GdacsGeo::fetch);source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);source(c,state,"State Department travel security",()->AgencyFeeds.rss("https://travel.state.gov/_res/rss/TAsTWs.xml","State Department travel advisory"));NewsIntel.refresh(c,state);
+    static void poll(Context c)throws Exception{
+        java.util.concurrent.Future<?> news=NewsIntel.start(c);
+        agencyPoll(c);
+        if(news!=null&&!Thread.currentThread().isInterrupted()){
+            try{news.get(22,java.util.concurrent.TimeUnit.SECONDS);}
+            catch(java.util.concurrent.ExecutionException|java.util.concurrent.TimeoutException ignored){}
+        }
+    }
+    static synchronized void agencyPoll(Context c)throws Exception{
+        JSONObject state=load(c,"state");state.remove(NewsIntel.SOURCE);state.remove("World news / GDELT");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
+        if(Thread.currentThread().isInterrupted()||!NetMode.online(c))return;if(NetMode.limited(c)){if(!prefs(c).getBoolean("satellite_opt",false))return;LIMIT.set(262144);try{source(c,state,"NWS local alerts",()->nws(point));}finally{LIMIT.remove();}return;}source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,Bulletins.WHO,Bulletins::outbreaks);source(c,state,Bulletins.CPSC,Bulletins::recalls); source(c,state,"GDACS global disaster advisories",GdacsGeo::fetch);source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);source(c,state,"State Department travel security",()->AgencyFeeds.rss("https://travel.state.gov/_res/rss/TAsTWs.xml","State Department travel advisory"));
     }
     static void weather(Context c,String point)throws JSONException {if(Thread.currentThread().isInterrupted()||!NetMode.bulk(c))return;long now=System.currentTimeMillis();String weatherKey="attempt:weather:"+point;if(!WatchPolicy.due(now,prefs(c).getLong(weatherKey,0),300000L))return;prefs(c).edit().putLong(weatherKey,now).apply();
         JSONObject cached=load(c,"weather");if(!point.equals(cached.optString("point")))cached=new JSONObject().put("point",point);

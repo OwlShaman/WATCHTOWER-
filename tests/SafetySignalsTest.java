@@ -17,6 +17,22 @@ public final class SafetySignalsTest {
         expect("Flood of fans celebrate","",0,0);
         expect("Power outage drill","",0,0);
         expect("Senate debates new bill","",0,0);
+        expect("Chemical spill prompts shelter-in-place","",7,3);
+        expect("Police report active shooter at station","",2,2);
+        expect("Terrorist attack reported","",2,2);
+        expect("School shooting trial begins","",2,0);
+        expect("Power grid failure leaves city without electricity","",3,2);
+        expect("911 outage across the county","",3,2);
+        expect("Hospital hit by ransomware","",8,1);
+        expect("Telecom outage hits capital","",8,2);
+        expect("Airstrikes near border","",9,1);
+        expect("Product recall due to choking hazard","",10,1);
+        expect("Regional update","Toxic plume reported",7,1);
+        expect("Active shooter drill in town","",0,0);
+        expect("Shooting guard leads team","",0,0);
+        expect("Routine update","Power outage drill",0,0);
+        SafetySignals x=SafetySignals.read("Regional update","Emergency crews report ammonia leak");
+        if(!x.fromSummary||!"ammonia leak".equals(x.match))throw new AssertionError("Missing evidence");
         System.out.println("SafetySignalsTest passed");
     }
 }

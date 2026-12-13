@@ -19,6 +19,12 @@ final class FieldArt extends Drawable {
         p.setStyle(Paint.Style.FILL);p.setShader(new RadialGradient(16,16,16,new int[]{(color&0xffffff)|0x38000000,color&0xffffff},null,Shader.TileMode.CLAMP));c.drawCircle(16,16,16,p);p.setShader(null);
         p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.8f);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
         switch(kind){
+        case "Safety":path(c,16,3,27,7,26,18,23,24,16,29,9,24,6,18,5,7,16,3);line(c,16,10,16,17);c.drawCircle(16,21,.75f,p);break;
+        case "Factory":path(c,3,27,4,6,9,6,10,17,19,11,19,17,28,11,28,27,3,27);for(int x=9;x<25;x+=6)line(c,x,22,x+2,22);break;
+        case "Conflict":path(c,16,3,29,27,3,27,16,3);line(c,16,11,16,18);c.drawCircle(16,22,.7f,p);break;
+        case "People":c.drawCircle(15,10,5,p);c.drawArc(5,18,25,36,180,180,false,p);c.drawArc(18,6,26,14,-90,180,false,p);c.drawArc(17,18,30,33,-90,90,false,p);break;
+        case "Transport":c.drawRoundRect(6,4,26,25,5,5,p);line(c,6,15,26,15);line(c,11,25,7,29);line(c,21,25,25,29);c.drawCircle(11,20,1,p);c.drawCircle(21,20,1,p);break;
+        case "Recalls":path(c,3,10,16,4,29,10,16,16,3,10,3,23,16,29,29,23,29,10);line(c,16,16,16,29);break;
         case "Home":path(c,4,14,16,4,28,14);path(c,8,12,8,27,24,27,24,12);path(c,13,27,13,19,19,19,19,27);break;
         case "Map":path(c,4,7,12,4,20,7,28,4,28,25,20,28,12,25,4,28,4,7);line(c,12,4,12,25);line(c,20,7,20,28);break;
         case "Alerts":path(c,6,23,9,19,9,12,11,7,16,5,21,7,23,12,23,19,26,23,6,23);c.drawArc(12,23,20,29,0,180,false,p);break;

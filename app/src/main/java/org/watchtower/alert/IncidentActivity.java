@@ -18,7 +18,7 @@ public final class IncidentActivity extends GateActivity {
  void heading(String s){body.addView(text(s,17,TEAL));}
  void field(String name,JSONObject o,String key){if(o==null||o.isNull(key))return;String v=o.optString(key);if(v.isEmpty()||v.equals("null"))return;body.addView(text(name+" • "+v,15,TEXT));}
  void button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);body.addView(b);b.setOnClickListener(v->r.run());}
- void link(String label,String address){try{URL u=new URL(address);if(!u.getProtocol().equals("https")||!(u.getHost().equals("earthquake.usgs.gov")||u.getHost().equals("eonet.gsfc.nasa.gov")||u.getHost().equals("www.nhc.noaa.gov")||u.getHost().equals("www.weather.gov")||u.getHost().equals("www.gdacs.org")||u.getHost().equals("gdacs.org")))return;button(label,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(address)));}catch(Exception ignored){}});}catch(Exception ignored){}}
+ void link(String label,String address){try{URL u=new URL(address);if(!u.getProtocol().equals("https")||!(u.getHost().equals("earthquake.usgs.gov")||u.getHost().equals("eonet.gsfc.nasa.gov")||u.getHost().equals("www.nhc.noaa.gov")||u.getHost().equals("www.weather.gov")||u.getHost().equals("www.who.int")||u.getHost().equals("www.cpsc.gov")||u.getHost().equals("www.gdacs.org")||u.getHost().equals("gdacs.org")))return;button(label,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(address)));}catch(Exception ignored){}});}catch(Exception ignored){}}
  @Override public void onCreate(Bundle b){super.onCreate(b);try{item=new JSONObject(getIntent().getStringExtra("item"));}catch(Exception ex){finish();return;}source=getIntent().getStringExtra("source");if(source==null)source="Agency report";
  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xff071018);root.setPadding(dp(10),dp(8),dp(10),dp(8));setContentView(root);root.setOnApplyWindowInsetsListener((v,i)->{if(Build.VERSION.SDK_INT>=30){android.graphics.Insets z=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());root.setPadding(z.left+dp(10),z.top+dp(8),z.right+dp(10),z.bottom+dp(8));return WindowInsets.CONSUMED;}return i;});root.requestApplyInsets();Button back=new Button(this);back.setText("‹ Back to intelligence");root.addView(back);back.setOnClickListener(v->finish());ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=new LinearLayout(this);body.setOrientation(1);scroll.addView(body);
  if(item.optBoolean("mediaReport")){
@@ -28,7 +28,12 @@ public final class IncidentActivity extends GateActivity {
      String link=item.optString("sourceUrl");
      field("Publisher",item,"source");
      body.addView(text(item.optString("observedType","Report time")+"   "+NewsDesk.time(item.optString("observed"))+"   ·   device time",14,TEXT));
+     if(!item.optString("excerpt").isEmpty()){
+         heading("PUBLISHER SUMMARY");
+         body.addView(text(item.optString("excerpt"),16,TEXT));
+     }
      heading("WHY IT APPEARS HERE");
+     if(!item.optString("match").isEmpty())body.addView(text("Matched “"+item.optString("match")+"” in the "+(item.optBoolean("fromSummary")?"summary":"headline"),15,TEAL));
      body.addView(text(item.optString("reason","Safety coverage")+" · Matched wording in a headline or feed summary. The report time may differ from the event time.",15,TEXT));
      if(NewsIntel.validLink(link))button("Read at "+android.net.Uri.parse(link).getHost()+"  ↗",()->{
          try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)));}
@@ -38,6 +43,14 @@ public final class IncidentActivity extends GateActivity {
      body.addView(text("Check the location, date and current local authority notices. A publisher’s address does not establish where an incident happened. News alone never triggers an emergency notification.",15,TEXT));
      button("Open agency alerts",()->{startActivity(new Intent(this,MainActivity.class).putExtra("open_alerts",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));finish();});
      return;
+ }
+ if(item.optBoolean("advisory")){
+    heading(source.toUpperCase(Locale.ROOT));
+    body.addView(text(item.optString("title"),23,Color.WHITE));
+    body.addView(text((getIntent().getBooleanExtra("old",false)?"SAVED COPY  /  ":"")+"Published "+NewsDesk.time(item.optString("observed")),14,0xffffbf69));
+    body.addView(text(item.optString("description"),16,TEXT));
+    body.addView(text("Check the original publication for the geographic area or product affected. This bulletin does not establish local exposure.",14,MUTED));
+    link("Read agency bulletin  ↗",item.optString("sourceUrl"));return;
  }
  heading("WATCHTOWER / INCIDENT BRIEF");body.addView(text(item.optString("title"),24,Color.WHITE));body.addView(text(source+(getIntent().getBooleanExtra("old",false)?" • STALE CACHE":" • SOURCE REPORT"),13,0xffffbf69));int priority=ThreatPriority.level(item,getIntent().getBooleanExtra("old",false));body.addView(text(ThreatPriority.name(priority)+" • display priority, not an official warning level",13,ThreatPriority.color(priority)));body.addView(text(item.optString("description"),15,TEXT));
  heading("SOURCE INTELLIGENCE");for(String[] k:new String[][]{{"Observed / issued (UTC)","observed"},{"Source update (UTC)","updated"},{"Expires (UTC)","expiry"},{"Issuer","issuer"},{"Area","area"},{"Severity","severity"},{"Certainty","certainty"},{"Urgency","urgency"},{"Magnitude","magnitude"},{"Depth (km)","depthKm"},{"Location","place"},{"Latitude","lat"},{"Longitude","lon"},{"Felt reports","felt"},{"Estimated shaking intensity (MMI)","mmi"},{"Reported intensity (CDI)","cdi"},{"USGS review status","review"},{"USGS impact alert","alert"},{"Tsunami flag (1 = issued flag, not a warning)","tsunami"},{"Latest measurement (provider units)","measurement"},{"Observation records","observations"},{"Geometry type","geometryType"}})field(k[0],item,k[1]);

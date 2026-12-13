@@ -15,12 +15,14 @@ feeds = json.loads('['+re.search(r'static final String\[\] RSS=\{(.*?)\};',news)
 urls = {'rss'+str(i):url for i,url in enumerate(feeds)}
 urls['gdacs']=re.search(r'URL="([^"]+)"',(src/'GdacsGeo.java').read_text()).group(1)
 
+for key in ("OUTBREAKS","RECALLS"):
+    urls[key]=re.search(key+r'="([^"]+)"',(src/"Bulletins.java").read_text()).group(1)
 for key in ("EQ","NASA"):
     urls[key]=re.search(key+r'="([^"]+)"',(src/"Engine.java").read_text()).group(1)
 def fetch(item):
     name,url=item
     try:
-        req=urllib.request.Request(url,headers={'User-Agent':'WATCHTOWER-Android/0.5.0 (prototype)'})
+        req=urllib.request.Request(url,headers={'User-Agent':'WATCHTOWER-Android/0.6.0 (prototype)'})
         with urllib.request.urlopen(req,timeout=10) as r:
             if r.url!=url and not (url.startswith("https://www.ungeneva.org/") and r.url.startswith("https://www.ungeneva.org/")): raise ValueError('redirect to '+r.url.split('?')[0])
             limit=24_000_000 if name=="NASA" else 2_500_000
@@ -36,7 +38,7 @@ def stage(name,data):
     # the public feed, pipe it locally on the emulator, then verify the copy.
     dest="files/"+name+".xml"
     temp="/data/local/tmp/watchtower-"+name+".xml"
-    package="org.watchtower.alert.atlas"
+    package="org.watchtower.alert.pulse"
     expected=hashlib.sha256(data).hexdigest()
     with tempfile.NamedTemporaryFile() as f:
         f.write(data)

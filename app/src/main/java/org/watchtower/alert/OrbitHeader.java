@@ -5,6 +5,11 @@ import android.graphics.drawable.Drawable;
 
 /** Atmospheric horizon behind the wordmark. Decorative only, no data markers. */
 final class OrbitHeader extends Drawable {
+    Bitmap orbit;
+    OrbitHeader(android.content.Context c){
+        try(java.io.InputStream stream=c.getAssets().open("orbit.jpg")){orbit=BitmapFactory.decodeStream(stream);}
+        catch(Exception ignored){}
+    }
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
     @Override public void setColorFilter(ColorFilter f){p.setColorFilter(f);}
@@ -12,6 +17,10 @@ final class OrbitHeader extends Drawable {
     @Override public void draw(Canvas c){
         float w=getBounds().width(),h=getBounds().height();
         if(w<1||h<1)return;
+        if(orbit!=null){
+            p.setFilterBitmap(true);
+            c.drawBitmap(orbit,null,getBounds(),p);return;
+        }
         c.save();c.clipRect(0,0,w,h);c.drawColor(0xff040e1b);
         java.util.Random random=new java.util.Random(321);
         p.setStyle(Paint.Style.FILL);

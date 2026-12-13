@@ -39,6 +39,16 @@ final class PreviewFeeds {
                 android.util.Log.i("PreviewFeeds","GDACS "+rows.length());
             }catch(Exception ex){android.util.Log.w("PreviewFeeds","No GDACS preview",ex);}
         }
+        for(String key:new String[]{"OUTBREAKS","RECALLS"}){
+            String raw=read(ctx,key);
+            if(raw==null)continue;
+            boolean who=key.equals("OUTBREAKS");
+            try{
+                JSONArray rows=who?Bulletins.readWho(raw,now):Bulletins.readCpsc(raw,now);
+                state.put(who?Bulletins.WHO:Bulletins.CPSC,new JSONObject().put("checked",now.toString()).put("items",rows));
+                android.util.Log.i("PreviewFeeds",key+" "+rows.length());
+            }catch(Exception e){android.util.Log.w("PreviewFeeds","No "+key+" preview",e);}
+        }
         List<JSONArray> feeds=new ArrayList<>();
         JSONObject status=new JSONObject();
         for(int i=0;i<NewsIntel.RSS.length;i++){
@@ -53,9 +63,9 @@ final class PreviewFeeds {
                 if(item.optBoolean("notify")||item.has("lat")||item.has("lon")||
                   !NewsIntel.validLink(item.getString("sourceUrl")))throw new AssertionError("Unsafe news item");
             }
-            status.put(source,matches.length()+" matches");feeds.add(matches);
+            android.util.Log.i("PreviewFeeds",source+" "+matches.length());status.put(source,matches.length()+" matches");feeds.add(matches);
         }
-        if(!feeds.isEmpty())state.put(NewsIntel.SOURCE,new JSONObject()
+        if(!feeds.isEmpty())Engine.save(ctx,NewsIntel.CACHE,new JSONObject()
                 .put("checked",now.toString()).put("items",NewsIntel.merge(feeds))
                 .put("providers",status).put("coverage",feeds.size()+" RSS snapshots"));
         Engine.save(ctx,"state",state);

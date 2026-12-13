@@ -84,3 +84,6 @@ for layer,file in [("rivers_lake_centerlines","rivers.json"),("lakes","lakes.jso
         print(layer,len(paths))
     except Exception as exc:
         print("Optional cartography unavailable",layer,exc)
+
+from night_atlas import render
+render(assets)
