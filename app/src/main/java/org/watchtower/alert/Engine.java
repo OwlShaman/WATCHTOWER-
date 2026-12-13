@@ -54,8 +54,9 @@ final class Engine {
         for(int i=0;i<fs.length();i++) {JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");String exp=p.optString("expires"),name=p.optString("event","Official alert");
             if(!Rules.validAlert(p.optString("status"),p.optString("messageType"),exp,now))continue;
             boolean sec=Rules.security(name),urgent=sec||Arrays.asList("Severe","Extreme").contains(p.optString("severity"));
-            String detail=p.optString("severity")+" • "+p.optString("areaDesc")+"\n"+p.optString("instruction");
-            JSONObject report=item(f.optString("id")+p.optString("sent"),name,detail,exp,urgent).put("severity",p.optString("severity")).put("observed",p.optString("sent")).put("certainty",p.optString("certainty")).put("urgency",p.optString("urgency")).put("issuer",p.optString("senderName"));report.put("eventDescription",p.optString("description")).put("area",p.optString("areaDesc")).put("instruction",p.optString("instruction"));out.put(report);
+            String instruction=p.isNull("instruction")?"":p.optString("instruction");
+            String detail=p.optString("severity")+" • "+p.optString("areaDesc")+(instruction.isEmpty()?"":"\n"+instruction);
+            JSONObject report=item(f.optString("id")+p.optString("sent"),name,detail,exp,urgent).put("severity",p.optString("severity")).put("observed",p.optString("sent")).put("certainty",p.optString("certainty")).put("urgency",p.optString("urgency")).put("issuer",p.optString("senderName"));report.put("eventDescription",p.optString("description")).put("area",p.optString("areaDesc")).put("instruction",instruction);out.put(report);
         }return out;
     }
     static JSONArray quake(String point) throws Exception {return quakeData(point,get(EQ));}

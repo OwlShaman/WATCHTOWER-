@@ -19,7 +19,7 @@ grep -q WATCHTOWER_RELEASE_SMOKE_PASS /tmp/watchtower-smoke.log
 ! grep -q WATCHTOWER_RELEASE_SMOKE_FAIL /tmp/watchtower-smoke.log
 
 mkdir -p build/previews
-for screen in home populated map regional oregon intel reports news settings manual water-guide; do
+for screen in home populated map regional oregon intel reports news bulletins settings manual water-guide; do
   adb exec-out run-as org.watchtower.alert.pulse cat "files/preview-$screen.png" > "build/previews/$screen.png"
   test -s "build/previews/$screen.png"
 done

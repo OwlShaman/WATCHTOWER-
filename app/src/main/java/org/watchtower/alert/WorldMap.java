@@ -42,7 +42,7 @@ final class WorldMap extends View {
     void local(double lat,double lon){atlas.target=null;zoom=(!NetMode.bulk(getContext())||lat<24||lat>50||lon< -125||lon> -66)&&detail.mode<3?32:detail.mode==0?14:detail.mode>=3?Math.max(1,128f*256/Math.max(1,getWidth())):Math.max(14,4096f*256/Math.max(1,getWidth()));centerLon=(float)lon;centerY=merc(lat);clamp();invalidate();}
     void filter(String f){filter=f;invalidate();}
     void setDetail(int mode){detail.setMode(mode);if(mode>=3){zoom=Math.min(zoom,Math.max(1,256f*256/Math.max(1,getWidth())));clamp();invalidate();}if(mode==0&&zoom>48){zoom=48;clamp();invalidate();}}
-    void closeDetail(){detail.close();radar.close();if(terrain!=null){terrain.recycle();terrain=null;}}
+    void closeDetail(){releaseBase();detail.close();radar.close();if(terrain!=null){terrain.recycle();terrain=null;}}
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();detail.resume();}
     @Override protected void onDetachedFromWindow(){detail.pause();radar.pause();super.onDetachedFromWindow();}
     void update(List<Pin> p){long now=android.os.SystemClock.elapsedRealtime();HashSet<String> retained=new HashSet<>();for(Pin pin:p){retained.add(pin.key);String f=pin.detail+"|"+pin.priority+"|"+pin.stale;String old=fingerprints.put(pin.key,f);if(old==null||!old.equals(f))firstSeen.put(pin.key,now);}firstSeen.keySet().retainAll(retained);fingerprints.keySet().retainAll(retained);pins.clear();pins.addAll(p);invalidate();}
@@ -50,6 +50,25 @@ final class WorldMap extends View {
     @Override protected void onSizeChanged(int a,int b,int c,int d){super.onSizeChanged(a,b,c,d);if(!fitted){zoom=1;fitted=true;}clamp();}
     @Override public boolean onTouchEvent(MotionEvent event){if(event.getActionMasked()==MotionEvent.ACTION_DOWN&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);pinch.onTouchEvent(event);gesture.onTouchEvent(event);if((event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL)&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;}
     void label(Canvas c,String s,float x,float y,int color,float size,boolean bold){paint.setStyle(Paint.Style.FILL);paint.setTypeface(bold?Typeface.create("sans-serif-medium",Typeface.NORMAL):Typeface.create("sans-serif",Typeface.NORMAL));paint.setTextSize(dp(size));paint.setColor(color);c.drawText(s,x,y,paint);}
+    private Bitmap backdrop;
+    private float lastLon,lastY,lastZoom;
+    // Reuse the static overview under moving incident rings. Detail, labels and overlays
+    // still draw from the current viewport and current observation set on every frame.
+    void drawBase(Canvas c){
+        int w=getWidth(),h=getHeight();
+        if(zoom>=3||w<=0||h<=0||(long)w*h>3600000L){
+            releaseBase();base(c,false);return;
+        }
+        boolean resize=backdrop==null||backdrop.getWidth()!=w||backdrop.getHeight()!=h;
+        if(resize){
+            releaseBase();backdrop=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        }
+        if(resize||centerLon!=lastLon||centerY!=lastY||zoom!=lastZoom){
+            base(new Canvas(backdrop),false);lastLon=centerLon;lastY=centerY;lastZoom=zoom;
+        }
+        c.drawBitmap(backdrop,0,0,null);
+    }
+    void releaseBase(){if(backdrop!=null){backdrop.recycle();backdrop=null;}}
     void base(Canvas c,boolean outlinesOnly){float u=unit(),ox=getWidth()/2f-centerLon*u,oy=getHeight()/2f-centerY*u;
         if(!outlinesOnly){paint.setShader(new LinearGradient(0,0,0,getHeight(),new int[]{0xff0d2534,WATER,0xff0b202e},null,Shader.TileMode.CLAMP));c.drawPaint(paint);paint.setShader(null);}
         c.save();c.translate(ox,oy);c.scale(u,u);float left=-ox/u,right=(getWidth()-ox)/u,top=-oy/u,bottom=(getHeight()-oy)/u;
@@ -90,7 +109,7 @@ final class WorldMap extends View {
         }else c.drawPath(path,paint);paint.setStyle(Paint.Style.FILL);
     }
     void drawTelemetry(Canvas c){if(!gpsWanted)return;android.location.Location f=deviceFix;boolean fresh=f!=null&&android.os.SystemClock.elapsedRealtimeNanos()-f.getElapsedRealtimeNanos()<15000000000L;String s="GPS • waiting for fresh fix";if(fresh){float x=x(f.getLongitude()),y=y(f.getLatitude());float metresPerPx=(float)(111320*Math.cos(Math.toRadians(f.getLatitude()))/unit());if(metresPerPx>0&&f.hasAccuracy()){paint.setStyle(Paint.Style.FILL);paint.setColor(0x3347f4e6);c.drawCircle(x,y,Math.min(dp(200),f.getAccuracy()/metresPerPx),paint);}paint.setColor(0xff45f4e6);c.drawCircle(x,y,dp(6),paint);paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(1.6f));c.drawCircle(x,y,dp(6),paint);paint.setStyle(Paint.Style.FILL);s=String.format(Locale.US,"GPS ±%.0f m%s",f.hasAccuracy()?f.getAccuracy():0,f.hasSpeed()?String.format(Locale.US," • %.1f km/h",f.getSpeed()*3.6):"");}float left=dp(9),top=dp(42);paint.setColor(0xe6091923);c.drawRoundRect(left,top,left+dp(220),top+dp(25),dp(7),dp(7),paint);label(c,s,left+dp(6),top+dp(17),0xff82f2e9,11,true);}
-    @Override protected void onDraw(Canvas c){super.onDraw(c);phase=android.os.SystemClock.elapsedRealtime();animated=false;base(c,false);boolean complete=detail.draw(c);if(detail.mode==4&&detail.loaded>0)base(c,true);radar.draw(c);clusters();if(!complete||detail.mode>=3)atlas.labels(c);for(Group g:displayed)marker(c,g);
+    @Override protected void onDraw(Canvas c){super.onDraw(c);phase=android.os.SystemClock.elapsedRealtime();animated=false;drawBase(c);boolean complete=detail.draw(c);if(detail.mode==4&&detail.loaded>0)base(c,true);radar.draw(c);clusters();if(!complete||detail.mode>=3)atlas.labels(c);for(Group g:displayed)marker(c,g);
         float margin=dp(10),bottom=getHeight()-dp(31);paint.setColor(0xdc091923);c.drawRoundRect(margin,dp(9),margin+dp(76),dp(32),dp(6),dp(6),paint);label(c,"N  ↑  /  "+(detail.eligible()?"Z"+detail.level:String.format(Locale.US,"%.1f×",zoom)),margin+dp(8),dp(25),0xffa9e7df,11,true);
         double kmPerPx=111.32*Math.cos(Math.toRadians(inverse(centerY)))/unit();double maxKm=Math.max(.001,kmPerPx*dp(86)),pow=Math.pow(10,Math.floor(Math.log10(maxKm))),length=Math.max(pow,Math.floor(maxKm/pow)*pow);float w=(float)(length/kmPerPx);
         paint.setColor(0xc704111f);c.drawRoundRect(margin-dp(5),bottom-dp(21),margin+w+dp(5),bottom+dp(5),dp(4),dp(4),paint);

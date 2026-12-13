@@ -108,11 +108,24 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONObject second=NewsIntel.article("Hospital ransomware outage","Test only","https://example.org/two","Test",Instant.now(),false);
  JSONObject expired=NewsIntel.article("Chemical spill","Test only","https://example.org/old","Test",Instant.now().minusSeconds(200000),false);
  JSONObject batch=new JSONObject().put("checked",Instant.now().toString()).put("items",new JSONArray().put(first).put(second).put(expired));
- ui(()->{main.show("Home");main.newsDesk.update(batch);
+ ui(()->main.show("Home"));
+ ui(()->{main.newsDesk.update(batch);
     check(main.newsDesk.stories.size()==2,"Expire old news");
+    check(main.newsDesk.headline.isShown()&&main.newsDesk.headline.getText().length()>0,"Headline visible on Home");
+    check(main.newsDesk.rail.getChildCount()==5,"Threat categories accessible");
+    main.newsDesk.rail.getChildAt(0).performClick();
+    check(main.newsDesk.group==0&&main.newsDesk.list.getChildCount()==1,"Public safety briefing");
+    main.newsDesk.chips.get(0).performClick();main.show("Home");
     String was=main.newsDesk.headline.getText().toString();main.newsDesk.advance();
     check(!was.contentEquals(main.newsDesk.headline.getText()),"Home advances without a query");
  });
+ ui(()->main.newsDesk.update(new JSONObject()));
+ Engine.save(ctx,NewsIntel.CACHE,batch);
+ waitForIdleSync();
+ ui(()->{check(main.newsDesk.stories.size()==2,"Updated cache shows without user action");});
+ Engine.save(ctx,NewsIntel.CACHE,new JSONObject());
+ waitForIdleSync();
+ ui(()->check(main.newsDesk.stories.isEmpty(),"Clearing cache removes news"));
  PreviewFeeds.load(ctx);
  ui(()->{main.show("Home");main.map.world();main.render();});
  capture("populated");
@@ -120,6 +133,9 @@ public final class ReleaseSmoke extends Instrumentation {
  capture("reports");
  ui(()->main.show("History"));
  capture("news");
+ ui(()->main.newsDesk.bulletins.performClick());
+ capture("bulletins");
+ ui(()->main.newsDesk.bulletins.performClick());
  ui(()->{
     main.newsDesk.bulletins.performClick();check(main.newsDesk.official,"Open direct agency notices");
     main.newsDesk.bulletins.performClick();check(!main.newsDesk.official,"Return to news");

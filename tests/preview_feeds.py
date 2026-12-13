@@ -26,7 +26,9 @@ def fetch(item):
         with urllib.request.urlopen(req,timeout=10) as r:
             if r.url!=url and not (url.startswith("https://www.ungeneva.org/") and r.url.startswith("https://www.ungeneva.org/")): raise ValueError('redirect to '+r.url.split('?')[0])
             limit=24_000_000 if name=="NASA" else 2_500_000
-            data=r.read(limit+1)
+            import gzip
+            stream=gzip.GzipFile(fileobj=r) if r.headers.get("Content-Encoding")=="gzip" else r
+            data=stream.read(limit+1)
             if len(data)>limit or not data: raise ValueError('length')
         return name,data
     except (ValueError,OSError,urllib.error.URLError) as e:

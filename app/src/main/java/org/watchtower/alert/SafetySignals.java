@@ -26,6 +26,30 @@ final class SafetySignals {
     private static final Pattern UPDATE=words("stand down|ruled out|hoax|orders? (?:withdrawn|cancelled|canceled)|lifted|reopened|reopens|ended|all clear|restored|cancelled warning|false alarm|no longer|no evacuation|returns? home|under control|rescinded|drills?");
     private static final Pattern ACTION=words("evacuation (?:orders?|ordered|mandatory)|ordered to evacuate|evacuate now|mandatory evacuation|shelter in place|boil water|tsunami warning|flash flood warning|emergency declared|curfew imposed|lockdown");
     private static final Pattern IMPACT=words("killed|kills|dead|injured|trapped|stranded|forced to flee|missing|evacuat(?:e|ed|ing|ions?)|displaced|closed|closure|outage|blackout|without (?:power|water|electricity)|shutdown|warning|destroyed|hospitalized|disrupted|grounded|collapsed?|suspended|mass shooting|active shooter|school shooting|terrorist attack|injuries|derailment|disruption|service disrupted|famine");
+    private static final Pattern FOLLOWUP=words("trial|convicted|sentencing|charged in|indicted|memorial|years after|anniversary|sentenced|suspect arrested");
+    private static final java.util.Set<String> STOP=new java.util.HashSet<>(java.util.Arrays.asList(
+        "with","from","have","that","said","will","near","after","into","over","amid","kills","killed","dead","death","deaths","injured","injures","injuries","more","again","today","yesterday","many","this","officials","official","authorities","says","reported","reports","report","people","thousands","several","dozens","emergency","safety","warning","issued","told","city","state","country","regional","area","across","police","under","least","following","leaves","leave","could","shelter","place","residents","ordered","evacuate","evacuation","order","breaking","news","live","updates","update"));
+    // A text match can move a story up the reading list. It never becomes a map coordinate.
+    static String placeMention(String saved,String title,String excerpt){
+        if(saved==null)return "";
+        String candidate=saved.split(",",2)[0].trim(),city=clean(candidate);
+        if(city.length()<4||city.equals("saved location")||city.equals("current device location")||STOP.contains(city))return "";
+        String phrase=" "+city+" ";
+        return (" "+clean(title)+" ").contains(phrase)||(" "+clean(excerpt)+" ").contains(phrase)?candidate:"";
+    }
+    static java.util.Set<String> keywords(String title){
+        java.util.Set<String> result=new java.util.HashSet<>();
+        for(String word:clean(title).split(" ")){
+            if(word.length()>=4&&!STOP.contains(word)&&word.matches("[a-z]+"))result.add(word);
+        }
+        return result;
+    }
+    static boolean similar(String a,String b){
+        java.util.Set<String> first=keywords(a),second=keywords(b);
+        int min=Math.min(first.size(),second.size());
+        first.retainAll(second);
+        return first.size()>=3&&first.size()*2>=min;
+    }
     final int topic, rank;
     final String reason,match;
     final boolean fromSummary;
@@ -49,10 +73,18 @@ final class SafetySignals {
         String evidence=m.find()?m.group():"";
         if(evidence.length()>80)evidence=evidence.substring(0,80)+"…";
         String combined=headline+" "+context;
-        if(UPDATE.matcher(combined).find() || words("trial|convicted|sentencing|charged in|indicted|memorial|years after|anniversary|sentenced|suspect arrested").matcher(headline).find())return new SafetySignals(id,0,"Status update",evidence,body);
+        if(UPDATE.matcher(combined).find() || FOLLOWUP.matcher(headline).find())return new SafetySignals(id,0,"Status update",evidence,body);
         if(ACTION.matcher(combined).find())return new SafetySignals(id,3,"Protective action mentioned",evidence,body);
         if(IMPACT.matcher(combined).find())return new SafetySignals(id,2,"Reported impact",evidence,body);
         return new SafetySignals(id,1,"Safety coverage",evidence,body);
+    }
+    static String impact(String title,String excerpt){
+        String combined=clean(title)+" "+clean(excerpt);
+        for(Pattern p:new Pattern[]{UPDATE,FOLLOWUP,ACTION,IMPACT}){
+            java.util.regex.Matcher m=p.matcher(combined);
+            if(m.find())return m.group();
+        }
+        return "";
     }
     private static int topic(String text) {
         for(int i:new int[]{7,10,1,4,5,3,6,8,9,2})if(MATCH[i].matcher(text).find())return i;

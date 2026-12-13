@@ -5,7 +5,9 @@ src = root / "app/src/main/java/org/watchtower/alert"
 def get(url,limit=4_000_000):
     request=urllib.request.Request(url,headers={"User-Agent":"WATCHTOWER-CI/0.4.15 (public API smoke test)","Accept":"*/*"})
     with urllib.request.urlopen(request,timeout=35) as r:
-        data=r.read(limit+1)
+        import gzip
+        stream=gzip.GzipFile(fileobj=r) if r.headers.get("Content-Encoding")=="gzip" else r
+        data=stream.read(limit+1)
         if len(data)>limit: raise ValueError("response limit")
         return data
 def check_json(url,key):

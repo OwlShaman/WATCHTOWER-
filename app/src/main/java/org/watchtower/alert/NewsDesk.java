@@ -78,7 +78,7 @@ final class NewsDesk {
             long h=Math.max(0,Duration.between(Instant.parse(x.getString("observed")),now).toHours());
             int weight=x.optInt("readRank");
             // Direct sources have publication dates. Index time is weaker evidence of freshness.
-            return 12*(weight==0?1:weight)-(int)Math.min(60,h)-(x.optBoolean("indexed")?7:0);
+            return (x.optString("mentions").isEmpty()?0:18)+12*(weight==0?1:weight)-(int)Math.min(60,h)-(x.optBoolean("indexed")?7:0);
         }catch(Exception ignored){return -999;}
     }
     void update(JSONObject news){
@@ -87,9 +87,13 @@ final class NewsDesk {
         boolean show=Engine.prefs(a).getBoolean("display:"+NewsIntel.SOURCE,true);
         if(news==null)news=new JSONObject();
         JSONArray rows=news.optJSONArray("items");
+        String place=Engine.prefs(a).contains("point")?Engine.prefs(a).getString("place",""):"";
         if(show&&rows!=null)for(int i=0;i<rows.length();i++){
             JSONObject x=rows.optJSONObject(i);
-            if(x!=null&&x.optBoolean("mediaReport")&&a.usable(x))stories.add(x);
+            if(x!=null&&x.optBoolean("mediaReport")&&a.usable(x)){
+                try{x.put("mentions",SafetySignals.placeMention(place,x.optString("title"),x.optString("excerpt")));}catch(JSONException ignored){}
+                stories.add(x);
+            }
         }
         Instant now=Instant.now();
         stories.sort(Comparator.comparingInt((JSONObject x)->score(x,now)).thenComparing(x->x.optString("observed")).reversed());
@@ -98,7 +102,7 @@ final class NewsDesk {
         for(JSONObject x:stories)if(seen.add(kind(x)))rotation.add(x);
         for(JSONObject x:stories)if(!rotation.contains(x))rotation.add(x);
         if(rotation.isEmpty()||!previous.equals(rotation.get(0).optString("id"))||index>=rotation.size())index=0;
-        String state=!show?"News hidden in Settings":old?(news.has("checked")?"Saved reports":!NetMode.online(a)?"Offline · waiting for a connection":NetMode.limited(a)?"Paused on limited connection":news.has("error")?"Feeds unavailable":"Checking news feeds…"):news.optString("coverage","Limited coverage");
+        String state=!show?"News hidden in Settings":old?(news.has("checked")?"Saved reports":!NetMode.online(a)?"Offline · waiting for a connection":NetMode.limited(a)?"Paused on limited connection":news.has("error")?"Feeds unavailable":Engine.prefs(a).getInt("refresh_minutes",1)==0?"Manual refresh selected":"Checking news feeds…"):news.optString("coverage","Limited coverage");
         summary=state+(news.has("checked")?"   ·   "+time(news.optString("checked")):"");
         StringBuilder detail=new StringBuilder("English-language news. Checks every 15 minutes while active on a normal connection. Android may delay scheduled background checks. Times are local. A keyword match is not verification.\n");
         JSONObject providers=news.optJSONObject("providers");
@@ -171,6 +175,7 @@ final class NewsDesk {
         category.setCompoundDrawablePadding(a.dp(6));
         position.setText("All intel  ›");
         headline.setText(x==null?summary:x.optString("title"));
+        if(x!=null&&!x.optString("mentions").isEmpty())category.setText("MENTIONS "+x.optString("mentions").toUpperCase(Locale.ROOT));
         byline.setText(x==null?"Automatic safety scan   ·   View sources in Intel":(old?"Saved · ":"")+"Unverified   ·   "+x.optString("source")+"   ·   "+(x.optBoolean("indexed")?"Indexed ":"")+time(x.optString("observed")));
     }
     void render(){
@@ -199,6 +204,7 @@ final class NewsDesk {
             TextView label=a.value((saved?"SAVED  /  ":"")+cat.toUpperCase(Locale.ROOT)+(agency?"":"   ·   "+x.optString("reason","Media")),11,accent);
             label.setCompoundDrawablesWithIntrinsicBounds(new FieldArt(agency?"Alerts":ICONS[kind(x)],accent,a.dp(22)),null,null,null);
             label.setCompoundDrawablePadding(a.dp(7));card.addView(label);
+            if(!agency&&!x.optString("mentions").isEmpty())card.addView(a.text("Mentions "+x.optString("mentions")+" · location unconfirmed",12,a.AMBER));
             card.addView(a.value(x.optString("title"),17,Color.WHITE));
             String excerpt=x.optString(agency?"description":"excerpt");
             if(!excerpt.isEmpty()&&!excerpt.equals(x.optString("title"))){

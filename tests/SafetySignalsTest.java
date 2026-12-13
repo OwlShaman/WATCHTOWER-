@@ -33,6 +33,12 @@ public final class SafetySignalsTest {
         expect("Routine update","Power outage drill",0,0);
         SafetySignals x=SafetySignals.read("Regional update","Emergency crews report ammonia leak");
         if(!x.fromSummary||!"ammonia leak".equals(x.match))throw new AssertionError("Missing evidence");
+        if(!"Eugene".equals(SafetySignals.placeMention("Eugene, Oregon","Water outage in Eugene","")))throw new AssertionError("City mention");
+        if(!SafetySignals.placeMention("York, UK","Outage in Yorkshire","").isEmpty())throw new AssertionError("Partial place name");
+        if(!SafetySignals.placeMention("Saved location","saved location","").isEmpty())throw new AssertionError("Placeholder location");
+        if(!SafetySignals.similar("Oregon freight train derailment blocks road","Road blocked in Oregon after freight train derailment"))throw new AssertionError("Related headline");
+        if(SafetySignals.similar("Two injured after factory explosion in Germany","Three injured after factory explosion in Mexico"))throw new AssertionError("Unrelated incident");
+        if(!"lifted".equals(SafetySignals.impact("Evacuation order lifted after wildfire","")))throw new AssertionError("Don't treat lifted orders as new");
         System.out.println("SafetySignalsTest passed");
     }
 }

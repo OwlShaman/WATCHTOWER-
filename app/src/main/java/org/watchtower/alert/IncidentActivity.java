@@ -39,6 +39,10 @@ public final class IncidentActivity extends GateActivity {
          try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link)));}
          catch(Exception e){Toast.makeText(this,"Cannot open the link",Toast.LENGTH_SHORT).show();}
      });
+     String impact=SafetySignals.impact(item.optString("title"),item.optString("excerpt"));
+     if(!impact.isEmpty())body.addView(text("Context in the report   ·   “"+impact+"”",14,TEXT));
+     if(!item.optString("mentions").isEmpty())body.addView(text("Mentions "+item.optString("mentions")+". A name match alone cannot establish proximity.",14,0xffffbf69));
+     related();
      heading("CHECK BEFORE ACTING");
      body.addView(text("Check the location, date and current local authority notices. A publisher’s address does not establish where an incident happened. News alone never triggers an emergency notification.",15,TEXT));
      button("Open agency alerts",()->{startActivity(new Intent(this,MainActivity.class).putExtra("open_alerts",true).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));finish();});
@@ -60,6 +64,27 @@ public final class IncidentActivity extends GateActivity {
  if(source.startsWith("USGS")&&item.optString("category").equals("Earthquakes")){link("Official USGS event page",item.optString("sourceUrl"));body.addView(text("ShakeMap, impact estimates and tsunami products are included only when the source publishes them. A tsunami flag is not itself an official warning.",13,MUTED));}
  if(source.startsWith("NASA")||item.optString("detailUrl").contains("eonet.gsfc.nasa.gov")){link("NASA observation record",item.optString("sourceUrl"));if(item.optString("title").toLowerCase(Locale.ROOT).matches(".*(cyclone|storm|hurricane|typhoon).*")){link("Official tropical cyclone advisories (NHC / CPHC)", "https://www.nhc.noaa.gov/");body.addView(text("NHC covers Atlantic and northeastern/central Pacific basins. For other basins consult the responsible regional meteorological agency. An observed storm location is not a forecast track.",13,MUTED));}}
  extra=text("Cached data shown above. Load agency details when ordinary internet is available.",14,MUTED);body.addView(extra);String url=item.optString("detailUrl");if(valid(url))button("Load deeper agency information",()->load(url));heading("SAFETY");body.addView(text("Follow official warnings and evacuation instructions. Missing fields mean the source did not supply them. This report is not a prediction, an all-clear, or a verified safe route.",14,0xffffbf69));
+ }
+ void related(){
+     JSONArray rows=Engine.load(this,NewsIntel.CACHE).optJSONArray("items");
+     if(rows==null)return;
+     int shown=0;
+     for(int i=0;i<rows.length()&&shown<3;i++){
+         JSONObject other=rows.optJSONObject(i);
+         if(other==null||!other.optBoolean("mediaReport")||item.optString("source").equals(other.optString("source"))||
+            !item.optString("newsCategory").equals(other.optString("newsCategory")))continue;
+         String address=other.optString("sourceUrl");
+         if(!NewsIntel.validLink(address)||!SafetySignals.similar(item.optString("title"),other.optString("title")))continue;
+         try{if(!java.time.Instant.parse(other.optString("expiry")).isAfter(java.time.Instant.now()))continue;}catch(Exception ex){continue;}
+         if(shown++==0){
+             heading("SIMILAR HEADLINES");
+             body.addView(text("These stories share words. They may describe different events or repeat the same source.",13,MUTED));
+         }
+         button(other.optString("source")+"   /   "+NewsDesk.time(other.optString("observed"))+"\n"+other.optString("title")+"  ↗",()->{
+             try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(address)));}
+             catch(Exception e){Toast.makeText(this,"Cannot open the link",Toast.LENGTH_SHORT).show();}
+         });
+     }
  }
  static boolean valid(String url){try{URL u=new URL(url);return u.getProtocol().equals("https")&&(u.getHost().equals("earthquake.usgs.gov")&&u.getPath().startsWith("/earthquakes/feed/")||u.getHost().equals("eonet.gsfc.nasa.gov")&&u.getPath().startsWith("/api/v3/events/"));}catch(Exception e){return false;}}
  void load(String url){if(!NetMode.bulk(this)){extra.setText("Ordinary internet required for expanded incident information.");return;}extra.setText("Retrieving agency record…");io.submit(()->{String result;try{JSONObject doc=new JSONObject(new String(FieldData.bytes(url,4000000),java.nio.charset.StandardCharsets.UTF_8));StringBuilder out=new StringBuilder();JSONObject props=doc.optJSONObject("properties");if(props!=null){for(String key:new String[]{"title","place","mag","magType","felt","cdi","mmi","alert","status","tsunami","sig","nst","gap","dmin","rms","net"})if(!props.isNull(key))out.append(key).append(": ").append(props.optString(key)).append('\n');JSONObject products=props.optJSONObject("products");if(products!=null){out.append("\nAvailable USGS products:\n");Iterator<String> it=products.keys();while(it.hasNext())out.append("• ").append(it.next()).append('\n');}}else{JSONArray observations=doc.optJSONArray("geometry"),sources=doc.optJSONArray("sources");out.append("NASA EONET observation history\n");if(observations!=null)for(int i=Math.max(0,observations.length()-12);i<observations.length();i++){JSONObject obs=observations.optJSONObject(i);if(obs==null)continue;out.append(obs.optString("date")).append(" • ").append(obs.optString("type"));if(!obs.isNull("magnitudeValue"))out.append(" • ").append(obs.optString("magnitudeValue")).append(" ").append(obs.optString("magnitudeUnit"));if("Point".equals(obs.optString("type")))out.append(" • ").append(obs.optString("coordinates"));out.append('\n');}if(sources!=null){out.append("\nReporting agencies:\n");for(int i=0;i<sources.length();i++){JSONObject obj=sources.optJSONObject(i);if(obj!=null)out.append("• ").append(obj.optString("id")).append('\n');}}}result=out.length()==0?"No extra fields supplied.":out.toString();}catch(Exception e){result="Agency detail unavailable. Cached report retained.";}final String display=result;runOnUiThread(()->{if(!isDestroyed())extra.setText(display);});});}

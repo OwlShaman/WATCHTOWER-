@@ -1,4 +1,21 @@
 # WATCHTOWER-
+
+## 0.6.0 • WATCHTOWER Pulse for Android
+
+Home fetches and ranks safety reports automatically. No keyword entry or news account is needed. The first returning feed with matches can fill an empty Home while the other sources load. Every 12 seconds, the lead changes to another subject before repeating categories. Tap the headline for its publication or indexing time, excerpt when supplied, matched language and publisher link. Related titles use word overlap only. Multiple publishers can repeat the same error.
+
+On normal connections, default foreground monitoring checks the news every 15 minutes. Manual refresh respects the same cooldown. Scheduled background checks and rapid monitoring remain opt-in under Settings. Android can delay background work. Satellite or other bandwidth-constrained networks pause the news download. The local warning policy remains separate. An eligible active NWS alert retains the issuer’s event name, area and available instructions. The app does not detect events directly from sensors or dispatch audio.
+
+Intel uses English text from BBC World and Health, Al Jazeera, UN News, UN Geneva, NPR, OPB and the GDELT index when available. News is capped at 60 distinct items with a 48-hour publication window or 24-hour index window. Selection considers protective language, described impact, age and mentions of the saved locality. City name matching runs on device. It may confuse different places with the same name. A match never sends an emergency notification or creates coordinates. These categories are reading aids, not independent confirmations of threats.
+
+**Intel → Agency notices** separates official health, recall, travel, cyber and space-weather publications. WHO and US consumer safety notices have a 30-day display window. Publication age is not the duration of a hazard. Review the original agency material to determine whether it applies. Empty lists and unavailable providers cannot establish safety.
+
+The high-resolution night overview uses NASA Blue Marble shading and Natural Earth vectors. Amber lights represent cities by cartographic rank. They do not show real-time electricity use or incidents. The curved Earth in the masthead is a decorative projection of the map. Online detail and saved field maps retain their region and source limits.
+
+The preview package org.watchtower.alert.pulse installs alongside Atlas and the original app. It has independent settings and data, and a temporary debug signing certificate. The production package ID is unchanged.
+
+## Earlier releases
+
 Native Android disaster intelligence prototype 0.1. Supplemental monitoring only; keep official emergency alerts enabled. No Termux or mandatory cloud server. Android 8+; scheduled background refresh may be delayed. Default monitoring point Eugene, Oregon, editable. Coordinates sent to NWS and Open-Meteo; cache is app-private, not separately encrypted.
 
 Implemented in source: NWS local active alerts, USGS earthquakes, NASA EONET natural event observations, NOAA Kp observations, ten-year seasonal weather comparison, local cache, notifications, JobScheduler. Historical comparison is not a calibrated prediction. Dedicated terrorism and mass-shooting feeds, broader historical datasets, Briar Bluetooth/Wi-Fi/Tor messaging and secure storage remain unimplemented. No guarantee of real-time delivery. CI builds debug APK, not a production signed or security-audited release. Stable release signing is required for future production updates.

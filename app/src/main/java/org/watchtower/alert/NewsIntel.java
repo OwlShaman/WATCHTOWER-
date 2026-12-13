@@ -44,10 +44,25 @@ final class NewsIntel {
    final int n=i;
    jobs.add(()->NetMode.bulk(c)?parseRss(boundedGet(RSS[n]),RSS_NAMES[n],Instant.now()):null);
   }
+  // Publish the first provider with results while slower services are still being checked.
+  // Synchronization prevents a timed-out worker from overwriting the completed scan.
+  final class FirstResult{
+   boolean open=cache.optJSONArray("items")==null||cache.optJSONArray("items").length()==0;
+   synchronized void publish(JSONArray hits)throws JSONException{
+    if(!open||hits==null||hits.length()==0||Thread.currentThread().isInterrupted())return;
+    open=false;
+    Engine.save(c,CACHE,new JSONObject().put("items",hits).put("checked",Instant.now().toString())
+       .put("coverage","Checking remaining feeds"));
+   }
+   synchronized void close(){open=false;}
+  }
+  FirstResult first=new FirstResult();
+  List<Callable<JSONArray>> streaming=new ArrayList<>();
+  for(Callable<JSONArray> job:jobs)streaming.add(()->{JSONArray items=job.call();first.publish(items);return items;});
   List<Future<JSONArray>> replies;
-  try{replies=pool.invokeAll(jobs,18,TimeUnit.SECONDS);}
+  try{replies=pool.invokeAll(streaming,18,TimeUnit.SECONDS);}
   catch(InterruptedException e){Thread.currentThread().interrupt();return;}
-  finally{pool.shutdownNow();}
+  finally{first.close();pool.shutdownNow();}
   List<JSONArray> feeds=new ArrayList<>();
   JSONObject providers=new JSONObject();
   for(int i=0;i<total;i++){
