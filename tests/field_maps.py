@@ -22,7 +22,7 @@ def counties():
             data=[]
             for line in lines:
                 f=line.strip().split('\t')
-                if len(f[1])==5 and f[1].isdigit():data.append([f[1],f[0]+" · "+f[3],float(f[-2]),float(f[-1])])
+                if len(f)>=6 and len(f[1])==5 and f[1].isdigit():data.append([f[1],f[0]+" · "+f[3],float(f[-2]),float(f[-1])])
             if len(data)>3000:return sorted(data,key=lambda x:x[1])
         except Exception as e:print("Field kit gazetteer",yr,str(e)[:100])
     raise ValueError("No gazetteer")
@@ -33,13 +33,24 @@ def forests():
             args=dict(where="1=1",outFields="FORESTNAME",f="json",returnGeometry="true",geometryPrecision=4,outSR=4326,maxAllowableOffset=0.003)
             info=json.loads(read(url+urllib.parse.urlencode(args)))
             if "error" in info:raise ValueError(info["error"])
-            features=[[i["attributes"]["FORESTNAME"],i["geometry"]["rings"]] for i in info["features"] if i.get("geometry")]
+            print("Field kit forest fields",info["features"][0]["attributes"])
+            features=[]
+            for i in info["features"]:
+                if not i.get("geometry"):continue
+                attrs={k.upper():v for k,v in i["attributes"].items()}
+                name=next((v for k,v in attrs.items() if "FORESTNAME" in k),None)
+                features.append([name or "National forest",i["geometry"]["rings"]])
             if len(features)>50:return features
         except Exception as e:print("Field kit forest service",str(e)[:140])
     raise ValueError("No forest data")
 def services():
     query='[out:json][timeout:20];(nwr["amenity"~"^(pharmacy|clinic|hospital|doctors|drinking_water|fuel|shelter|fire_station|library|community_centre)$"](43.935,-123.25,44.154,-122.90);nwr["shop"~"^(supermarket|hardware|convenience)$"](43.935,-123.25,44.154,-122.90););out center;'
-    root=json.loads(read("https://overpass-api.de/api/interpreter?"+urllib.parse.urlencode(dict(data=query))))
+    for host in ["overpass-api.de","overpass.kumi.systems","overpass.private.coffee"]:
+        try:
+            root=json.loads(read("https://"+host+"/api/interpreter?"+urllib.parse.urlencode(dict(data=query))))
+            break
+        except Exception as e:print("Field kit service",host,str(e)[:90])
+    else:raise ValueError("No regional services")
     data=[]
     for p in root["elements"]:
         point=p.get("center",p)
