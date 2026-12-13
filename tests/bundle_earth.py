@@ -92,3 +92,7 @@ try:
     regional(assets,fetch)
 except Exception as exc:
     print("Optional additional regional basemap unavailable",exc)
+
+# Offline county roads, forest boundaries and service listings.
+from field_maps import bundle
+bundle()
