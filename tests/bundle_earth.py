@@ -2,7 +2,6 @@
 import concurrent.futures
 import io
 import json
-import math
 import pathlib
 import time
 import urllib.request
@@ -42,21 +41,21 @@ except Exception as exc:
     print("High detail unavailable, using overview",exc)
     earth(2)
 
-def features(layer):
-    url=f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_{layer}.geojson"
+def features(layer, scale="50m"):
+    url=f"https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_{scale}_{layer}.geojson"
     return json.loads(fetch(url,32_000_000))["features"]
 
 def save(name,rows):
     (assets/name).write_text(json.dumps(rows,separators=(",",":"),ensure_ascii=False))
 
 places=[]
-for f in features("populated_places"):
+for f in features("populated_places_simple","10m"):
     props={k.lower():v for k,v in f["properties"].items()}
     if f["geometry"]["type"]!="Point" or not props.get("name"): continue
     lon,lat=f["geometry"]["coordinates"][:2]
     region=" · ".join(dict.fromkeys(v for v in [props.get("adm1name"),props.get("adm0name")] if v))
     places.append([props["name"],lat,lon,int(props.get("scalerank") or 0),region])
-assert len(places)>500
+assert len(places)>7000
 save("cities.json",places)
 countries=[]
 for f in features("admin_0_countries"):

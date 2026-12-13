@@ -33,6 +33,16 @@ public final class ReleaseSmoke extends Instrumentation {
     main.map.setDetail(1);
  });
  capture("regional");
+ ui(()->{
+    check(ctx.getPackageName().equals("org.watchtower.alert.atlas"),"Isolated Atlas preview");
+    check(main.map.cities.size()>7000,"Expanded offline gazetteer");
+    java.util.List<WorldMap.City> hits=main.map.atlas.search("Eugene");
+    check(!hits.isEmpty()&&hits.get(0).region.contains("Oregon"),"Eugene in offline search");
+    main.map.atlas.focus(hits.get(0));
+    main.map.setDetail(0);
+ });
+ capture("oregon");
+ ui(()->main.map.setDetail(1));
  ui(()->{main.map.world();main.show("History");check(main.newsDesk.chips.size()==7,"News topics");main.newsDesk.chips.get(1).performClick();check(main.newsDesk.topic==1,"News filtering");main.newsDesk.chips.get(0).performClick();});
  capture("intel");
  ui(()->main.show("Settings"));capture("settings");ui(()->main.show("Home"));

@@ -28,6 +28,6 @@ def fetch(item):
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     for name,data in pool.map(fetch,urls.items()):
         if data:
-            subprocess.run(['adb','shell','-T','run-as','org.watchtower.alert','tee','files/'+name+'.xml'],
+            subprocess.run(['adb','shell','-T','run-as','org.watchtower.alert.atlas','tee','files/'+name+'.xml'],
                            input=data,stdout=subprocess.DEVNULL,check=True,timeout=12)
             print(name,"preview bytes",len(data))
