@@ -96,6 +96,12 @@ final class FlowPreview {
         if(!forecast.isEmpty())air.success[AirLayers.SMOKE]=now;
         frame(air,region);
         air.seek(3);assertThat(air.offset==3,"Seek specific forecast time");
+        if(air.images.size()>=2){
+            SmokeFrame held=air.images.remove(air.valid());
+            air.update();
+            assertThat(air.currentSmoke()==null&&air.status.getText().toString().contains("frame unavailable"),"Missing hour must be labeled and never substituted");
+            if(held!=null)air.images.put(held.time,held);
+        }
         air.seek(0);
     }
     void satellite(AirLayers air){

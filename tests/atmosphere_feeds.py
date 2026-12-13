@@ -16,7 +16,7 @@ WIND="https://api.open-meteo.com/v1/forecast"
 def parameters():
     lat,lon=[],[]
     for j in range(7):
-        for i in range(7):
+        def hour(i):
             lon.append(f"{-129+i*2:.4f}")
             lat.append(f"{math.degrees(math.atan(math.sinh(math.radians(55-j*2)))):.4f}")
     return ",".join(lat),",".join(lon)
@@ -70,7 +70,7 @@ def check(fetch,stage):
             area=[lon-6,merc-6,lon+6,merc+6]
         print("Flow check regional smoke extent",area)
         stage("forecastArea",json.dumps(area).encode())
-        for i in range(7):
+        def hour(i):
             t=(now+datetime.timedelta(hours=i)).strftime("%Y-%m-%dT%H:00:00Z")
             args=dict(SERVICE="WMS",VERSION="1.3.0",REQUEST="GetMap",LAYERS=LAYER,STYLES="",FORMAT="image/png",TRANSPARENT="TRUE",CRS="EPSG:3857",WIDTH=512,HEIGHT=512,BBOX=",".join("%.2f"%(v*q) for v in area),TIME=t)
             raw=get("smoke"+str(i),SMOKE,args)
@@ -79,6 +79,19 @@ def check(fetch,stage):
             print("Flow check smoke",t,im.size,len(raw),im.getextrema(),im.getbbox())
             stage("smoke"+str(i),raw)
             stage("forecast"+str(i),t.encode())
+        remaining=list(range(7))
+        for attempt in range(2):
+            retry=[]
+            if attempt:time.sleep(2)
+            for i in remaining:
+                try:hour(i)
+                except (ValueError, OSError) as exc:
+                    print("Flow check frame",i,"unavailable",str(exc)[:90])
+                    retry.append(i)
+                time.sleep(.35)
+            remaining=retry
+            if not remaining:break
+        print("Flow check forecast hours",7-len(remaining),"missing",remaining)
         try:
             key=SMOKE+"?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&SLD_VERSION=1.1.0&LAYER="+LAYER+"&FORMAT=image%2Fpng"
             _,graphic=fetch(("smokelegend",key))

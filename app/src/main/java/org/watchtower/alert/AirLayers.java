@@ -418,10 +418,15 @@ final class AirLayers {
             try{
                 SmokeFrame.Catalog catalog=SmokeFrame.catalog(FlowFeeds.get(SmokeFrame.META));
                 if(catalog.issue!=0&&!recent(catalog.issue,System.currentTimeMillis(),30*HOUR))throw new java.io.IOException();
-                for(int k=0;k<=6;k++){
+                // Show the earliest frames first. Retry each transient failure once,
+                // after the other hours, without ever substituting a nearby hour.
+                List<Long> queue=new ArrayList<>();
+                for(int k=0;k<=6;k++)if(catalog.available(start+k*HOUR))queue.add(start+k*HOUR);
+                int initial=queue.size();
+                for(int k=0;k<queue.size();k++){
+                    if(k>0)Thread.sleep(k==initial?2000:350);
                     if(token!=generation||Thread.currentThread().isInterrupted()||!NetMode.bulk(a))break;
-                    long t=start+k*HOUR;
-                    if(!catalog.available(t))continue;
+                    long t=queue.get(k);
                     try{
                         SmokeFrame frame=new SmokeFrame(t,catalog.issue,FieldData.bytes(SmokeFrame.url(b,t),1300000));
                         boolean first=count++==0;
@@ -430,6 +435,10 @@ final class AirLayers {
                             if(first)images.clear();images.put(t,frame);success[SMOKE]=System.currentTimeMillis();
                             update();map.invalidate();
                         });
+                    }catch(java.io.IOException ex){
+                        String message=String.valueOf(ex.getMessage());
+                        if(message.equals("HTTP 429"))break;
+                        if(k<initial&&(!message.startsWith("HTTP ")||message.startsWith("HTTP 5")))queue.add(t);
                     }catch(Exception ignored){}
                 }
             }catch(Exception ignored){}
