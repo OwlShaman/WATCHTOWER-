@@ -54,15 +54,36 @@ def check(fetch,stage):
         stage("smoketimes",xml)
         q=20037508.342789244/180
         now=datetime.datetime.now(datetime.timezone.utc).replace(minute=0,second=0,microsecond=0)
-        for i in [0,3,6]:
+        # Locate a region with actual provider coloration for playback. No synthetic weather.
+        area=[-134,12,-62,84]
+        initial=dict(SERVICE="WMS",VERSION="1.3.0",REQUEST="GetMap",LAYERS=LAYER,STYLES="",FORMAT="image/png",TRANSPARENT="TRUE",CRS="EPSG:3857",WIDTH=512,HEIGHT=512,BBOX=",".join("%.2f"%(v*q) for v in area),TIME=now.strftime("%Y-%m-%dT%H:00:00Z"))
+        scan=get("overview",SMOKE,initial)
+        im=Image.open(io.BytesIO(scan)).convert("RGBA")
+        boxes=[0]*1024
+        for y in range(512):
+            for x in range(512):
+                if im.getpixel((x,y))[3]>24:boxes[(y//16)*32+x//16]+=1
+        if max(boxes)>0:
+            i=boxes.index(max(boxes))
+            lon=-134+72*((i%32+.5)/32)
+            merc=84-72*((i//32+.5)/32)
+            area=[lon-6,merc-6,lon+6,merc+6]
+        print("Flow check regional smoke extent",area)
+        stage("forecastArea",json.dumps(area).encode())
+        for i in range(7):
             t=(now+datetime.timedelta(hours=i)).strftime("%Y-%m-%dT%H:00:00Z")
-            args=dict(SERVICE="WMS",VERSION="1.3.0",REQUEST="GetMap",LAYERS=LAYER,STYLES="",FORMAT="image/png",TRANSPARENT="TRUE",CRS="EPSG:3857",WIDTH=512,HEIGHT=512,BBOX=",".join("%.2f"%(v*q) for v in [-134,12,-62,84]),TIME=t)
+            args=dict(SERVICE="WMS",VERSION="1.3.0",REQUEST="GetMap",LAYERS=LAYER,STYLES="",FORMAT="image/png",TRANSPARENT="TRUE",CRS="EPSG:3857",WIDTH=512,HEIGHT=512,BBOX=",".join("%.2f"%(v*q) for v in area),TIME=t)
             raw=get("smoke"+str(i),SMOKE,args)
             if raw[:4]!=b"\x89PNG":raise ValueError(raw[:330])
             im=Image.open(io.BytesIO(raw)).convert("RGBA")
             print("Flow check smoke",t,im.size,len(raw),im.getextrema(),im.getbbox())
             stage("smoke"+str(i),raw)
             stage("forecast"+str(i),t.encode())
+        try:
+            key=SMOKE+"?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&SLD_VERSION=1.1.0&LAYER="+LAYER+"&FORMAT=image%2Fpng"
+            _,graphic=fetch(("smokelegend",key))
+            print("Flow check legend",graphic[:12])
+        except Exception as e:print("Flow check legend",e)
     def hms():
         dt=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=1)
         url=dt.strftime("https://satepsanone.nesdis.noaa.gov/pub/FIRE/web/HMS/Smoke_Polygons/KML/%Y/%m/hms_smoke%Y%m%d.kml")

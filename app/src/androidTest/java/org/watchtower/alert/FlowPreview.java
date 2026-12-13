@@ -15,6 +15,7 @@ final class FlowPreview {
     List<FlowFeeds.Station> observations=Collections.emptyList();
     FlowFeeds.Perimeters fireData=new FlowFeeds.Perimeters();
     List<SmokeFrame.Plume> plumes=Collections.emptyList();
+    Box region=new Box(-98,-48,72);
     Map<Long,SmokeFrame> forecast=new HashMap<>();
     final long now=System.currentTimeMillis();
     static void assertThat(boolean condition,String message){if(!condition)throw new AssertionError(message);}
@@ -40,7 +41,12 @@ final class FlowPreview {
             try{
                 SmokeFrame.Catalog cat=SmokeFrame.catalog(meta);
                 Log.i("PreviewFeeds","FlowTest catalog "+cat.times.size()+" reference "+cat.issue);
-                for(int k:new int[]{0,3,6}){
+                String bounds=PreviewFeeds.read(c,"forecastArea");
+                if(bounds!=null){
+                    org.json.JSONArray edges=new org.json.JSONArray(bounds);
+                    region=new Box((edges.getDouble(0)+edges.getDouble(2))/2,-(edges.getDouble(1)+edges.getDouble(3))/2,edges.getDouble(2)-edges.getDouble(0));
+                }
+                for(int k=0;k<7;k++){
                     String reference=PreviewFeeds.read(c,"forecast"+k);
                     if(reference==null)continue;
                     long time=Instant.parse(reference).toEpochMilli();
@@ -88,7 +94,7 @@ final class FlowPreview {
         air.windButton.performClick();air.smokeButton.performClick();
         air.images.putAll(forecast);
         if(!forecast.isEmpty())air.success[AirLayers.SMOKE]=now;
-        frame(air,new Box(-98,-48,72));
+        frame(air,region);
         air.seek(3);assertThat(air.offset==3,"Seek specific forecast time");
         air.seek(0);
     }
@@ -107,6 +113,18 @@ final class FlowPreview {
             air.seek(index);
         }
         frame(air,new Box(-93,-39,72));
+        if(!air.hours.isEmpty()){
+            SmokeFrame.Plume best=null;
+            for(SmokeFrame.Plume candidate:plumes){
+                RectF b=candidate.shape.bounds;
+                if(!candidate.covers(air.historyTime())||b.centerX()< -123||b.centerX()> -69||b.centerY()< -58||b.centerY()> -16)continue;
+                if(best==null||b.width()*b.height()>best.shape.bounds.width()*best.shape.bounds.height())best=candidate;
+            }
+            if(best!=null){
+                RectF b=best.shape.bounds;
+                frame(air,new Box(b.centerX(),b.centerY(),Math.min(60,Math.max(13,2.1*Math.max(b.width(),b.height())))));
+            }
+        }
     }
     void fires(AirLayers air){
         air.smokeButton.performClick();air.fireButton.performClick();air.borders=fireData;

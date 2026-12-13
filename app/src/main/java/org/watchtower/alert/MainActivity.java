@@ -82,14 +82,15 @@ public final class MainActivity extends GateActivity {
             tab.setCompoundDrawables(null,art,null,null);
         }
         detach(mapPane);body.removeAllViews();
-        boolean expanded=s.equals("Map");air.setExpanded(expanded);
+        boolean expanded=s.equals("Map");
         mapTools.setVisibility(expanded?View.VISIBLE:View.GONE);
         summary.setVisibility(expanded?View.VISIBLE:View.GONE);
+        air.setExpanded(expanded);
         if(expanded||s.equals("Home")){
             View frame=(View)map.getParent();
             int h=getResources().getDisplayMetrics().heightPixels;
             int w=getResources().getDisplayMetrics().widthPixels;
-            frame.getLayoutParams().height=expanded?Math.max(dp(226),Math.min(h-dp(410),w*82/100)):Math.max(dp(216),Math.min(dp(362),w*68/100));
+            if(!expanded||!air.active())frame.getLayoutParams().height=expanded?Math.max(dp(226),Math.min(h-dp(410),w*82/100)):Math.max(dp(216),Math.min(dp(362),w*68/100));
             if(!expanded)homeMapSlot.addView(mapPane,new LinearLayout.LayoutParams(-1,-2));
             body.addView(scroll(expanded?mapPane:home),new LinearLayout.LayoutParams(-1,-1));
         }else body.addView(scroll(s.equals("Alerts")?feed:s.equals("History")?hist:settings),new LinearLayout.LayoutParams(-1,-1));

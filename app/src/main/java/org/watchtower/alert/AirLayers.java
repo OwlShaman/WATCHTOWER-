@@ -43,7 +43,7 @@ final class AirLayers {
     boolean visible(){return !closed&&expanded&&resumed&&active()&&map.isAttachedToWindow()&&map.isShown();}
     long valid(){return base+offset*HOUR;}
     FlowMath.Grid grid(){return wind&&!historyMode&&recent(success[WIND],System.currentTimeMillis(),30*60000L)?grids.get(valid()):null;}
-    boolean covered(){return box!=null&&box.fits(map.centerLon,map.centerY,map.getWidth()/map.unit(),map.getHeight()/map.unit());}
+    boolean covered(){return map.zoom>=4&&box!=null&&box.fits(map.centerLon,map.centerY,map.getWidth()/map.unit(),map.getHeight()/map.unit());}
     static String clock(long ms){return ms<=0?"—":DateTimeFormatter.ofPattern("HH:mm",Locale.US).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms));}
     static String stamp(long ms){return ms<=0?"unavailable":DateTimeFormatter.ofPattern("MMM d, HH:mm z",Locale.US).withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(ms));}
     static String age(long ms){
@@ -62,8 +62,9 @@ final class AirLayers {
         fireButton=control(row,"Fire edge",()->toggle(FIRE));
         info=control(row,"Sources",this::details);
         sourceRow=a.row();panel.addView(sourceRow);
-        forecast=control(sourceRow,"Forecast · 6 hours",()->changeMode(false));
+        forecast=control(sourceRow,"Forecast",()->changeMode(false));
         observed=control(sourceRow,"Satellite history",()->changeMode(true));
+        control(sourceRow,"Plume  ↗",this::findPlume);
         timeline=a.row();timeline.setGravity(Gravity.CENTER_VERTICAL);panel.addView(timeline);
         play=a.button("▶ Play");play.setPadding(0,0,0,0);play.setOnClickListener(v->play(!playing));
         timeline.addView(play,new LinearLayout.LayoutParams(a.dp(69),a.dp(43)));
@@ -102,7 +103,7 @@ final class AirLayers {
             if(id!=WIND&&(!saved||!us))region(38,-97,5.1f);
             else region(lat,lon,36);
         }
-        if(!smoke)historyMode=false;
+        if(!smoke){historyMode=false;play(false);}
         if(id==WIND&&on&&historyMode)historyMode=false;
         if(!wind&&!smoke){play(false);offset=0;}
         cancelUnused();
@@ -116,7 +117,7 @@ final class AirLayers {
     void setExpanded(boolean yes){
         expanded=yes;panel.setVisibility(yes?View.VISIBLE:View.GONE);
         windView.setVisibility(yes?View.VISIBLE:View.GONE);
-        if(!yes)pause();else kick();
+        if(!yes)pause();else{update();kick();}
     }
     void resume(){resumed=true;kick();}
     void stop(){resumed=false;pause();}
@@ -227,11 +228,43 @@ final class AirLayers {
         String direction=Double.isFinite(s.direction)?Atmosphere.direction(s.direction):"Variable";
         return String.format(Locale.US,"%s   ·   %s %.0f mph",s.id,direction,s.speed)+(s.gust>0?String.format(Locale.US,"  gust %.0f",s.gust):"");
     }
+    void findPlume(){
+        if(!covered()||map.zoom<4){Toast.makeText(a,"Zoom in and wait for the selected layer.",Toast.LENGTH_SHORT).show();return;}
+        play(false);
+        double best=0,x=0,y=0;
+        if(historyMode){
+            for(SmokeFrame.Plume plume:plumes){
+                if(!plume.covers(historyTime()))continue;
+                RectF b=plume.shape.bounds;
+                if(Math.abs(box.u(b.centerX())-.5)>.5||Math.abs(box.v(b.centerY())-.5)>.5)continue;
+                double weight=b.width()*b.height();
+                if(weight>best){best=weight;x=b.centerX();y=b.centerY();}
+            }
+        }else{
+            SmokeFrame frame=currentSmoke();
+            if(frame!=null)for(int i=0;i<frame.cells.length;i++){
+                if(frame.cells[i]>best){
+                    best=frame.cells[i];x=box.cx+box.span*((i%32+.5)/32-.5);
+                    y=box.cy+box.span*((i/32+.5)/32-.5);
+                }
+            }
+        }
+        if(best==0){Toast.makeText(a,"No mapped plume found in the loaded region for this hour. Check coverage.",Toast.LENGTH_LONG).show();return;}
+        region(latitude(y),x,Math.min(map.detail.mode==0?48:map.detail.mode>=3?Math.max(1,65536f/map.getWidth()):160,map.zoom*2.4f));
+    }
     void update(){
         for(Button b:new Button[]{windButton,smokeButton,fireButton}){
             boolean enabled=b==windButton?wind:b==smokeButton?smoke:fire;
             a.style(b,enabled);b.setSelected(enabled);
             b.setContentDescription(b.getText()+(enabled?", on":", off"));
+        }
+        if(expanded){
+            a.summary.setVisibility(active()?View.GONE:View.VISIBLE);
+            View frame=(View)map.getParent();
+            int height=a.getResources().getDisplayMetrics().heightPixels,width=a.getResources().getDisplayMetrics().widthPixels;
+            int room=smoke?(wind||fire?486:462):wind?410:360;
+            int target=Math.max(a.dp(224),Math.min(height-a.dp(room),width*82/100));
+            if(frame.getLayoutParams().height!=target){frame.getLayoutParams().height=target;frame.requestLayout();}
         }
         sourceRow.setVisibility(smoke?View.VISIBLE:View.GONE);
         a.style(observed,historyMode);a.style(forecast,!historyMode);
@@ -239,7 +272,7 @@ final class AirLayers {
         status.setVisibility(active()?View.VISIBLE:View.GONE);
         slider.setMax(historyMode?Math.max(1,hours.size()-1):6);slider.setProgress(historyMode?selected:offset);
         slider.setContentDescription(historyMode?"Smoke observation hour":"Forecast hours ahead");
-        play.setEnabled(historyMode?hours.size()>1:grids.size()>1||images.size()>1);
+        play.setEnabled(historyMode?hours.size()>1:(wind&&grids.size()>1)||(smoke&&images.size()>1));
         when.setText(historyMode?(hours.isEmpty()?"NOAA HMS":stamp(historyTime()).replaceFirst(" [A-Z]+$","")):clock(valid())+"  ·  +"+offset+"h");
         if(!active()){windView.invalidate();return;}
         StringBuilder msg=new StringBuilder();
@@ -248,7 +281,7 @@ final class AirLayers {
             boolean ready=covered()&&g!=null&&g.sample(box.u(map.centerLon),box.v(map.centerY),mid);
             msg.append("10 m wind   /   ");
             if(ready){
-                msg.append("From ").append(describe(mid));
+                msg.append(mid.speed()<.5?"":"From ").append(describe(mid));
                 if(Double.isFinite(mid.gust))msg.append(String.format(Locale.US,"   ·   Gust %.0f",mid.gust));
                 if(states[WIND]!=null||!NetMode.bulk(a))msg.append("  ·  saved");
             }else msg.append(state(WIND));
@@ -260,7 +293,7 @@ final class AirLayers {
         if(historyMode&&smoke){
             msg.append("NOAA satellite   /   ");
             if(hours.isEmpty())msg.append(state(HMS));
-            else msg.append("Light yellow · Medium orange · Heavy pink\nObserved hour, ").append(age(historyTime())).append(" · Wind paused");
+            else msg.append("Light yellow · Medium orange · Heavy pink\nObserved hour, ").append(age(historyTime())).append(wind?" · Wind paused":"");
         }else if(smoke){
             if(msg.length()>0)msg.append("\n");
             SmokeFrame f=currentSmoke();
@@ -293,12 +326,13 @@ final class AirLayers {
     }
     void surface(Canvas c){
         viewport();if(!visible()||!covered()||map.zoom<4)return;
-        if(wind&&!historyMode&&grid()!=null)c.drawColor(0x47010c1c);
+        if(smoke)c.drawColor(0xa6000b17);
+        else if(wind&&!historyMode&&grid()!=null)c.drawColor(0x47010c1c);
         SmokeFrame f=currentSmoke();
         if(f!=null){
             float size=(float)(box.span*map.unit());
             float x=map.x(box.cx)-size/2,y=map.getHeight()/2f+(float)(box.cy-map.centerY)*map.unit()-size/2;
-            p.setAlpha(230);c.drawBitmap(f.image,null,new RectF(x,y,x+size,y+size),p);p.setAlpha(255);
+            p.setAlpha(250);c.drawBitmap(f.image,null,new RectF(x,y,x+size,y+size),p);p.setAlpha(255);
         }
         drawPlumes(c);
         if(edgesReady()){
@@ -323,8 +357,9 @@ final class AirLayers {
         text.append("Blue under 8 mph, mint 8–15, yellow 16–24, orange 25–39, pink 40+.\n");
         text.append("White labels show measured station speeds in mph. NOAA METAR observations up to 90 minutes old appear only at +0h. Stations can differ from local conditions.\n");
         if(wind)text.append("Wind checked ").append(stamp(success[WIND])).append(" · Stations ").append(stamp(success[OBS])).append("\n");
-        text.append("\nSMOKE FORECAST   ·   ECCC GeoMet\nRAQDPS model of surface PM2.5 associated with wildfire smoke in Canada and the US. Each frame is an hourly forecast. Smoke can move differently from surface wind. Empty shading is not an air quality reading. Check local advisories.\n\nSATELLITE HISTORY   ·   NOAA HMS\nPlumes are shown for the hours their reported observation windows overlap. The same shape may persist over multiple hours. Daylight imagery can miss smoke under clouds. Densities describe the atmospheric column, not exposure at ground level. Wind and current radar are hidden during history.\n");
+        text.append("\nSMOKE FORECAST   ·   ECCC GeoMet\nRAQDPS model of surface PM2.5 associated with wildfire smoke in Canada and the US. Tap Plume to zoom toward an area with shading. This selects coverage, not the highest concentration. Each frame is an hourly forecast. Smoke can move differently from surface wind. Empty shading is not an air quality reading. Check local advisories.\n\nSATELLITE HISTORY   ·   NOAA HMS\nPlumes are shown for the hours their reported observation windows overlap. The same shape may persist over multiple hours. Daylight imagery can miss smoke under clouds. Densities describe the atmospheric column, not exposure at ground level. Wind and current radar are hidden during history.\n");
         if(smoke){
+            if(historyMode)text.append("Satellite feed checked ").append(stamp(success[HMS])).append("\n");
             SmokeFrame f=currentSmoke();
             if(f!=null)text.append("Forecast reference ").append(stamp(f.issue)).append("\n");
             text.append(images.size()).append(" forecast frames available. Checked ").append(stamp(success[SMOKE])).append("\n");
@@ -334,7 +369,8 @@ final class AirLayers {
         text.append("\nWhile open, the map checks stations every 2 minutes, fire edges every 5, smoke every 10 and model winds every 15. Providers can update less often. Map requests send the region in view. Times use this device’s clock.");
         AlertDialog.Builder d=new AlertDialog.Builder(a).setTitle("Map sources & timing").setMessage(text)
             .setPositiveButton("Close",null).setNeutralButton(moving?"Pause streaks":"Animate streaks",(dialog,i)->{moving=!moving;windView.invalidate();});
-        if(edgesReady()&&!borders.areas.isEmpty())d.setNegativeButton("Fire list",(dialog,i)->list());
+        if(smoke&&!historyMode&&!fire)d.setNegativeButton("Forecast legend",(dialog,i)->a.external(SmokeFrame.LEGEND));
+        else if(edgesReady()&&!borders.areas.isEmpty())d.setNegativeButton("Fire list",(dialog,i)->list());
         d.show();
     }
     void list(){

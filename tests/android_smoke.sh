@@ -23,7 +23,7 @@ for screen in home populated tall map regional oregon intel reports wind smoke s
   adb exec-out run-as org.watchtower.alert.flow cat "files/preview-$screen.png" > "build/previews/$screen.png"
   test -s "build/previews/$screen.png"
 done
-for name in flow0 flow1; do
+for name in flow0 flow1 sky0 sky1 sky2 sky3 sky4 sky5 sky6; do
   if adb shell run-as org.watchtower.alert.flow test -s "files/preview-$name.png" ; then
     adb exec-out run-as org.watchtower.alert.flow cat "files/preview-$name.png" > "build/previews/$name.png"
   fi

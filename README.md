@@ -2,7 +2,7 @@
 
 ## 0.7.0 • WATCHTOWER Flow for Android
 
-Use **Map → Wind** for a regional wind field, **Smoke** for forecast or observed plumes, and **Fire edge** for wildfire outlines in the contiguous US. The **Wind + smoke** shortcut on Home opens the combined map. **Find** and map gestures change the displayed area without moving the saved monitoring point. When no point is saved, the world wind shortcut uses a Pacific Northwest example region. **Sources** explains the display. Checks pause outside the open map, when the app is paused, or on a limited connection. Switching layers and moving the map can request data for the new area. No background tracking or location permission is needed to explore a region.
+Use **Map → Wind** for a regional wind field, **Smoke** for forecast or observed plumes, and **Fire edge** for wildfire outlines in the contiguous US. Select **Plume ↗** to focus on mapped smoke in the loaded area. This uses shaded area, not a ranking of health risk. The **Wind + smoke** shortcut on Home opens the combined map. **Find** and map gestures change the displayed area without moving the saved monitoring point. When no point is saved, the world wind shortcut uses a Pacific Northwest example region. **Sources** explains the display. Checks pause outside the open map, when the app is paused, or on a limited connection. Switching layers and moving the map can request data for the new area. No background tracking or location permission is needed to explore a region.
 
 | Layer | Source and meaning | Check interval on an open map |
 | --- | --- | --- |

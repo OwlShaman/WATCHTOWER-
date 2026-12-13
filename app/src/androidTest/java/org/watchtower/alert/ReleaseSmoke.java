@@ -170,6 +170,13 @@ public final class ReleaseSmoke extends Instrumentation {
  ui(()->{main.show("Map");weatherFeeds.winds(main.air);});capture("wind");
  ui(()->weatherFeeds.movement(main.air,0));ui(()->weatherFeeds.movement(main.air,1));
  ui(()->{main.air.seek(6);check(main.air.offset==6,"Last forecast hour");main.air.seek(0);weatherFeeds.smoke(main.air);});capture("smoke");
+ if(weatherFeeds.forecast.size()==7){
+    for(int i=0;i<=6;i++){
+        final int hour=i;
+        ui(()->main.air.seek(hour));
+        capture("sky"+hour);
+    }
+ }
  ui(()->weatherFeeds.satellite(main.air));capture("satellite");
  ui(()->weatherFeeds.fires(main.air));capture("fire-edge");
  ui(()->{main.show("History");check(!main.air.playing,"Stop playback off map");});

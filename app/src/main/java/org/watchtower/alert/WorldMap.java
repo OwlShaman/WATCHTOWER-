@@ -46,7 +46,11 @@ final class WorldMap extends View {
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();detail.resume();}
     @Override protected void onDetachedFromWindow(){detail.pause();radar.pause();super.onDetachedFromWindow();}
     void update(List<Pin> p){long now=android.os.SystemClock.elapsedRealtime();HashSet<String> retained=new HashSet<>();for(Pin pin:p){retained.add(pin.key);String f=pin.detail+"|"+pin.priority+"|"+pin.stale;String old=fingerprints.put(pin.key,f);if(old==null||!old.equals(f))firstSeen.put(pin.key,now);}firstSeen.keySet().retainAll(retained);fingerprints.keySet().retainAll(retained);pins.clear();pins.addAll(p);invalidate();}
-    boolean visible(Pin p){return p.category.equals("Home")||filter.equals("All")||p.category.equals(filter);}
+    boolean visible(Pin p){
+        if(p.category.equals("Home"))return true;
+        if(air!=null&&air.visible()&&(air.historyMode||air.offset>0))return false;
+        return filter.equals("All")||p.category.equals(filter);
+    }
     @Override protected void onSizeChanged(int a,int b,int c,int d){super.onSizeChanged(a,b,c,d);if(!fitted){zoom=1;fitted=true;}clamp();}
     @Override public boolean onTouchEvent(MotionEvent event){if(event.getActionMasked()==MotionEvent.ACTION_DOWN&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);pinch.onTouchEvent(event);gesture.onTouchEvent(event);if((event.getActionMasked()==MotionEvent.ACTION_UP||event.getActionMasked()==MotionEvent.ACTION_CANCEL)&&getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);return true;}
     void label(Canvas c,String s,float x,float y,int color,float size,boolean bold){paint.setStyle(Paint.Style.FILL);paint.setTypeface(bold?Typeface.create("sans-serif-medium",Typeface.NORMAL):Typeface.create("sans-serif",Typeface.NORMAL));paint.setTextSize(dp(size));paint.setColor(color);c.drawText(s,x,y,paint);}
@@ -130,7 +134,7 @@ final class WorldMap extends View {
         paint.setColor(0xc704111f);c.drawRoundRect(margin-dp(5),bottom-dp(21),margin+w+dp(5),bottom+dp(5),dp(4),dp(4),paint);
         paint.setColor(0xffdaeef4);paint.setStrokeWidth(dp(1.5f));c.drawLine(margin,bottom,margin+w,bottom,paint);c.drawLine(margin,bottom-dp(4),margin,bottom,paint);c.drawLine(margin+w,bottom-dp(4),margin+w,bottom,paint);label(c,length<1?String.format(Locale.US,"%.0f m",length*1000):String.format(Locale.US,"%.0f km",length),margin,bottom-dp(7),0xff9ebac5,10,false);
         paint.setColor(0xee06131e);c.drawRect(0,getHeight()-dp(21),getWidth(),getHeight(),paint);
-        String source=radar.enabled?(air!=null&&air.visible()&&(air.offset>0||air.historyMode)?"Current radar hidden during playback":radar.label()):detail.label();
+        String source=air!=null&&air.visible()&&air.smoke?(air.historyMode?"NOAA HMS  ·  Historical plume analysis":"ECCC GeoMet  ·  Wildfire smoke forecast"):radar.enabled?(air!=null&&air.visible()&&(air.offset>0||air.historyMode)?"Current radar hidden during playback":radar.label()):detail.label();
         paint.setTextSize(dp(10));
         label(c,android.text.TextUtils.ellipsize(source,new android.text.TextPaint(paint),getWidth()-margin*2,android.text.TextUtils.TruncateAt.END).toString(),margin,getHeight()-dp(7),0xffc6e0ea,10,false);
         drawTelemetry(c);if(animated&&isShown()&&isAttachedToWindow()&&Engine.prefs(getContext()).getBoolean("animate_threats",true))postInvalidateDelayed(100);

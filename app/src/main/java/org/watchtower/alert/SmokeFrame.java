@@ -17,6 +17,8 @@ final class SmokeFrame {
     static final String LEGEND=ROOT+"GetLegendGraphic&SLD_VERSION=1.1.0&LAYER="+LAYER+"&FORMAT=image%2Fpng";
     final long time,issue;
     final Bitmap image;
+    // Shaded area counts are used only for navigating to map data, never to estimate exposure.
+    final int[] cells=new int[32*32];
     SmokeFrame(long t,long run,byte[] raw)throws IOException{
         time=t;issue=run;
         BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
@@ -24,6 +26,11 @@ final class SmokeFrame {
         if(o.outWidth!=512||o.outHeight!=512||!"image/png".equals(o.outMimeType))throw new IOException("Unexpected smoke raster");
         image=BitmapFactory.decodeByteArray(raw,0,raw.length);
         if(image==null)throw new IOException("Smoke unavailable");
+        int[] row=new int[512];
+        for(int y=0;y<512;y++){
+            image.getPixels(row,0,512,0,y,512,1);
+            for(int x=0;x<512;x++)if(Color.alpha(row[x])>24)cells[(y/16)*32+x/16]++;
+        }
     }
     static String url(Box box,long time)throws Exception{
         return ROOT+"GetMap&LAYERS="+LAYER+"&STYLES=&FORMAT=image%2Fpng&TRANSPARENT=TRUE&CRS=EPSG%3A3857&WIDTH=512&HEIGHT=512&BBOX="+box.meters()+"&TIME="+FieldData.enc(Instant.ofEpochMilli(time).toString());
