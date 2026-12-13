@@ -1,6 +1,8 @@
 """Copy public feed responses to the disposable emulator only, never into the APK."""
 import concurrent.futures
 import json
+import hashlib
+import tempfile
 from pathlib import Path
 import re
 import subprocess
@@ -28,9 +30,29 @@ def fetch(item):
     except (ValueError,OSError,urllib.error.URLError) as e:
         print(name,"preview unavailable",str(e)[:120])
         return name,None
+
+def stage(name,data):
+    # adb shell stdin can truncate larger streams. Use the sync service for
+    # the public feed, pipe it locally on the emulator, then verify the copy.
+    dest="files/"+name+".xml"
+    temp="/data/local/tmp/watchtower-"+name+".xml"
+    package="org.watchtower.alert.atlas"
+    expected=hashlib.sha256(data).hexdigest()
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(data)
+        f.flush()
+        try:
+            subprocess.run(["adb","push",f.name,temp],check=True,timeout=40)
+            command=f"cat {temp} | run-as {package} tee {dest} > /dev/null"
+            subprocess.run(["adb","shell",command],check=True,timeout=40)
+            result=subprocess.check_output(["adb","shell","run-as",package,"sha256sum",dest],timeout=20)
+            if result.decode().split()[0]!=expected:
+                raise ValueError("Emulator snapshot mismatch: "+name)
+        finally:
+            subprocess.run(["adb","shell","rm","-f",temp],timeout=10)
+    print(name,"preview bytes verified",len(data))
+
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     for name,data in pool.map(fetch,urls.items()):
         if data:
-            subprocess.run(['adb','shell','-T','run-as','org.watchtower.alert.atlas','tee','files/'+name+'.xml'],
-                           input=data,stdout=subprocess.DEVNULL,check=True,timeout=12)
-            print(name,"preview bytes",len(data))
+            stage(name,data)
