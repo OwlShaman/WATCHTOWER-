@@ -13,14 +13,17 @@ feeds = json.loads('['+re.search(r'static final String\[\] RSS=\{(.*?)\};',news)
 urls = {'rss'+str(i):url for i,url in enumerate(feeds)}
 urls['gdacs']=re.search(r'URL="([^"]+)"',(src/'GdacsGeo.java').read_text()).group(1)
 
+for key in ("EQ","NASA"):
+    urls[key]=re.search(key+r'="([^"]+)"',(src/"Engine.java").read_text()).group(1)
 def fetch(item):
     name,url=item
     try:
         req=urllib.request.Request(url,headers={'User-Agent':'WATCHTOWER-Android/0.5.0 (prototype)'})
         with urllib.request.urlopen(req,timeout=10) as r:
-            if r.url!=url: raise ValueError('redirect')
-            data=r.read(2_500_001)
-            if len(data)>2_500_000 or not data: raise ValueError('length')
+            if r.url!=url and not (url.startswith("https://www.ungeneva.org/") and r.url.startswith("https://www.ungeneva.org/")): raise ValueError('redirect to '+r.url.split('?')[0])
+            limit=24_000_000 if name=="NASA" else 2_500_000
+            data=r.read(limit+1)
+            if len(data)>limit or not data: raise ValueError('length')
         return name,data
     except (ValueError,OSError,urllib.error.URLError) as e:
         print(name,"preview unavailable",str(e)[:120])

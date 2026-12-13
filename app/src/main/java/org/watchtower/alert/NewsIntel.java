@@ -113,6 +113,7 @@ final class NewsIntel {
     .put("reason",signal.reason).put("readRank",signal.rank);
  }
  static JSONArray parseRss(String xml,String publisher,Instant now)throws Exception{
+  xml=xml.replaceFirst("^\ufeff","").trim();
   if(xml.toUpperCase(Locale.ROOT).contains("<!DOCTYPE")||xml.toUpperCase(Locale.ROOT).contains("<!ENTITY"))throw new java.io.IOException("Unsafe feed");
   org.xmlpull.v1.XmlPullParser p=android.util.Xml.newPullParser();
   p.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);

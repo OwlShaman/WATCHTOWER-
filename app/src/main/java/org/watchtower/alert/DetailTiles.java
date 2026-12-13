@@ -23,7 +23,7 @@ final class DetailTiles {
     void setMode(int m){mode=m;signature="";map.invalidate();}
     String label(){
         if(mode==4)return "NASA Blue Marble  ·  Static  /  "+(!eligible()?"Zoom in for HD":loaded+"/"+total+" HD tiles"+(loaded<total?"  ·  base visible":""));
-        if(mode==3)return "NASA GIBS • "+satelliteDate()+" • "+loaded+"/"+total+" usable tiles"+(loaded<total?" • base visible":"");if(mode==0)return "NASA Blue Marble  /  Natural Earth  ·  Offline";if(!eligible())return "Blue Marble  /  Natural Earth  ·  Overview";if(total==0)return "USGS detail • unavailable";return (mode==2?"USGS aerial snapshot":"USGS The National Map")+" • "+loaded+"/"+total+" tiles"+(loaded<total?" • incomplete":"")+(NetMode.bulk(map.getContext())?"":" • offline / limited");}
+        if(mode==3)return "NASA GIBS • "+satelliteDate()+" • "+loaded+"/"+total+" usable tiles"+(loaded<total?" • base visible":"");if(mode==0||!eligible())return (map.zoom>=12?"Natural Earth  ·  Vector":"Blue Marble  /  Natural Earth")+(mode==0?"  ·  Offline":"  ·  Overview");if(total==0)return "USGS detail • unavailable";return (mode==2?"USGS aerial snapshot":"USGS The National Map")+" • "+loaded+"/"+total+" tiles"+(loaded<total?" • incomplete":"")+(NetMode.bulk(map.getContext())?"":" • offline / limited");}
     boolean draw(Canvas c){loaded=total=0;if(!eligible()||closed){cancelVisible();return false;}
       double unit=map.unit();int width=map.getWidth(),height=map.getHeight();int z=Math.max(0,Math.min(mode>=3?8:18,(int)Math.round(Math.log(unit*360/256)/Math.log(2))));if(mode==4)z=Math.max(4,z);level=z;
       int n=1<<z;double degrees=360.0/n,px=degrees*unit,ox=width/2.0-(map.centerLon+180)*unit,oy=height/2.0-(map.centerY+180)*unit;

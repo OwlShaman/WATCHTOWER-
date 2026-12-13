@@ -33,8 +33,8 @@ final class Atlas {
         loaded=true;
         Thread reader=new Thread(()->{
             List<WorldMap.Shape> a=paths("lakes.json",0xff0b364b);
-            List<WorldMap.Shape> b=paths("rivers.json",0xff358dad);
-            b.addAll(paths("regions.json",0x999eb3bd));
+            List<WorldMap.Shape> b=paths("rivers.json",0xff469bbe);
+            b.addAll(paths("regions.json",0xd29eb3bd));
             map.post(()->{water.addAll(a);lines.addAll(b);map.invalidate();});
         },"WatchtowerAtlas");
         reader.start();
@@ -64,7 +64,7 @@ final class Atlas {
             ink.setColor(s.color);c.drawPath(s.path,ink);
         }
         ink.setStyle(Paint.Style.STROKE);
-        ink.setStrokeWidth(map.dp(map.zoom>12?1.15f:.65f)/u);
+        ink.setStrokeWidth(map.dp(map.zoom>12?1.35f:.75f)/u);
         for(WorldMap.Shape s:lines)if(RectF.intersects(s.bounds,viewport)){
             ink.setColor(s.color);c.drawPath(s.path,ink);
         }

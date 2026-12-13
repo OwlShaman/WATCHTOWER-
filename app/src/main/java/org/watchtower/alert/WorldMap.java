@@ -54,7 +54,7 @@ final class WorldMap extends View {
         if(!outlinesOnly){paint.setShader(new LinearGradient(0,0,0,getHeight(),new int[]{0xff0d2534,WATER,0xff0b202e},null,Shader.TileMode.CLAMP));c.drawPaint(paint);paint.setShader(null);}
         c.save();c.translate(ox,oy);c.scale(u,u);float left=-ox/u,right=(getWidth()-ox)/u,top=-oy/u,bottom=(getHeight()-oy)/u;
         for(int world=-1;world<=1;world++){float shift=world*360; c.save();c.translate(shift,0);RectF viewport=new RectF(left-shift,top,right-shift,bottom);
-            if(!outlinesOnly&&terrain!=null){c.drawBitmap(terrain,null,new RectF(-180,-180,180,180),terrainPaint);}else if(!outlinesOnly){paint.setStyle(Paint.Style.FILL);for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds)){paint.setColor(s.color);c.drawPath(s.path,paint);}}
+            if(!outlinesOnly&&terrain!=null&&zoom<12){c.drawBitmap(terrain,null,new RectF(-180,-180,180,180),terrainPaint);}else if(!outlinesOnly){paint.setStyle(Paint.Style.FILL);for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds)){paint.setColor(s.color);c.drawPath(s.path,paint);}}
             atlas.draw(c,viewport,u);
             paint.setStyle(Paint.Style.STROKE);
             if(zoom<4){
@@ -62,8 +62,8 @@ final class WorldMap extends View {
                 paint.setColor(0x2615e3ed);
                 for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds))c.drawPath(s.path,paint);
             }
-            paint.setColor(terrain!=null?0xb94fddd9:BORDER);paint.setStrokeWidth(dp(zoom>6?.65f:.45f)/u);for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds))c.drawPath(s.path,paint);
-            paint.setColor(0x3850b1c3);paint.setStrokeWidth(dp(.55f)/u);int step=zoom>12?5:zoom>4?15:30;for(int i=-180;i<=180;i+=step)c.drawLine(i,-180,i,180,paint);for(int i=-80;i<=80;i+=step)c.drawLine(-180,merc(i),180,merc(i),paint);
+            paint.setColor(0xb94fddd9);paint.setStrokeWidth(dp(zoom>6?.65f:.45f)/u);for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds))c.drawPath(s.path,paint);
+            paint.setColor(0x3850b1c3);paint.setStrokeWidth(dp(.55f)/u);int step=zoom>=24?2:zoom>12?5:zoom>4?15:30;for(int i=-180;i<=180;i+=step)c.drawLine(i,-180,i,180,paint);for(int i=-80;i<=80;i+=step)c.drawLine(-180,merc(i),180,merc(i),paint);
             c.restore();
         }c.restore();paint.setStyle(Paint.Style.FILL);
     }

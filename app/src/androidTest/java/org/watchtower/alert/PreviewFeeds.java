@@ -21,6 +21,16 @@ final class PreviewFeeds {
     static void load(Context ctx)throws Exception{
         Instant now=Instant.now();
         JSONObject state=new JSONObject().put("point",Engine.point(ctx));
+        for(String key:new String[]{"EQ","NASA"}){
+            String raw=read(ctx,key);
+            if(raw==null)continue;
+            boolean usgs=key.equals("EQ");
+            try{
+                JSONArray rows=usgs?Engine.quakeData(Engine.point(ctx),raw):Engine.nasaData(raw);
+                state.put(MainActivity.SOURCES[usgs?1:2],new JSONObject().put("checked",now.toString()).put("items",rows));
+                android.util.Log.i("PreviewFeeds",key+" "+rows.length());
+            }catch(Exception ex){android.util.Log.w("PreviewFeeds","No "+key+" preview",ex);}
+        }
         String gdacs=read(ctx,"gdacs");
         if(gdacs!=null){
             try{

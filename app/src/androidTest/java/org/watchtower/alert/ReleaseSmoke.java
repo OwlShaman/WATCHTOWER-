@@ -41,7 +41,7 @@ public final class ReleaseSmoke extends Instrumentation {
     main.map.atlas.focus(hits.get(0));
     main.map.setDetail(0);
  });
- capture("oregon");
+ SystemClock.sleep(850);capture("oregon");
  ui(()->main.map.setDetail(1));
  ui(()->{main.map.world();main.show("History");check(main.newsDesk.chips.size()==7,"News topics");main.newsDesk.chips.get(1).performClick();check(main.newsDesk.topic==1,"News filtering");main.newsDesk.chips.get(0).performClick();});
  capture("intel");
@@ -73,6 +73,9 @@ public final class ReleaseSmoke extends Instrumentation {
  ManualActivity manual=(ManualActivity)launch(ManualActivity.class);
  capture("manual");ui(()->manual.detail(18));capture("water-guide");ui(()->{check(FieldManual.TOPICS.length>=20,"Bundled guide coverage");manual.detail(0);check(manual.opened==0&&manual.content.getChildCount()>4,"Offline guide rendered");manual.onBackPressed();check(manual.opened==-1,"Return to manual library");manual.search.setText("boiling drinking water");check(manual.content.getChildCount()>1,"Offline search");manual.finish();});
  String gd="<rss xmlns:gdacs=\"http://www.gdacs.org\" xmlns:georss=\"http://www.georss.org/georss\"><channel><item><title>Flood advisory fixture</title><gdacs:eventtype>FL</gdacs:eventtype><gdacs:eventid>123</gdacs:eventid><gdacs:alertlevel>Orange</gdacs:alertlevel><georss:point>45 -120</georss:point></item></channel></rss>";
+ String nested="\ufeff"+gd.replace("<title>Flood advisory fixture</title>","<title>Flood <b>advisory</b> fixture</title>").replace("<georss:point>45 -120</georss:point>","<geo:lat xmlns:geo='http://www.w3.org/2003/01/geo/wgs84_pos#'>45</geo:lat><geo:long xmlns:geo='http://www.w3.org/2003/01/geo/wgs84_pos#'>-120</geo:long>");
+ check(GdacsGeo.parse(nested).getJSONObject(0).getDouble("lon")==-120,"Nested feeds and WGS84 coordinates");
+ check(!GdacsGeo.parse(gd.replace("45 -120","104 -120")).getJSONObject(0).has("lat"),"Reject out-of-bounds point");
  JSONArray geo=GdacsGeo.parse(gd);check(geo.length()==1&&geo.getJSONObject(0).getDouble("lat")==45&&ThreatPriority.level(geo.getJSONObject(0),false)==3,"GDACS source coordinates and alert priority");check(ThreatPriority.level(geo.getJSONObject(0),true)==0,"Stale priority suppression");check(ThreatPriority.level(item,false)==1,"Unverified media not elevated");
  ui(()->{check(main.map.terrain!=null,"Bundled static Earth imagery");main.show("Map");main.map.update(java.util.Collections.singletonList(new WorldMap.Pin(45,-120,0xffffa760,"Floods / tsunami","Fixture","Source report",3,false,"fixture")));main.renderSummary();check(main.summary.getText().toString().contains("1 SOURCE REPORTS"),"Map counts");main.map.update(java.util.Collections.emptyList());});
  JSONObject localQuake=new JSONObject().put("notify",true).put("observed",now.minusSeconds(30).toString()).put("expiry",now.plusSeconds(60).toString());check(WatchPolicy.nearby(localQuake,"USGS global earthquakes","45,-120",now),"Fresh local earthquake notification");

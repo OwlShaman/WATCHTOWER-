@@ -23,11 +23,21 @@ final class Engine {
     }
     static final class HttpsURLConnectionGuard {
         final String address; HttpsURLConnectionGuard(String address){this.address=address;}
-        String read() throws Exception {
+        String read() throws Exception {return read(0);}
+        String read(int hops) throws Exception {
             URL u=new URL(address); if(!u.getProtocol().equals("https")) throw new IOException("HTTPS required");
             javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.5.0 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
-            try { int code=c.getResponseCode();if(code!=200) throw new HttpFailure(code,c.getHeaderField("Retry-After"));
+            try { int code=c.getResponseCode();
+                if((code==301||code==302||code==307||code==308)&&hops<2&&"www.ungeneva.org".equals(u.getHost())){
+                    String target=c.getHeaderField("Location");
+                    if(target!=null){
+                        URL next=new URL(u,target);
+                        if("https".equals(next.getProtocol())&&u.getHost().equals(next.getHost())&&next.getUserInfo()==null&&next.getPort()==u.getPort())
+                            return new HttpsURLConnectionGuard(next.toString()).read(hops+1);
+                    }
+                }
+                if(code!=200) throw new HttpFailure(code,c.getHeaderField("Retry-After"));
                 try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>(LIMIT.get()==null?24000000:LIMIT.get()))throw new IOException("Feed too large");out.write(buf,0,n);}return out.toString(StandardCharsets.UTF_8.name());}
             }finally{c.disconnect();}
         }
@@ -45,14 +55,16 @@ final class Engine {
             JSONObject report=item(f.optString("id")+p.optString("sent"),sec?"Public safety emergency":name,detail,exp,urgent).put("severity",p.optString("severity")).put("observed",p.optString("sent")).put("certainty",p.optString("certainty")).put("urgency",p.optString("urgency")).put("issuer",p.optString("senderName"));if(!sec)report.put("eventDescription",p.optString("description")).put("area",p.optString("areaDesc")).put("instruction",p.optString("instruction"));out.put(report);
         }return out;
     }
-    static JSONArray quake(String point) throws Exception {
-        String[] xy=point.split(",");double lat=Double.parseDouble(xy[0]),lon=Double.parseDouble(xy[1]);JSONArray fs=new JSONObject(get(EQ)).getJSONArray("features"),out=new JSONArray();
+    static JSONArray quake(String point) throws Exception {return quakeData(point,get(EQ));}
+    static JSONArray quakeData(String point,String raw) throws Exception {
+        String[] xy=point.split(",");double lat=Double.parseDouble(xy[0]),lon=Double.parseDouble(xy[1]);JSONArray fs=new JSONObject(raw).getJSONArray("features"),out=new JSONArray();
         for(int i=0;i<fs.length();i++){JSONObject f=fs.getJSONObject(i),p=f.getJSONObject("properties");if(!p.optString("type").equals("earthquake"))continue;double m=p.optDouble("mag",0);JSONArray co=f.getJSONObject("geometry").getJSONArray("coordinates");double km=Rules.km(lat,lon,co.getDouble(1),co.getDouble(0));if(km>250&&m<5)continue;Instant expiry=Instant.ofEpochMilli(p.getLong("time")).plus(Duration.ofDays(1));if(expiry.isBefore(Instant.now()))continue;
             out.put(item(f.getString("id"),"M "+m+" earthquake",p.optString("place")+" • Recorded by USGS",expiry.toString(),km<=250&&m>=4.5).put("lat",co.getDouble(1)).put("lon",co.getDouble(0)).put("category","Earthquakes").put("observed",Instant.ofEpochMilli(p.getLong("time")).toString()).put("depthKm",co.opt(2)).put("magnitude",m).put("place",p.optString("place")).put("felt",p.opt("felt")).put("mmi",p.opt("mmi")).put("cdi",p.opt("cdi")).put("tsunami",p.opt("tsunami")).put("review",p.optString("status")).put("alert",p.optString("alert")).put("sourceUrl",p.optString("url")).put("detailUrl",p.optString("detail")).put("updated",Instant.ofEpochMilli(p.optLong("updated",p.getLong("time"))).toString()));}
         return out;
     }
-    static JSONArray nasa()throws Exception{
-        JSONArray fs=new JSONObject(get(NASA)).getJSONArray("events"),out=new JSONArray();
+    static JSONArray nasa()throws Exception{return nasaData(get(NASA));}
+    static JSONArray nasaData(String raw)throws Exception{
+        JSONArray fs=new JSONObject(raw).getJSONArray("events"),out=new JSONArray();
         for(int i=0;i<fs.length();i++){
             JSONObject f=fs.getJSONObject(i); String title=android.text.Html.fromHtml(f.getString("title"),0).toString();
             if(title.toLowerCase(Locale.ROOT).contains("prescribed fire"))continue;

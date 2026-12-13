@@ -11,6 +11,7 @@ adb shell svc data disable
 adb shell run-as org.watchtower.alert.atlas mkdir -p files
 python3 tests/preview_feeds.py
 adb shell am instrument -w org.watchtower.alert.atlas.test/org.watchtower.alert.ReleaseSmoke | tee /tmp/watchtower-smoke.log
+adb logcat -d -s PreviewFeeds:I | head -50 || true
 grep -q WATCHTOWER_RELEASE_SMOKE_PASS /tmp/watchtower-smoke.log
 ! grep -q WATCHTOWER_RELEASE_SMOKE_FAIL /tmp/watchtower-smoke.log
 
