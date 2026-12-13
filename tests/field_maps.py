@@ -45,6 +45,11 @@ def forests():
     raise ValueError("No forest data")
 def services():
     # Filter a public regional snapshot locally. No queries based on user coordinates.
+    import os
+    # Fixed regional ODbL extract from the tested Reserve snapshot. Refresh deliberately.
+    snapshot=pathlib.Path(__file__).with_name('eugene-services.json')
+    if snapshot.exists() and os.environ.get('REFRESH_SERVICES')!='yes':
+        return json.loads(snapshot.read_text())['services']
     import tempfile,subprocess,sys
     subprocess.run([sys.executable,"-m","pip","install","--quiet","--only-binary=:all:","osmium>=4.0,<5"],timeout=80,check=True)
     import osmium
@@ -68,7 +73,7 @@ def services():
         if not data:raise ValueError("No services found")
         return data
 def bundle():
-    data=dict(date=str(datetime.date.today()),roads="",counties=[],forests=[],services=[])
+    data=dict(servicesDate='2026-12-13',date=str(datetime.date.today()),roads="",counties=[],forests=[],services=[])
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         jobs={f.__name__:pool.submit(f) for f in (roads,forests,counties,services)}
         for k,t in jobs.items():

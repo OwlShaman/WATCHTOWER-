@@ -64,21 +64,23 @@ function searchGuides(q){
  let ranked=docs.map(d=>{let score=d.b.id===best?1000:0;
  for(let term of new Set(query)){let hits=docs.filter(z=>z.body.includes(term)||z.keywords.includes(term)).length,idf=Math.log(1+(books.length+1)/(hits+1));
  score+=idf*(d.title.includes(term)?7:d.keywords.includes(term)?5:d.body.includes(term)?1:term.length>=5&&d.keywords.some(t=>t.startsWith(term.slice(0,-1)))?1.5:0)}
- return [score,d.b]});return ranked.filter(r=>r[0]>0).sort((a,b)=>b[0]-a[0]).map(r=>r[1])
+ return [score,d.b]});return ranked.filter(r=>r[0]>=5).sort((a,b)=>b[0]-a[0]).map(r=>r[1])
 }
 let currentQuery='',topic='';
 function guideList(){
+ if(currentQuery&&askLocal(currentQuery))return;
+
  let result=searchGuides(currentQuery).filter(b=>!topic||b.category===topic),first=result[0];
  $('#guideResults').innerHTML=(currentQuery&&first?'<section class="panel"><div class="upper">Closest guide • confirm the situation</div><h2>'+esc(first.label)+'</h2><p>'+esc(first.urgent)+'</p>'+btn('guide','Open steps','primary',first.id)+'</section>':'')+'<div class="grid">'+result.slice(currentQuery?1:0).map(b=>row(b.category===firstAid?'aid':'ask',b.label,b.agency,'guide',b.id)).join('')+'</div>'+(!result.length?'<p>No guide matched. Try a short phrase or browse the categories. For emergencies call 911.</p>':'')
 }
 const firstAid='First aid';
 views.ask=()=>{
- main.innerHTML=title('Field library','Offline guide finder • '+books.length+' guides. Search the saved text in your own words.')+'<section class="panel">'+field('What happened?','query',currentQuery,'search','placeholder="My buddy cut his leg and it won’t stop bleeding"')+'<div class="row">'+btn('best','Find steps','primary')+btn('resetSearch','Clear')+'</div><small>Local search ranks guide passages. Confirm the match. It cannot diagnose. Call 911 for emergencies in the US.</small></section><div class="chipbar">'+['',...new Set(books.map(b=>b.category))].map(k=>btn('topic',k||'All',k===topic?'on':'',k)).join('')+'</div><div class="stack" id="guideResults"></div>'+libraryLinks();
- $('#query').oninput=()=>{currentQuery=get('query');if(topic){topic='';document.querySelectorAll('.chipbar button').forEach((e,i)=>e.classList.toggle('on',i===0))}guideList()};$('#query').onkeydown=e=>{if(e.key==='Enter')actions.best()};guideList()
+ main.innerHTML=title('Ask WATCHTOWER','Offline • '+books.length+' guides and local calculations')+'<section class="panel">'+field('Question or situation','query',currentQuery,'search','placeholder="My buddy cut his leg and it won’t stop bleeding"')+'<div class="row">'+btn('best','Check','primary')+btn('context',Object.values(context).some(Boolean)?'Conditions • on':'Conditions','tiny')+btn('resetSearch','Clear')+'</div><small>Check the match. No diagnosis, current conditions or emergency calls. Call 911 for emergencies in the US.</small></section><div class="chipbar">'+btn('example','Water math','tiny','0')+btn('example','Lost in a flood','tiny','1')+btn('example','Boiling water','tiny','2')+'</div><div class="chipbar">'+['',...new Set(books.map(b=>b.category))].map(k=>btn('topic',k||'All',k===topic?'on':'',k)).join('')+'</div><div class="stack" id="guideResults"></div>'+libraryLinks();
+ $('#query').oninput=()=>{currentQuery=get('query');if(topic){topic='';document.querySelectorAll('.chipbar + .chipbar button').forEach((e,i)=>e.classList.toggle('on',i===0))}guideList()};$('#query').onkeydown=e=>{if(e.key==='Enter')actions.best()};guideList()
 };
-actions.resetSearch=()=>{currentQuery='';topic='';draw()};
+actions.resetSearch=()=>{context={};currentQuery='';topic='';draw()};
 actions.topic=k=>{topic=k;currentQuery='';draw()};
-actions.best=()=>{if(currentQuery){let b=searchGuides(currentQuery)[0];if(b)go('read',b.id);else toast('No clear match. Call 911 for emergencies.')}else toast('Describe what happened.')};
+actions.best=()=>{if(currentQuery){if(askLocal(currentQuery)){$('#query').blur();$('#guideResults').scrollIntoView({block:'start'});return}let b=searchGuides(currentQuery)[0];if(b)go('read',b.id);else toast('No clear match. Call 911 for emergencies.')}else toast('Describe what happened.')};
 actions.guide=id=>go('read',id);
 function diagram(b){
  let [label,sub,paths]=({
@@ -110,3 +112,5 @@ views.read=id=>{let b=books.find(b=>b.id===id);if(!b)return go('ask','',true);
 const shelf=[['FEMA • Are You Ready?','https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf'],['FEMA • Hazard information sheets','https://www.ready.gov/sites/default/files/2025-02/fema_full-suite-hazard-info-sheets.pdf'],['FEMA • Older adult preparedness','https://www.ready.gov/sites/default/files/2023-09/ready-gov_disaster-preparedness-guide-for-older-adults.pdf'],['FEMA • Emergency financial first aid','https://www.ready.gov/sites/default/files/2020-03/ready_emergency-financial-first-aid-toolkit.pdf'],['CDC • Emergency water sheet','https://www.cdc.gov/natural-disasters/media/pdfs/2025/02/make-water-safe-during-emergency-p.pdf']];
 function libraryLinks(){return '<details><summary>Agency books & printable guides</summary><div class="stack"><small>Open online and save a PDF to your phone or USB drive for offline reading. The step-by-step guides above are already on this device.</small>'+shelf.map(x=>source(...x)).join('')+'</div></details>'}
 
+
+for(const b of books)refs['guide'+b.id]=[b.agency+' • '+b.label,b.urgent,b.url];

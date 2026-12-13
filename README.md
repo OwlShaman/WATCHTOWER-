@@ -1,5 +1,15 @@
 # WATCHTOWER-
 
+## 0.8.1 • Ask WATCHTOWER
+
+Open Field kit → Ask. Ask in English or use the built-in examples. Conditions lets you enter heat, cold, terrain, elevation, an infant in the household, pets and unavailable equipment. Clear starts a new scenario. Inputs are session-local, with no remote model or tracking. No fallback to unverified internet answers.
+
+The assistant combines local text retrieval, an explicit rule set, source notes and separate arithmetic. It is not a general-purpose language model. Safety checks can veto conflicting outputs. They cannot detect every unsafe or misunderstood input. In particular negations, spellings, multiple casualties and mixed units can confuse matching. Source notes are saved locally and linked to the issuing agency. Independent clinical review and real-world validation remain outstanding.
+
+A question with calendar months starts today unless a YYYY-MM-DD date is provided. End dates are exclusive. Shorter months clamp to the last day. People include all ages for storage planning. Extra gallons are per household per day. Estimates never lower the baseline below one US gallon per person per day, and stored amounts entered for a comparison do not change inventory. No health, diet or exposure-specific dose is calculated.
+
+Run `python3 tests/survival_scenarios.py` to execute 10,500 simulated cases, including 5,200 independent Python date and decimal comparisons. This checks specified arithmetic and guard conditions against templates, not medical outcomes or accuracy across arbitrary language. The service listings are an attributed regional extract in tests/eugene-services.json from the Dec 13 build. Set REFRESH_SERVICES=yes to fetch a fresh regional extract during bundling.
+
 ## 0.8.0 • WATCHTOWER Reserve
 
 Open **Home → Field kit** on Android. The portable HTML uses the same local assets and works directly in current Chrome or Edge on a laptop. Open it from the extracted folder or a USB drive. The portable copy contains the Field kit only. The Android app also has the live atlas, offline topographic map downloads, agency feeds, radio, SOS, compass and native illustrated manual.

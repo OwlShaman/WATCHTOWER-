@@ -18,7 +18,8 @@ with tempfile.TemporaryDirectory() as d:
         function stock(k,n){actions.newItem("");document.querySelector("#kind").value=k;document.querySelector("#kind").onchange();document.querySelector("#qty").value=n;actions.storeItem()}
         stock("case40",12);stock("rice",46);stock("beans",21);
         go("garden");actions.newBed();document.querySelector("#planted").value=plus(today(),-10);actions.saveBed();actions.plant(0);actions.picked();checkFieldKit(live(state.beds[0])===23);
-        go("ask");document.querySelector("#query").value="buddy cut his leg";document.querySelector("#query").oninput();actions.best();checkFieldKit(page==="read"&&arg==="9");
+        go("ask");document.querySelector("#query").value="buddy cut his leg";document.querySelector("#query").oninput();actions.best();checkFieldKit(document.querySelector('#guideResults').innerText.includes('bleeding'));
+        actions.example(0);checkFieldKit(document.querySelector('.waterAns').innerText.includes('14 full days'));
         go("log");document.querySelector("#task").value="Check the pantry dates";actions.addTask();
         checkFieldKit(checkState(JSON.parse(localStorage.getItem(key))).stock.length===3);
         go("home");document.title="WATCHTOWER_DESKTOP_OK";

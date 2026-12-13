@@ -36,7 +36,7 @@ actions.people=()=>{
  actions.removeGroup=(_,b)=>{if(document.querySelectorAll('.house').length>1)b.closest('.house').remove()};
  actions.savePlan=()=>{
   const days=amount('nd',1,3650,true),extra=amount('extra',0,10000),people=[...document.querySelectorAll('.house')].map(g=>{let [name,c,k]=g.querySelectorAll('input');if(!Number.isInteger(+c.value)||+c.value<1||+c.value>10000||!Number.isInteger(+k.value)||+k.value<=0||+k.value>20000)throw Error('Check the number of people and calories.');return {name:name.value.slice(0,60),count:+c.value,kcal:+k.value}});
-  Object.assign(state,{days,extra,people});record('Household goal • '+days+' days');closeBox();draw()
+  Object.assign(state,{days,extra,people,confirmed:true});record('Household goal • '+days+' days');closeBox();draw()
  };form()
 };
 actions.mix=()=>{

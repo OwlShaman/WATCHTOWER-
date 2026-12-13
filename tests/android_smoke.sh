@@ -20,7 +20,7 @@ grep -q WATCHTOWER_RELEASE_SMOKE_PASS /tmp/watchtower-smoke.log
 
 mkdir -p build/previews
 python3 tests/desktop_kit.py || echo "Reserve desktop test failed. Inspect before sharing laptop kit."
-for screen in reserve kitchen garden route first-aid home populated tall map regional oregon intel reports wind smoke satellite fire-edge news bulletins settings manual water-guide; do
+for screen in reserve kitchen garden route first-aid water-math scenario home populated tall map regional oregon intel reports wind smoke satellite fire-edge news bulletins settings manual water-guide; do
   adb exec-out run-as org.watchtower.alert.reserve cat "files/preview-$screen.png" > "build/previews/$screen.png"
   test -s "build/previews/$screen.png"
 done

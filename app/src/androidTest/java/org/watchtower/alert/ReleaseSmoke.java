@@ -211,6 +211,12 @@ public final class ReleaseSmoke extends Instrumentation {
  script(kit,"go('read',searchGuides('my buddy cut his leg and it won’t stop bleeding')[0].id)");
  waitKit(kit,"document.querySelector('h1').textContent==='Severe bleeding'");
  capture("first-aid");
+ script(kit,"go('ask');actions.example(0)");
+ waitKit(kit,"document.querySelector('.waterAns')?.innerText.includes('14 full days')===true");
+ capture("water-math");
+ script(kit,"actions.example(1)");
+ waitKit(kit,"document.querySelector('#guideResults').innerText.includes('higher ground')");
+ capture("scenario");
  script(kit,"go('routes')");
  waitKit(kit,"!!roads && roads.lines.length>12000");
  check("true".equals(script(kit,"origin=[-123.101,44.051];finish=[-123.087,44.055];path=trace(roads.lines,origin,finish,[]);draw();path.length>1000")),"Lane route");

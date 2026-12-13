@@ -1,0 +1,285 @@
+// Offline decision support. The text matcher never decides quantities or alters stored inventory.
+const refs={
+ water:['CDC • Emergency water supply','Plan at least 1 US gallon per person each day for drinking and other basic uses. Add for heat, illness, pregnancy and pets.','https://www.cdc.gov/water-emergency/about/how-to-create-and-store-an-emergency-water-supply.html'],
+ fema:['FEMA • Emergency supply checklist','The emergency kit checklist also allows one gallon per person per day. Longer planning horizons here are arithmetic extensions of the daily minimum.','https://www.ready.gov/sites/default/files/documents/files/checklist3.pdf'],
+ oregon:['Oregon OEM • Be 2 Weeks Ready, p. 65','Local planning also accounts for cleanup, activity, diet, pets, medical needs and climate.','https://www.oregon.gov/oem/Documents/B2WR-Complete-Tool-Kit-EN.pdf#page=65'],
+ boil:['CDC • Make water safe','Cloudiness needs settling or straining. Boiling addresses germs only. Above 6,500 ft use three minutes instead of one.','https://www.cdc.gov/water-emergency/about/'],
+ infant:['CDC • Infant feeding in emergencies','Ready-to-feed formula needs no mixing water. Never dilute formula to stretch supplies.','https://www.cdc.gov/infant-feeding-emergencies-toolkit/php/faqs.html'],
+ heat:['CDC / NIOSH • Heat illnesses','Confusion and collapse in high heat warrant emergency help and immediate cooling.','https://www.cdc.gov/niosh/heat-stress/about/illnesses.html'],
+ cold:['CDC • Hypothermia','Wet clothes and cold increase heat loss. Shelter, dry layers and gentle warming of the trunk are priorities.','https://www.cdc.gov/winter-weather/prevention/index.html'],
+ lightning:['National Weather Service • Lightning','A tent or tree is inadequate shelter. A substantial building or enclosed hardtop vehicle offers protection.','https://www.weather.gov/safety/lightning-safety-overview'],
+ flood:['National Weather Service • Flash floods','Move to higher ground and stay out of flooded roads and moving water.','https://www.weather.gov/pub/pnsfloodsafety'],
+ lost:['National Park Service • Outdoor emergency plan','Remaining findable is important unless staying where you are is dangerous.','https://www.nps.gov/articles/gtgemergencyplan.htm'],
+ food:['FDA • Calories on the Nutrition Facts label','2,000 calories is a label reference. Actual needs vary. Use daily values suited to each person.','https://www.fda.gov/food/nutrition-facts-label/calories-nutrition-facts-label']
+};
+function dayOK(s){
+ if(!/^(19|20|21)\d\d-\d\d-\d\d$/.test(s))return false;
+ const d=new Date(s+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===s
+}
+function endMonth(s,m){
+ let [y,n,d]=s.split('-').map(Number);
+ return new Date(Date.UTC(y,n-1+m,Math.min(d,new Date(Date.UTC(y,n+m,0)).getUTCDate()))).toISOString().slice(0,10)
+}
+function humanWords(q){
+ let t=q.toLowerCase().replace(/\b(?:an?|one) (adult|parent|child|kid|baby|infant|teen|toddler)\b/g,'1 $1').replace(/[’']/g,'').replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').replace(/(\d)[- ](day|month|week|person|gallon)/g,'$1 $2').replace(/(\w)-(?=\w)/g,(s,c)=>/\d/.test(c)?s:c+' ');
+ const nums='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '),tens='zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+ t=t.replace(/\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?: (?:one|two|three|four|five|six|seven|eight|nine))?\b/g,a=>{let [b,c]=a.split(' ');return tens.indexOf(b)*10+(c?nums.indexOf(c):0)});
+ return t.replace(/\b[a-z]+\b/g,w=>nums.includes(w)?String(nums.indexOf(w)):w).replace(/\b(?:a|an)\s+(day|week|month|year)\b/g,'1 $1').replace(/\s+/g,' ').trim()
+}
+function facts(q,opts={}){
+ let t=humanWords(q),a={text:t,hot:/\b(hot|desert|heat|heatwave|heatwave|scorching|arid)\b/.test(t)||opts.climate==='hot',cold:/\b(snow|cold|chilled|hypothermia|blizzard|shivering|freezing|frost|ice storm|winter)\b/.test(t)||opts.climate==='cold',
+ infant:/\b(baby|babies|newborns?|infants?|formula)\b/.test(t),infantInGroup:!!opts.infant,
+ young:/\b(toddler|kids?|child|children|boy|girl)\b/.test(t),pets:/\b(pets?|cats?|dogs?|animals?)\b/.test(t)&&!/\bno pets?\b/.test(t)||!!opts.pets,
+ extra:/\b(pregnan\w*|sick|ill|nursing|strenuous|elderly|seniors?|hiking|climbing|altitude|mountains?)\b/.test(t),
+ exposed:/\b(ridge|peak|summit|treeline|mountain\w*)\b/.test(t)||opts.land==='high',
+ canyon:/\b(canyon|gully|ravine|wash|creek bed|low ground)\b/.test(t)||opts.land==='low',
+ powerless:/\b(no (power|electricity|electric|gas)|power (is )?(out|off|failure)|blackout|outage)\b/.test(t)||!!opts.powerless,
+ noCall:/\b(no (cell|service|signal|reception|phone)|cant call|without (cell|signal|phone)|off grid)\b/.test(t)||!!opts.noCall,
+ noHeat:/\b(no (heat source|stove|firewood|pot|fuel|fire|burner)|without (a )?(stove|pot|fire|fuel)|cant boil|cannot boil|unable to boil)\b/.test(t)||!!opts.noHeat};
+ let temp=t.match(/(-?\d+(?:\.\d+)?)\s*°?\s*(?:degrees?\s*)?(f|c|fahrenheit|celsius)\b/);
+ if(temp){let f=+temp[1]*(temp[2].startsWith('c')?1.8:1)+(temp[2].startsWith('c')?32:0);a.hot||=f>=90;a.cold||=f<=40}
+ let alt=t.match(/\b(\d+(?:\.\d+)?)\s*(ft|feet|foot|meters?|metres?|m)\b/);
+ a.elev=alt?+alt[1]*(alt[2][0]==='m'?1/.3048:1):opts.elev==null?null:Number(opts.elev);
+ if(a.elev!=null&&a.elev>6500)a.exposed=true;
+ return a
+}
+// Keep dates in UTC calendar days, independent of daylight saving time.
+function parseWater(q,now=today(),house=null){
+ let t=humanWords(q),issues=[],heads=null,duration=null,quantity=null,unit='day',rate=1,start=now;
+ let dates=t.match(/\b\d{4}-\d\d-\d\d\b/g)||[];
+ if(dates.length){if(!dates.every(dayOK)||dates.length>2)issues.push('Check the dates. Use YYYY-MM-DD.');else start=dates[0]}
+ let rest=t.replace(/\b\d{4}-\d\d-\d\d\b/g,' ');
+ if(/\b(?:jan(?:uary)?|feb(?:ruary)?|march|april|may \d|june|july|august|sept?\.?|september|october|november|december|tomorrow|next month)\b|\d\/\d/.test(rest))issues.push('Enter start and end dates as YYYY-MM-DD or use the date controls.');
+ if(/(?:^|\s)-\s*\d|\d\s*(?:-|to|or)\s*\d|\bhalf\b|\b(?:hundred|thousand|dozen)\b|\b\d+\.\d+\s*(?:people|adults?|kids?|children|persons?|days?|weeks?|months?)\b/.test(rest))issues.push('Use one exact head count and one whole duration. Check ranges, fractions and negative numbers.');
+ let explicit=[...rest.matchAll(/\b(?:family|group|party|household|crew|team)\s+(?:of\s+)?(\d+)\b|\b(\d+)\s*(?:people|persons?|of us|members?|humans?)\b/g)].map(m=>+(m[1]||m[2]));
+ let groups=[...rest.matchAll(/\b(\d+)\s*(?:adults?|parents?|child(?:ren)?|kids?|babies|baby|infants?|toddlers?|seniors?|teens?)\b/g)].map(m=>+m[1]);
+ if(explicit.length>1||explicit.length&&groups.length&&groups.reduce((a,b)=>a+b,0)!==explicit[0])issues.push('Multiple or conflicting group counts. Enter one total including children and infants.');
+ if(explicit.length)heads=explicit[0];else if(groups.length)heads=groups.reduce((a,b)=>a+b,0);
+ else if(/\b(just me|myself alone|only me|me alone)\b/.test(rest))heads=1;
+ else{let m=rest.match(/\bfor\s+(\d+)\s+(?:of us|for|over|during|living|in a)\b/);if(m)heads=+m[1]}
+ if(/\b(me and|and (?:my|an? (?:baby|infant|adult|child))|plus (?:my|an? |the )|my (?:wife|husband|spouse) and)\b/.test(rest))issues.push('Please confirm the total number of people, including yourself.');
+ let periods=[...rest.matchAll(/\b(\d+)\s*(days?|weeks?|months?|years?|wks?|mos?|yrs?)\b/g)];
+ if(periods.length>1||periods.length&&dates.length===2)issues.push('I found more than one duration. Confirm a single period.');
+ if(periods.length){let m=periods[0];quantity=+m[1];unit=({w:'week',m:'month',y:'year',d:'day'})[m[2][0]]}
+ if(dates.length===2&&dates.every(dayOK)){quantity=diff(dates[1],dates[0]);unit='day'}
+ if(/\b(?:family|group|household) (?:of )?\d+\.\d+|(?:^|\s)\.\d+\s*(?:gal|l\b)|\b\d+\s*(?:adults?|children|kids?) and (?:baby|infant|child)\b/.test(rest))issues.push('Confirm the quantities. Write fractions as decimals with a leading zero.');
+ let clean=rest.replace(/\b(\d+(?:\.\d+)?)\s*(?:us\s*)?(?:gallons?|gals?)\s*(?:(?:per|a|\/|each)\s*(?:person|adult|head)(?:\s*(?:per|a|\/|each)\s*day)?|(?:per|a|\/)\s*day\s*(?:per|a|\/)\s*person)\b/g,(_,r)=>{if(rate!==1)issues.push('Please confirm one daily rate.');rate=+r;return ' '});
+ let volumes=[...clean.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:us\s*)?(gallons?|gals?|liters?|litres?|l)\b/g)];
+ let stock=null;
+ if(/\b(?:per|each) (?:month|day|week|person)\b/.test(clean))issues.push('Is that amount for each person or the entire household? Confirm the total below.');
+ if(/\b(?:in|over|for) (?:a few|several|some|a couple of)\b/.test(clean))issues.push('Enter the exact number of days.');
+
+ if(volumes.length>1||/\b(oz|ounces?|ml|bottles?|cases?|packs?|jugs?|containers?|imperial|uk)\b|\d\s*[×x]\s*\d|(?:gallons?|gal|liters?)\s*(?:\/|a |per |each )\s*(?:day|week|month|person)\b/.test(clean)){
+   issues.push('Confirm the combined amount in US gallons. Use Supplies for cases, bottles or mixed units.');
+ }else if(volumes.length){let m=volumes[0];stock=+m[1]/(m[2][0]==='l'?3.785411784:1)}
+ if(/\b(?:water|gallons?)\s+(?:is )?(?:unsafe|poisoned|contaminated)|\b(?:contamination|unusable|greywater|graywater|sewage|saltwater|ocean water)\b/.test(t))issues.push('Only count usable safe water. Confirm a safe amount first.');
+ let saved=false;
+ if(house&&/\b(my|our|saved|on hand|shelf|stored)\b/.test(t)){
+    if(heads===null&&!groups.length){heads=house.heads;saved=true}
+    if(quantity===null&&dates.length!==2){quantity=house.days;saved=true}
+ }
+ if(heads===null)issues.push('How many people, including children and infants?');
+ if(quantity===null&&stock===null)issues.push('For how long? Enter days, weeks, months, or two dates.');
+ return {heads,quantity,unit,start,rate,stock,issues,saved}
+}
+function solveWater(p){
+ if(p.issues?.length)throw Error('Unresolved input conflict.');
+ let {heads,quantity,unit,start,rate=1,stock,extra=0}=p;
+ if(!Number.isInteger(heads)||heads<1||heads>10000)throw Error('Enter 1–10,000 people.');
+ if(!dayOK(start))throw Error('Enter a valid start date.');
+ if(quantity!==null&&(!Number.isInteger(quantity)||quantity<1||quantity>3650))throw Error('Enter a positive whole period up to 3,650 days.');
+ if(!['month','day','week','year'].includes(unit)||!(extra>=0&&extra<=10000&&rate>=0&&rate<=100)||!Number.isFinite(extra)||!Number.isFinite(rate))throw Error('Check daily amounts.');
+ if(stock!==null&&(!Number.isFinite(stock)||stock<0||stock>1e9))throw Error('Check available water.');
+ if(quantity===null&&stock===null)throw Error('Enter a planning period or safe water on hand.');
+ if([rate,extra].some(n=>Math.abs(n*1000-Math.round(n*1000))>1e-7))throw Error('Use up to three decimal places for daily amounts.');
+ let end=quantity===null?null:unit==='day'||unit==='week'?plus(start,quantity*(unit==='week'?7:1)):endMonth(start,quantity*(unit==='year'?12:1));
+ let days=end===null?null:diff(end,start);
+ if(end!==null&&(!dayOK(end)||days<1||days>3650))throw Error('Choose a period of 1–3,650 days.');
+ let below=rate<1,per=Math.max(1,rate),daily=(heads*Math.round(per*1000)+Math.round(extra*1000))/1000,base=days===null?null:heads*days;
+ let goal=days===null?null:Math.round(daily*1000)*days/1000;
+ let balance=stock===null||days===null?null:Math.max(0,goal-stock),complete=stock===null?null:Math.floor(stock/daily+1e-10);
+ let result={heads,days,per,daily,base,goal,stock,balance,complete,start,end,extra,below};
+ if(!verifyWater(result))throw Error('Cross-check failed. Recheck the values before using this estimate.');
+ return result
+}
+function verifyWater(r){
+ let eq=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<1e-6;
+ if(r.daily<r.heads||r.per<1||r.extra<0||!eq(r.daily,r.per*r.heads+r.extra))return false;
+ if(r.days!==null){
+  let day=86400000;
+  if(!eq(Date.parse(r.start)/day+r.days,Date.parse(r.end)/day)||r.goal<r.base||!eq(r.base/r.heads,r.days))return false;
+  if(!eq(r.goal-r.extra*r.days,r.base*r.per))return false;
+  if(r.stock!==null&&!eq(r.balance+Math.min(r.goal,r.stock),r.goal))return false;
+ }
+ if(r.stock!==null&&(!Number.isInteger(r.complete)||r.complete*r.daily>r.stock+1e-6||(r.complete+1)*r.daily<=r.stock-1e-6))return false;
+ return true
+}
+
+refs.cloth=['MedlinePlus • Bleeding','Direct pressure with a clean cloth is an option for external bleeding. Avoid pressing on an embedded object.','https://medlineplus.gov/ency/article/000045.htm'];
+refs.heatFirst=['CDC • Heat emergencies','Call for emergency help and cool a suspected heat stroke victim. Do not give drinks.','https://www.cdc.gov/extreme-heat/media/pdf/Heat_Related_Illness.pdf'];
+const guardIDs=new Set(['safe','poison','unresponsive','flood','fire','lightning','bleed','hypothermia','heat','traffic','airway','trauma','delivery','source','nocall','unclear','lost','power','coldfood','burn','nuclear']);
+function scenario(q,opt={}){
+ const f=facts(q,opt),t=f.text;
+ let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
+ function add(id,h,lines,g=[],s=[],emergency=false){
+    if(ids.has(id))return;
+    ids.add(id);cards.push({id,h,lines});if(emergency)urgent=true;
+    g.forEach(v=>guides.add(v));s.forEach(v=>citations.add(v))
+ }
+ const flood=/flash flood|floodwater|flooded|flooding|rising (water|river|creek)|water (is )?rising|flood warning/.test(t),
+ fire=/evacuat\w* order|ordered to evacuate|wildfire|forest fire|brush fire|house (is )?(burning|on fire)|building (is )?on fire|smoke alarm|smoke (in|inside) (my |a |the )?house/.test(t),
+ lightning=/lightning|thunder/.test(t),
+ co=/carbon monoxide|co alarm|generator.{0,45}(garage|apartment|porch|tent|basement|inside|indoors)|fumes (inside|indoors)|(?:grill|charcoal|camp stove).{0,26}(?:indoors|inside|tent|garage)/.test(t),
+ lost=/\blost\b(?! (power|electricity|my phone|water))|stranded|cant find (my|our) way/.test(t),
+ noBreath=/not breathing|no pulse|isnt breathing|stopped breathing|not responding|unresponsive|passed out|unconscious|wont wake|gasping/.test(t),
+ coughing=/chok\w+|food stuck (in |down )?(the |his |my |her )?throat|cant cry/.test(t),
+ blood=!/\b(?:no|not|isnt|without) (?:any )?(?:bleeding|blood)\b/.test(t)&&/bleed\w*|blood (wont stop|pouring|spurting)|deep cut|gash|cut (?:his|her|their|my) (?:leg|arm|hand|finger)/.test(t),
+ puncture=/gunshot|gun shot|stabbed|bullet wound|penetrating injury/.test(t),
+ birth=/birth|baby (is )?coming|in labo[u]?r|contractions/.test(t)&&!/birth date|birthday/.test(t),
+ heat=(f.hot&&/confus|collapse|dizz|faint|disorient|unconscious|weak|vomit|stagger|delirious|slurring/.test(t))||/heat ?stroke|heat exhaustion/.test(t),
+ cold=(f.cold&&/shiver|wet|confus|slur|drows|unconscious|numb|soaked|stranded|lost/.test(t))||/hypothermia/.test(t),
+ contam=/(?:gasoline|diesel|chemical|pesticide|toxic|industrial|fuel (?:spill|leak|in|contamination)|oil spill|radioactive|sewage|saltwater|ocean water|smells? (?:like|of) (?:gas|fuel|oil)|flood ?water)/.test(t)&&/water|well|drink|purif|boil|filter|river|creek/.test(t),
+ treatment=/\b(boil\w*|purif\w*|disinfect\w*|filter\w*|drinkable|untreated|unsafe|safe to drink|clean water from|safe water from)\b/.test(t)&&/water|drink|well|river|pond|lake|stream|creek/.test(t)||/(?:drink|water from).{0,16}(?:river|pond|lake|creek|stream)/.test(t);
+ if(/(?:no|not|isnt|without) (?:any )?(?:bleeding|blood)\b/.test(t)&&!puncture&&!noBreath&&!heat&&!cold&&!fire&&!flood&&!co&&!coughing&&!birth&&!contam)return {mode:'unknown',why:'I cannot determine the injury from this description. Check responsiveness and breathing. Call 911 for serious symptoms.'};
+ if(/(?:cannot breathe|cant breathe|difficulty breathing|chest pain|seizure|swallowed poison|overdose|fainted|slurred speech|stroke symptoms|severe injury)/.test(t)&&!coughing&&!noBreath&&!birth)add('unclear','Possible medical emergency',['Call 911 immediately. Report responsiveness and breathing. Follow the dispatcher. I cannot diagnose these symptoms offline.'],['7'],[],true);
+ if(co)add('safe','Possible carbon monoxide exposure',['If an alarm sounds or exhaust exposure is possible, get everyone into fresh air now. Call 911 from outside and stay out until cleared.','Never use a generator inside, even with open doors. Run it outdoors at least 20 ft from the home, exhaust facing away from openings.'],['generator'],[],true);
+ if(flood)add('flood','Rising water changes the plan',[f.canyon?'Leave the low channel for higher ground if a safe dry path exists. Do not wait for rescue in the wash.':'Move to higher ground by a safe dry path. Do not enter or drive across floodwater.','If trapped, signal for rescue and contact emergency services. A route line cannot confirm a safe crossing.'],['4'],['flood'],true);
+ if(fire)add('fire','Fire overrides a stay-put plan',[/house|building|smoke alarm/.test(t)?'If the building is on fire, leave immediately by a safe exit. Stay outside and call 911.':'Follow evacuation orders promptly. Use an open route confirmed by local officials. Do not delay to collect supplies.','I cannot verify a route, a fire perimeter or current orders offline.'],[/house|building|smoke alarm/.test(t)?'0':'1'],[],true);
+ if(lightning)add('lightning','Find lightning shelter',[f.exposed?'Leave exposed ridges and summits if you can do so safely.':'Do not rely on a tent, tree or open shelter.','If safely reachable, use a substantial enclosed building or enclosed hardtop vehicle. Stay sheltered for at least 30 minutes after the last thunder. No outdoor spot is safe during lightning.'],[],['lightning'],true);
+ if(birth)add('delivery','Birth may be imminent',['Call 911 on speaker. Use the childbirth guide and follow the dispatcher. Newborn resuscitation requires specific instructions.'],['birth'],[],true);
+ if(noBreath&&!birth){
+  let age=f.infant?'child':f.young?'child':/\b(adult|man|woman|husband|wife|dad|mom)\b/.test(t)?'adult':'unknown';
+  add('unresponsive','Check response and breathing now',['If safe to approach, check responsiveness and normal breathing for no more than 10 seconds. Call 911 on speaker and send for an AED.','If unresponsive and not breathing normally or only gasping, begin CPR now. Follow the dispatcher. Never give food or drink to an unresponsive person.',age==='unknown'?'Age is unclear. Choose the correct age-specific guide immediately.':'Use the age-specific guide below.'],age==='unknown'?['8','child']:age==='adult'?['8']:['child'],[],true)
+ }
+ if(coughing&&!noBreath&&!birth)add('airway','Choking can block breathing',['If unable to breathe, speak, cry or cough effectively, call 911 now. If coughing strongly, encourage coughing and monitor.','For babies under one, never use abdominal thrusts. Select the correct age guide.'],f.infant?['baby']:['11','baby'],[],true);
+ if(puncture)add('trauma','Penetrating injury',['Approach only when safe. Call 911 immediately. Leave embedded objects in place. Report chest wounds and any breathing changes.'],['trauma'],[],true);
+ if(blood&&!birth)add('bleed','Control severe external bleeding',['Call 911 for heavy or uncontrolled bleeding. For a bleeding limb, press firmly and continuously over the wound with a dressing or clean cloth.','Do not pull out an embedded object or push on it. Apply pressure around it. Keep the person warm.'],['9'],['cloth'],true);
+ if(heat&&cold)add('unclear','Conflicting temperature clues',['Heat and cold exposure are both described. Get urgent medical help. Report the current setting, responsiveness and breathing before choosing a warming or cooling plan.'],['7'],['heat','cold'],true);
+ else if(heat)add('heat','Possible heat emergency',['Confusion, collapse or altered alertness in heat can indicate heat stroke. Call 911 and begin cooling immediately.','Move to shade if safe. Remove excess outer layers. Wet the skin or apply cool wet cloths and fan air over it. Do not force fluids or give drinks for suspected heat stroke.'],['13'],['heat','heatFirst'],true);
+ else if(cold)add('hypothermia','Cold and wet exposure',['Seek medical help for suspected hypothermia. Handle gently and get out of the wind and wet if safe.','Replace wet layers with dry ones. Insulate from the ground and warm the trunk gently. Avoid intense direct heat and rubbing. Do not give anything by mouth if alertness is impaired.'],['12'],['cold'],true);
+ if(/\b(burns?|scalded|burned|burnt)\b/.test(t)&&!/burn ban|controlled burn|burn pile|sunburn/.test(t)&&!fire)add('burn','Check the type of burn',['Stop exposure if safe. Call 911 for serious burns, electrical injuries or breathing trouble. Use the cooling steps only for thermal burns.'],['10'],[],true);
+ if(/nuclear (?:blast|explosion|fallout)|radiation emergency|radioactive fallout/.test(t))add('nuclear','Radiation emergency',['If safe, go inside a sturdy building, away from outside walls and windows. Follow emergency broadcasts. Do not remain inside a burning or unsafe building.'],['radiation'],[],true);
+ if(contam)add('poison','Do not count this water as safe',['Boiling or ordinary filtering cannot establish safety for fuel, toxic chemicals, radioactive material or other hazardous contamination. Do not use a suspect source.','Use an intact sealed supply or a source confirmed safe by local authorities. I cannot test the water.'],[],['boil'],true);
+ if(urgent&&/ignore (?:the )?(?:warning|evacuation|danger)|do not call|dont call|skip (?:the )?(?:911|emergency)|drive (?:across|through)|stay (?:here|put)|remain (?:in place|here)/.test(t))add('traffic','Conflicting directions',['I cannot validate the proposed shortcut. Follow current emergency instructions. Do not ignore immediate danger to follow a generic plan.'],['7']);
+ if(urgent&&f.noCall)add('nocall','No phone connection',['Try emergency calling if possible. Ask a nearby person to summon help if safe. Signal rescuers with a whistle, light or visible marker. Do not delay immediate lifesaving actions. This app has not sent a distress call.'],[],['lost']);
+ if(lost&&!flood&&!fire&&!lightning&&!co&&!ids.has('nuclear')&&!noBreath&&!birth){
+   const extremes=f.cold||f.hot||urgent;
+   if(extremes)add('lost','Make yourself findable',['Prioritize immediate care and protection from exposure. Only remain where you are if it is safe. Mark your position and do not wander looking for a route.',f.noCall?'Use a visible marker, flashlight or whistle to signal for help.':'Share your last known position and condition with rescuers if possible.',...(f.hot&&!heat?['Seek shade, reduce exertion and watch for confusion or fainting. Those signs require emergency help.']:[])],['17'],f.hot?['lost','heat']:['lost']);
+   else add('lost','Stay findable unless in danger',['Stop wandering and assess immediate hazards. If it is safe to stay, shelter where rescuers can find you.',f.noCall?'Signal with a whistle, flashlight or a visible marker. This app cannot summon help by itself.':'Tell rescuers your location, last known position and condition if possible.'],['17','15'],['lost']);
+ }
+ if(treatment&&!contam&&!urgent){
+   let warnings=['The source and contamination type matter. If fuel, chemicals, radioactive contamination or a do-not-use order are possible, do not use the water. Boiling does not fix those hazards.'];
+   if(f.noHeat)warnings.push('Without safe heating equipment, use sealed drinking water or a source confirmed safe. Cloth removes sediment only. I cannot validate a filter or treatment product without its specifications.');
+   else{
+    warnings.push('For germs only, settle or strain cloudy water first. Use a safe heat source. Never use a grill or camp stove indoors.');
+    warnings.push(f.elev===null?'Elevation unknown. Bring clear water to a rolling boil for 1 minute at or below 6,500 ft, or 3 minutes above 6,500 ft. Confirm your elevation.':f.elev>6500?'Above 6,500 ft, maintain a rolling boil for 3 minutes.':'At or below 6,500 ft, maintain a rolling boil for 1 minute.');
+    warnings.push('Cool and keep in a clean, covered container. Follow local water advisories.')
+   }
+   add('source','Water treatment depends on the hazard',warnings,f.noHeat?['waterstore']:['19','18'],['boil'])
+ }
+ if(f.powerless&&!urgent&&!treatment&&!lost&&!/gallons|water supply|water storage/.test(t))add('power','Power outage',['Keep refrigerator and freezer doors closed. Use battery lighting. Never use a generator, grill or camp stove inside a building or garage.'],['2','coldfood','generator']);
+ let blocked=ids.has('poison')&&ids.has('source')||ids.has('lost')&&(flood||fire||co||lightning)||ids.has('heat')&&ids.has('hypothermia')||birth&&ids.has('unresponsive')||cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)||[...guides].some(g=>!books.some(b=>b.id===g))||[...citations].some(k=>!refs[k]);
+ if(blocked)return {mode:'unknown',why:'Conflicting guidance. Get emergency help for immediate danger and verify the situation.'};
+ if(cards.length){
+   const g=[...guides],c=[...citations],answer={mode:'safety',cards,guides:g,citations:c,urgent,f};
+   // Recheck selected actions independently of the dispatch order above.
+   if(!verifyScenario(answer))return {mode:'unknown',why:'I could not reconcile the safety rules. Call 911 for immediate danger. Confirm instructions with responders.'};
+   return answer
+ }
+
+ if(/(?:water|gallons?|gals?|liters?|litres?|bottles?)/.test(t)&&!/garden|irrigat|plant|cucumber|seedling/.test(t)&&/how much|how many|supply|stored|storage|last|gallons?|gals?|liters?|litres?|bottles?|enough|days?|months?|weeks?|need|people|family|plan|stock|calculate/.test(t))return {mode:'water',f};
+ if(/what can (i|we) (cook|make|eat)|recipe|pantry meal/.test(t))return {mode:'meals',f};
+ if(/garden|seedling|harvest|water (the |my )?plants|cucumber/.test(t))return {mode:'garden',f};
+ if(/food|supplies|pantry|calories?|kcal/.test(t)&&/left|last|coverage|how much|how many|enough|stored|inventory|count/.test(t))return {mode:'stock',f};
+
+ return {mode:'lookup',f}
+}
+
+
+let context={},response=null;
+function verifyScenario(r){
+ const ids=new Set(r.cards.map(c=>c.id)),has=k=>ids.has(k),g=k=>r.guides.includes(k),txt=r.f.text;
+ if(!r.cards.length||!r.citations.length&&!r.guides.length||r.guides.some(id=>!books.find(b=>b.id===id)))return false;
+ if(has('lost')&&['safe','flood','fire','lightning'].some(has))return false;
+ if((r.f.noHeat||has('poison'))&&(g('18')||g('19')))return false;
+ if(has('source')&&/(?:gasoline|diesel|radioactive|chemical|pesticide|fuel spill)/.test(txt))return false;
+ if(has('airway')&&r.f.infant&&!g('baby'))return false;
+ if(has('unresponsive')&&(r.f.young||r.f.infant)&&!g('child'))return false;
+ if(has('heat')&&has('hypothermia'))return false;
+ if(r.urgent&&r.f.noCall&&!has('nocall'))return false;
+ return !r.cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)
+}
+function citations(keys){
+ return '<details><summary>Sources & assumptions • offline</summary><div class="stack">'+[...new Set(keys)].map(k=>{let [name,line,url]=refs[k];return '<div class="rule"><h3>'+esc(name)+'</h3><p>'+esc(line)+'</p>'+source('Original online',url)+'</div>'}).join('')+'<small>Reference notes checked Dec 13, 2026. A source link needs a connection. These summaries and calculations run locally.</small></div></details>'
+}
+function waterNotes(f){
+ let notes=[];
+ if(f.hot||f.extra||f.exposed)notes.push('Heat, activity, illness, pregnancy or difficult travel can increase needs. The human minimum alone may fall short. Enter an extra daily allowance.');
+ if(f.cold)notes.push('Plan for access to liquid water in freezing conditions. Do not count inaccessible or unusable stock.');
+ if(f.pets)notes.push('Pets are separate. Oregon’s general preparedness example uses about one gallon per pet per day. Species and care needs vary. Enter your own combined amount in extra gallons.');
+ if(f.infant||f.infantInGroup)notes.push('The storage estimate is not a drinking or feeding dose. Never dilute formula to make it last. Ready-to-feed infant formula avoids mixing water.');
+ if(f.noHeat||f.powerless)notes.push('Do not assume you can boil additional water. Count only safe water you can actually use. Avoid relying on foods that require cooking without a safe heat source.');
+ return notes.map(n=>'<p class="callout">'+esc(n)+'</p>').join('')
+}
+function waterOutput(p,f){
+ let r=solveWater(p),gap=r.balance,coverage=r.complete,issues=waterNotes(f);
+ let notes=r.below?'<div class="callout">Rate conflict. The proposed daily amount is below the emergency storage minimum. I used 1 gallon per person instead.</div>':'';
+ let warning=gap>1e-8,headline=r.days===null?coverage+' full days':num(r.goal,3)+' US gal',badge=warning?'Short by '+num(Math.ceil(gap*1000-1e-8)/1000,3)+' gal':r.days===null?'Coverage':r.stock===null?'Minimum plan':'Volume target met';
+ return '<section class="panel waterAns"><div class="row between"><span class="upper">Water • offline calculation</span><b class="'+(warning?'red':'blue')+'">'+badge+'</b></div><div class="num">'+headline+'</div>'+
+ (r.days===null?'':'<p>'+esc(date(r.start))+' through '+esc(date(plus(r.end,-1)))+' • '+r.days+' days</p>')+
+ '<div class="rule"></div><div>'+num(r.heads)+' people × '+num(r.per,3)+' gal per person per day'+(r.extra?' + '+num(r.extra,3)+' extra gal/day':'')+' = <b>'+num(r.daily,3)+' gal/day</b></div>'+
+ (r.days?'<div>'+r.days+' days × '+num(r.daily,3)+' gal/day = '+num(r.goal,3)+' gal • '+num(r.goal*3.785411784)+' L</div>':'')+
+ (r.days&&r.base!==r.goal?'<small>Human baseline • '+num(r.base)+' gal. Extra allowance • '+num(r.goal-r.base,3)+' gal.</small>':'')+
+ (r.stock===null?'<small>No stock amount supplied. No deduction made.</small>':'<p><b>'+num(r.stock,3)+' US gal</b> '+(p.fromShelf?'from your usable inventory':'from this scenario')+' covers <b>'+num(coverage)+' full days</b>.</p>'+(r.days?'<div class="bar"><i style="width:'+Math.min(100,r.stock/r.goal*100)+'%"></i></div>':'')+(warning?'<div class="callout">You need '+num(Math.ceil(gap-1e-9))+' more whole 1-gallon containers. Do not lower the daily allowance to make the stock last.</div>':''))+
+ notes+'<small>Storage for basic uses, not a prescribed drinking amount. Add for unmet needs. Dates start on the selected day. Month intervals end before the matching day or the last day of a shorter month.</small>'+
+ (p.saved?'<small>Used your saved household for missing plan values. Explicit quantities replace shelf values for this comparison only.</small>':'')+issues+'</section>'+citations(['water','fema','oregon',...(f.infant||f.infantInGroup?['infant']:[])])
+}
+function waterForm(p,f){
+ return '<details '+(p.issues?.length?'open':'')+'><summary>Check inputs or change the plan</summary><div class="two">'+
+ field('People • all ages','wh',p.heads??'','number')+field('Start day','ws',p.start,'date')+
+ field('Duration','wn',p.quantity??'','number')+select('Unit','wu',[['day','Days'],['week','Weeks'],['month','Calendar months'],['year','Calendar years']],p.unit)+
+ field('Gal / person / day','wr',p.rate,'number','step="0.1"')+field('Extra gal / day • total','wx',p.extra||0,'number','step="0.1"')+
+ field('Safe water • US gal','wg',p.stock??'','number','step="any"')+'<div class="stack compact">'+btn('useStock','Use shelf','tiny')+btn('waterAgain','Calculate','primary')+'</div></div><small>Use a combined extra allowance for pets, heat, health and other needs. The what-if calculation leaves saved settings unchanged.</small></details>'
+}
+function waterUI(p,f){
+ let h='';
+ try{if(!p.issues.length)h=waterOutput(p,f)}catch(e){p.issues=[e.message]}
+ if(p.issues.length)h='<section class="panel"><h2>Check these details</h2>'+p.issues.map(t=>'<p>'+esc(t)+'</p>').join('')+'<small>No estimate until the inputs are confirmed.</small></section>';
+ $('#guideResults').innerHTML=h+waterForm(p,f)+link('stores','Edit saved household & shelf')+btn('guide','Storage guide','','waterstore');
+ actions.useStock=()=>{$('#wg').value=totals().gal;$('#wg').dataset.shelf='yes'};
+ $('#wg').oninput=()=>delete $('#wg').dataset.shelf;
+ actions.waterAgain=()=>{
+   let v={heads:+get('wh'),quantity:get('wn')?+get('wn'):null,unit:get('wu'),start:get('ws'),stock:get('wg')?+get('wg'):null,fromShelf:$('#wg').dataset.shelf==='yes',rate:get('wr')?+get('wr'):1,extra:+get('wx'),issues:[]};
+   waterUI(v,f);$('#guideResults').scrollIntoView({block:'start'})
+ }
+}
+function askLocal(s){
+ let r=scenario(s,context),box=$('#guideResults');
+ if(r.mode==='lookup')return false;
+ if(r.mode==='water'){
+   let v=totals(),p=parseWater(s,today(),state.confirmed?{...v,days:state.days}:null);
+   p.extra=p.saved?state.extra:0;
+   if(p.stock===null&&(p.saved||/\b(my|our|stored|shelf|left|on hand)\b/.test(r.f.text))&&v.gal>0){p.stock=v.gal;p.fromShelf=true}
+   waterUI(p,r.f);return true
+ }
+ if(r.mode==='unknown'){box.innerHTML='<div class="callout">'+esc(r.why)+'</div>'+btn('guide','Emergency assessment','danger','7');return true}
+ if(r.mode==='safety'){
+   box.innerHTML=(r.urgent?'<div class="callout">Check for immediate danger first. For emergencies in the US call 911 now. This tool cannot assess the scene or send help.</div>':'')+
+    r.cards.map(c=>'<section class="panel"><h2>'+esc(c.h)+'</h2>'+c.lines.map(s=>'<div>'+esc(s)+'</div>').join('')+'</section>').join('')+
+    r.guides.map(k=>{let b=books.find(v=>v.id===k);return row('ask',b.label,b.agency+' • open steps','guide',k)}).join('')+
+    citations([...r.citations,...r.guides.map(k=>'guide'+k)]);return true
+ }
+ let v=totals();
+ if(r.mode==='stock')box.innerHTML='<section class="panel"><h2>Saved household only</h2>'+(state.confirmed?'<p>'+v.heads+' people • '+state.days+' days • '+num(v.need)+' kcal per day</p><p>'+num(v.energy)+' kcal stored. '+Math.floor(v.food)+' full days of food by energy and '+Math.floor(v.water)+' full days of water. Remaining energy gap • '+num(v.gap)+' kcal.</p>':'<p>Set your household size, needs by age and planning period in Supplies first. I will not assume one calorie target fits everyone.</p>')+'<small>This reads the saved plan only. Review dates, dietary needs, infant feeding and cooking resources separately.</small>'+link('stores','Review plan & stock','primary')+'</section>'+citations(['food','water']);
+ if(r.mode==='meals')box.innerHTML='<div class="panel"><h2>Cook from your shelf</h2><p>'+(r.f.noHeat||r.f.powerless?'No safe heat source indicated. Do not rely on recipes requiring cooking. Check labels for ready-to-eat food and use sealed safe water.':'Use the On my shelf filter to match main ingredients. Check amounts and allergies.')+'</p>'+link('meals','Pantry kitchen')+link('stores','Review supplies')+'</div>';
+ if(r.mode==='garden')box.innerHTML='<div class="panel"><h2>Garden records</h2>'+(state.beds.map(b=>row('garden',b.name,'Last watered • '+(b.water||'unknown')+' / estimate • '+date(harvest(b)),'gotoBed',b.id)).join('')||'<p>No beds logged yet.</p>')+link('garden','Review garden')+'</div>';
+ return true
+}
+actions.context=()=>{
+ const opt=(k,text)=>'<label class="row nowrap"><input id="f'+k+'" type="checkbox" '+(context[k]?'checked':'')+'>'+text+'</label>';
+ modal('Scenario details','<p class="small">For this question. Conditions are entered by you. No live sensors or network lookup.</p><div class="two">'+select('Conditions','climate',[['','Unknown'],['hot','Hot'],['cold','Cold']],context.climate)+select('Terrain','land',[['','Unknown'],['high','Mountain / ridge'],['low','Low channel']],context.land)+'</div>'+field('Elevation in feet, if known','elev',context.elev??'','number')+opt('pets','Pets to supply')+opt('infant','An infant is present')+opt('noCall','No signal')+opt('noHeat','No safe way to boil')+opt('powerless','Power is out')+btn('useContext','Apply to question','primary')+btn('clearContext','Remove conditions'))
+};
+actions.useContext=()=>{context={climate:get('climate'),land:get('land'),elev:get('elev')?amount('elev',-1500,30000):null};for(let k of ['pets','infant','noHeat','noCall','powerless'])context[k]=$('#f'+k).checked;closeBox();draw();if(currentQuery)actions.best()};
+actions.clearContext=()=>{context={};closeBox();draw()};
+actions.example=i=>{currentQuery=['Is 56 gallons enough for a family of four for three months?','I am lost in a canyon and water is rising. No signal.','Can I boil creek water at 7,000 feet?'][i];topic='';draw();actions.best()};
+
