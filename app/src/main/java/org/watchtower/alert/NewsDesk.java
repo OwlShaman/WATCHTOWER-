@@ -14,6 +14,7 @@ final class NewsDesk {
     final LinearLayout desk,quick,list;
     final TextView coverage,sources,headline;
     final Button health,order;
+    final EditText search;
     final List<Button> chips=new ArrayList<>();
     final List<JSONObject> stories=new ArrayList<>();
     int topic;
@@ -32,7 +33,11 @@ final class NewsDesk {
             boolean open=sources.getVisibility()==View.GONE;
             sources.setVisibility(open?View.VISIBLE:View.GONE);health.setText(open?"Hide sources":"Sources");
         });
-        desk.addView(a.text("Unverified media · Reading order reflects headline and summary wording. Only agency data can trigger alerts.",12,a.AMBER));
+        desk.addView(a.text("Unverified media · Reading order reflects headlines and summaries. Only agency data can trigger alerts.",12,a.AMBER));
+        search=new EditText(a);search.setHint("Search place, headline or publisher");search.setSingleLine();
+        search.setTextSize(14);search.setTextColor(Color.WHITE);search.setHintTextColor(a.MUTED);
+        search.setBackground(a.panel(0xff09202c,0xff2e6072,10));search.setPadding(a.dp(12),0,a.dp(8),0);
+        search.setMaxWidth(a.dp(500));desk.addView(search,new LinearLayout.LayoutParams(-1,a.dp(44)));
         LinearLayout filters=a.row();HorizontalScrollView strip=new HorizontalScrollView(a);
         strip.setHorizontalScrollBarEnabled(false);
         for(int i=0;i<SafetySignals.TOPICS.length;i++){
@@ -45,6 +50,11 @@ final class NewsDesk {
         LinearLayout row=a.row();row.addView(order,a.weighted());
         a.addButton(row,"Agency alerts",()->a.show("Alerts"));desk.addView(row);
         list=a.vertical();desk.addView(list);
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){}
+            public void afterTextChanged(android.text.Editable s){shown=12;render();}
+        });
         quick.setBackground(a.panel(0xff0a202e,0xff245867,12));quick.setPadding(a.dp(9),a.dp(6),a.dp(9),a.dp(6));
         headline=a.text("",13,Color.WHITE);headline.setMaxLines(3);headline.setEllipsize(android.text.TextUtils.TruncateAt.END);
         quick.addView(a.heading("WORLD NEWS    /    OPEN INTEL    ›"));quick.addView(headline);
@@ -64,22 +74,26 @@ final class NewsDesk {
         }
         String state=old?"Coverage stale or unavailable":news.optString("coverage","Limited coverage");
         String label=!show?"News hidden in Settings":state+"  ·  "+stories.size()+" reports";
-        coverage.setText(label+"\nLast successful check  "+time(news.optString("checked")));
-        StringBuilder detail=new StringBuilder("Checks up to every 15 minutes on a normal connection. English safety terms only. Headlines with matching titles or links are grouped once. Times are local.\n");
+        coverage.setText(label+(news.has("checked")?"\nLast successful check  "+time(news.optString("checked")):""));
+        StringBuilder detail=new StringBuilder("Checks at most every 15 minutes on a normal connection. English safety terms only. Search matches text, not confirmed event locations. Headlines with matching titles or links are grouped once. Times are local.\n");
         JSONObject providers=news.optJSONObject("providers");
         if(providers!=null)for(Iterator<String> it=providers.keys();it.hasNext();){
             String name=it.next();detail.append("\n").append(name).append("   ").append(providers.optString(name));
         }
         sources.setText(detail);
         headline.setText(stories.isEmpty()?label:(old?"Saved · ":"")+"Unverified · "+stories.get(0).optString("title"));
-        a.mapScan.setText("NEWS   /   "+label+"    ›");render();
+        a.mapScan.setText("NEWS   /   "+(!show?"Hidden":old?"Check coverage":stories.size()+" media reports")+"    ·    Open Intel    ›");render();
     }
     void render(){
         list.removeAllViews();
         for(int i=0;i<chips.size();i++)a.style(chips.get(i),topic==i);
         order.setText(latest?"Newest first ▾":"Impact first ▾");
         List<JSONObject> rows=new ArrayList<>();
-        for(JSONObject x:stories)if(topic==0||SafetySignals.TOPICS[topic].equals(x.optString("newsCategory")))rows.add(x);
+        String q=Atlas.key(search.getText().toString().trim());
+        for(JSONObject x:stories){
+            if(topic!=0&&!SafetySignals.TOPICS[topic].equals(x.optString("newsCategory")))continue;
+            if(q.isEmpty()||Atlas.key(x.optString("title")+" "+x.optString("source")).contains(q))rows.add(x);
+        }
         if(latest)rows.sort((x,y)->y.optString("observed").compareTo(x.optString("observed")));
         if(rows.isEmpty())list.addView(a.text("No matching reports available. Check source status and local warnings.",14,a.MUTED));
         for(int i=0;i<Math.min(shown,rows.size());i++){

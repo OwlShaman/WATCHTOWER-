@@ -126,7 +126,7 @@ final class NewsIntel {
     if("item".equals(tag)){depth=p.getDepth();title=url=date=summary="";}
     else if(depth>0&&p.getDepth()==depth+1){
      if("title".equals(tag))title=plain(p.nextText(),501);
-     else if("link".equals(tag)&&p.getNamespace().isEmpty())url=p.nextText().trim();
+     else if("link".equals(tag)&&(p.getNamespace()==null||p.getNamespace().isEmpty()))url=p.nextText().trim();
      else if("pubDate".equals(tag)||"date".equals(tag))date=p.nextText().trim();
      else if("description".equals(tag))summary=plain(p.nextText(),420);
     }

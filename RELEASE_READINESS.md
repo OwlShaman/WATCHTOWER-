@@ -27,3 +27,11 @@ Verify permission opt-in, service start/stop/timeout, background scheduler and c
 
 ## v0.4.21 physical feedback
 Black satellite screenshots, repetitive diagrams, ambiguous location setup and Play Protect warning observed by user. Verify actual on-device satellite fallback, layout and manual improvements. Play Protect scan option cannot be restored programmatically; owner-controlled production signing and any Google appeal remain unresolved. Do not treat signature check as malware scan.
+
+## 0.5.0 test checklist
+
+- Use a cold start with no saved coordinates. Check the alert setup status and verify SOS and the field manual open.
+- Open Map, search a country and a city, inspect the marker list, and return to World. The saved monitoring location should not change. Check foreground GPS separately outdoors.
+- Compare Intel and Alerts. Test news topic, search and sort controls, then open a publisher report. Verify time labels and inspect the Sources panel. News alone must never create an alert or a pin.
+- Recheck after losing network access, after airplane mode, and after service recovery. Test large text, touch targets and scrolling on a physical device.
+- Measure memory, map redraw rate, data use and battery consumption with a dense set of agency observations. Device and sustained alert checks remain open.

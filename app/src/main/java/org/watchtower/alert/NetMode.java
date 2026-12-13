@@ -10,5 +10,5 @@ final class NetMode{
  static boolean limited(Context c){return constrained(caps(c));}
  static boolean online(Context c){NetworkCapabilities n=caps(c);return n!=null&&n.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);}
  static boolean bulk(Context c){return online(c)&&!limited(c);}
- static String label(Context c){if(!online(c))return "OFFLINE • stored data only";if(limited(c))return (isSatellite(caps(c))?"SATELLITE":"LIMITED NETWORK")+" • "+(Engine.prefs(c).getBoolean("satellite_opt",false)?"small local alerts only":"refresh paused");return "CONNECTED • periodic source updates";}
+ static String label(Context c){if(!online(c))return "OFFLINE • stored data only";if(limited(c))return (isSatellite(caps(c))?"SATELLITE":"LIMITED NETWORK")+" • "+(Engine.prefs(c).getBoolean("satellite_opt",false)?"small local alerts only":"refresh paused");NetworkCapabilities active=caps(c);return active!=null&&active.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)?"Connected · periodic updates":"Internet unconfirmed";}
 }

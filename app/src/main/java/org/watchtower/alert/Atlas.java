@@ -114,8 +114,9 @@ final class Atlas {
             for(int i=0;i<4;i++){c.save();c.rotate(i*90,x,y);c.drawLine(x+5*d,y,x+12*d,y,ink);c.restore();}
         }
     }
+    private static final java.util.regex.Pattern MARKS=java.util.regex.Pattern.compile("\\p{M}+");
     static String key(String s){
-        return Normalizer.normalize(s,Normalizer.Form.NFD).replaceAll("\\p{M}+","").toLowerCase(Locale.ROOT);
+        return MARKS.matcher(Normalizer.normalize(s,Normalizer.Form.NFD)).replaceAll("").toLowerCase(Locale.ROOT);
     }
     List<WorldMap.City> search(String q){
         String query=key(q.trim());

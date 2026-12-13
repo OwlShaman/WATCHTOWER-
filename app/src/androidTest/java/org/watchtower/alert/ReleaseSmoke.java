@@ -28,6 +28,9 @@ public final class ReleaseSmoke extends Instrumentation {
     main.map.atlas.focus(main.map.atlas.search("Tokyo").get(0));
     check(Math.abs(main.map.centerLon-139.7)<1,"Center on Tokyo");
     check(!Engine.prefs(ctx).contains("point"),"Search must not override monitored area");
+    main.map.setDetail(4);
+    check(main.map.detail.eligible()&&DetailTiles.atlasUrl(6,56,25).endsWith("/6/25/56.jpeg"),"Worldwide HD layer outside US");
+    main.map.setDetail(1);
  });
  capture("regional");
  ui(()->{main.map.world();main.show("History");check(main.newsDesk.chips.size()==7,"News topics");main.newsDesk.chips.get(1).performClick();check(main.newsDesk.topic==1,"News filtering");main.newsDesk.chips.get(0).performClick();});
@@ -67,6 +70,18 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONObject fire=new JSONObject().put("category","Fires").put("lat",45).put("lon",-120).put("observed",now.minusSeconds(60).toString());check(WatchPolicy.nearby(fire,"NASA global natural events","45,-120",now)&&!WatchPolicy.nearby(fire,"NASA global natural events","0,0",now),"Nearby wildfire radius");
  check(!WatchPolicy.due(100000,90000,60000)&&WatchPolicy.due(150000,90000,60000),"Source refresh throttling");
  android.graphics.Bitmap black=android.graphics.Bitmap.createBitmap(256,256,android.graphics.Bitmap.Config.ARGB_8888);black.eraseColor(android.graphics.Color.BLACK);check(DetailTiles.usableSatellite(black)==null,"Reject blank satellite tile");black.setPixel(0,0,android.graphics.Color.WHITE);check(DetailTiles.usableSatellite(black)==null,"Reject almost entirely blank tile");for(int x=0;x<30;x++)for(int y=0;y<30;y++)black.setPixel(x,y,android.graphics.Color.WHITE);android.graphics.Bitmap visible=DetailTiles.usableSatellite(black);check(visible!=null&&android.graphics.Color.alpha(visible.getPixel(100,100))==0&&visible.getPixel(0,0)==android.graphics.Color.WHITE,"Preserve useful satellite pixels and reveal base beneath gaps");black.recycle();visible.recycle();
+ PreviewFeeds.load(ctx);
+ ui(()->{main.render();main.show("Map");main.map.world();});
+ capture("reports");
+ ui(()->main.show("History"));
+ capture("news");
+ ui(()->{
+    main.newsDesk.search.setText("zzzzzzzzzzzz");
+    check(main.newsDesk.list.getChildCount()==1,"No hits message");
+    main.newsDesk.search.setText("");
+    main.newsDesk.order.performClick();check(main.newsDesk.latest,"Change news sort");
+    main.newsDesk.health.performClick();check(main.newsDesk.sources.getVisibility()==View.VISIBLE,"Source detail");
+ });
  ui(main::finish);result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_PASS\n");finish(Activity.RESULT_OK,result);
  }catch(Throwable t){result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_FAIL\n"+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}}
 }

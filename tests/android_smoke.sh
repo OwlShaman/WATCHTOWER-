@@ -6,12 +6,14 @@ adb shell pm clear org.watchtower.alert
 # Smoke tests exercise local controls and fixtures, without relying on external connectivity.
 adb shell svc wifi disable
 adb shell svc data disable
+adb shell run-as org.watchtower.alert mkdir -p files
+python3 tests/preview_feeds.py
 adb shell am instrument -w org.watchtower.alert.test/org.watchtower.alert.ReleaseSmoke | tee /tmp/watchtower-smoke.log
 grep -q WATCHTOWER_RELEASE_SMOKE_PASS /tmp/watchtower-smoke.log
 ! grep -q WATCHTOWER_RELEASE_SMOKE_FAIL /tmp/watchtower-smoke.log
 
 mkdir -p build/previews
-for screen in home map regional intel settings manual water-guide; do
+for screen in home map regional intel reports news settings manual water-guide; do
   adb exec-out run-as org.watchtower.alert cat "files/preview-$screen.png" > "build/previews/$screen.png"
   test -s "build/previews/$screen.png"
 done
