@@ -1,5 +1,22 @@
 # WATCHTOWER-
 
+## 0.7.0 • WATCHTOWER Flow for Android
+
+Use **Map → Wind** for a regional wind field, **Smoke** for forecast or observed plumes, and **Fire edge** for wildfire outlines in the contiguous US. The **Wind + smoke** shortcut on Home opens the combined map. **Find** and map gestures change the displayed area without moving the saved monitoring point. When no point is saved, the world wind shortcut uses a Pacific Northwest example region. **Sources** explains the display. Checks pause outside the open map, when the app is paused, or on a limited connection. Switching layers and moving the map can request data for the new area. No background tracking or location permission is needed to explore a region.
+
+| Layer | Source and meaning | Check interval on an open map |
+| --- | --- | --- |
+| Wind | [Open-Meteo](https://open-meteo.com/) model, 10 m winds, gusts and forecast hours. Regional 7 × 7 grid. Direction is interpolated by vector components, and arrows travel downwind. | 15 min |
+| Stations | [NOAA Aviation Weather Center](https://aviationweather.gov/data/api/) METAR wind reports in the region. White speeds in mph appear at +0h and expire after 90 minutes. | 2 min |
+| Smoke forecast | [Environment and Climate Change Canada GeoMet](https://eccc-msc.github.io/open-data/msc-data/nwp_raqdps/readme_raqdps-geomet_en/), RAQDPS surface PM2.5 wildfire smoke plume. Available time slices only. | 10 min |
+| Smoke history | [NOAA HMS](https://www.ospo.noaa.gov/products/land/hms.html) satellite analysis. Only observed windows are displayed. Consecutive hours can share an outline. Missing observations are skipped. | 15 min |
+| Fire edge | [NIFC WFIGS](https://services3.arcgis.com/T4QMspbfLg3qTGWY/ArcGIS/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0) current wildfire perimeter polygons. Up to 100 records per region. Open Sources to review the list. | 5 min |
+| Radar | NOAA base reflectivity. The time shown is retrieval time. Radar is hidden while looking at past smoke or future forecasts. | 5 min |
+
+A refresh may return the same observation. Times are local to the device. A model hour represents the time the forecast applies to. Neither wind streaks nor surface winds simulate smoke dispersion. Satellite smoke aloft cannot establish breathing conditions. Current fire edges remain fixed during playback, can lag activity and are not evacuation boundaries. Keep official local warning channels enabled. This build does not add emergency notifications from model or media data.
+
+The preview uses org.watchtower.alert.flow and a temporary debug certificate. Settings and downloaded maps are separate from Pulse. Do not remove previous installations to try it. Data comes from public providers with their own distribution terms. Review licensing and production capacity before a commercial deployment. Public feed snapshots for Android tests are staged on an emulator only and never included in the package.
+
 ## 0.6.0 • WATCHTOWER Pulse for Android
 
 Home fetches and ranks safety reports automatically. No keyword entry or news account is needed. The first returning feed with matches can fill an empty Home while the other sources load. Every 12 seconds, the lead changes to another subject before repeating categories. Tap the headline for its publication or indexing time, excerpt when supplied, matched language and publisher link. Related titles use word overlap only. Multiple publishers can repeat the same error.

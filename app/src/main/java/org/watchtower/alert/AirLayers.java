@@ -105,7 +105,7 @@ final class AirLayers {
         if(!smoke)historyMode=false;
         if(id==WIND&&on&&historyMode)historyMode=false;
         if(!wind&&!smoke){play(false);offset=0;}
-        if(active()&&!on)cancelUnused();
+        cancelUnused();
         if(!active())pause();
         update();kick();map.invalidate();
     }
@@ -154,7 +154,7 @@ final class AirLayers {
         if(!visible()||map.getWidth()==0)return;
         ui.removeCallbacks(refresh);ui.postDelayed(refresh,10000);
         long now=System.currentTimeMillis();base=hour(now);
-        if(map.zoom<4){update();map.invalidate();return;}
+        if(map.zoom<4){if(playing)play(false);update();map.invalidate();return;}
         if(!covered()){
             generation++;
             cancel(HMS);for(int k=0;k<4;k++){cancel(k);success[k]=0;states[k]=null;}
@@ -269,7 +269,8 @@ final class AirLayers {
         if(fire){
             if(msg.length()>0)msg.append("\n");
             msg.append("US fire edges   /   ");
-            if(covered()&&success[FIRE]>0)msg.append(borders.areas.size()).append(borders.partial?"+ partial":" mapped").append("   ·   ").append(age(success[FIRE]));
+            if(edgesReady())msg.append(borders.areas.size()).append(borders.partial?"+ partial":" in region").append("   ·   checked ").append(age(success[FIRE]));
+            else if(success[FIRE]>0&&covered())msg.append("stale, outlines hidden");
             else msg.append(state(FIRE));
         }
         status.setText(msg);windView.invalidate();
@@ -292,7 +293,7 @@ final class AirLayers {
     }
     void surface(Canvas c){
         viewport();if(!visible()||!covered()||map.zoom<4)return;
-        if(wind&&!historyMode&&grid()!=null)c.drawColor(0x32010c1c);
+        if(wind&&!historyMode&&grid()!=null)c.drawColor(0x47010c1c);
         SmokeFrame f=currentSmoke();
         if(f!=null){
             float size=(float)(box.span*map.unit());
@@ -365,7 +366,7 @@ final class AirLayers {
                 if(region.contains((int)x,(int)y)||Math.hypot(x-screen.centerX(),y-screen.centerY())<map.dp(10)){showFire(area);return true;}
             }
         }
-        if(includeWind&&wind&&!historyMode&&windView.sample(grid(),x,y,windView.value)){
+        if(includeWind&&wind&&!historyMode&&windView.sample(grid(),x,y)){
             FlowMath.Vector v=windView.value;
             double lon=wrap(map.centerLon+(x-map.getWidth()/2f)/map.unit()),lat=latitude(map.centerY+(y-map.getHeight()/2f)/map.unit());
             String detail=String.format(Locale.US,"%.3f°, %.3f°\n",lat,lon)+stamp(valid())+"\n\n"+(v.speed()<.5?"Calm":"From "+describe(v)+" toward "+Atmosphere.direction(v.from()+180))+(Double.isFinite(v.gust)?String.format(Locale.US,"\nGusts %.0f mph",v.gust):"")+"\n\nOpen-Meteo 10 m model estimate interpolated from the map grid. Checked "+stamp(success[WIND])+".";

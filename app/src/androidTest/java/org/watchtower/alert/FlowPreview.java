@@ -66,6 +66,24 @@ final class FlowPreview {
         if(!observations.isEmpty())air.success[AirLayers.OBS]=now;
         frame(air,new Box(-123,-49,12));
     }
+    // Deterministic frame times use the same native vector renderer as the device.
+    void movement(AirLayers air,int sheet){
+        if(air.grid()==null||!air.visible()||!air.covered())return;
+        int w=640,h=(int)(air.map.getHeight()*(double)w/air.map.getWidth())&~1;
+        android.graphics.Bitmap film=android.graphics.Bitmap.createBitmap(w*4,h*4,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c=new android.graphics.Canvas(film);
+        float scale=(float)w/air.map.getWidth();
+        android.graphics.Bitmap under=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas back=new android.graphics.Canvas(under);back.scale(scale,scale);air.map.draw(back);
+        for(int f=0;f<16;f++){
+            c.save();c.translate((f%4)*w,(f/4)*h);c.clipRect(0,0,w,h);c.drawBitmap(under,0,0,null);
+            c.scale(scale,scale);air.windView.drawField(c,100000L+(sheet*16+f)*80L,true);c.restore();
+        }
+        under.recycle();
+        try(FileOutputStream out=air.a.openFileOutput("preview-flow"+sheet+".png",Context.MODE_PRIVATE)){
+            film.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+        }catch(IOException e){throw new AssertionError(e);}finally{film.recycle();}
+    }
     void smoke(AirLayers air){
         air.windButton.performClick();air.smokeButton.performClick();
         air.images.putAll(forecast);

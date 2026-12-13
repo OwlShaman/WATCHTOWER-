@@ -168,6 +168,7 @@ public final class ReleaseSmoke extends Instrumentation {
  });
  FlowPreview weatherFeeds=new FlowPreview(ctx);
  ui(()->{main.show("Map");weatherFeeds.winds(main.air);});capture("wind");
+ ui(()->weatherFeeds.movement(main.air,0));ui(()->weatherFeeds.movement(main.air,1));
  ui(()->{main.air.seek(6);check(main.air.offset==6,"Last forecast hour");main.air.seek(0);weatherFeeds.smoke(main.air);});capture("smoke");
  ui(()->weatherFeeds.satellite(main.air));capture("satellite");
  ui(()->weatherFeeds.fires(main.air));capture("fire-edge");

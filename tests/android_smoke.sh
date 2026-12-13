@@ -23,6 +23,11 @@ for screen in home populated tall map regional oregon intel reports wind smoke s
   adb exec-out run-as org.watchtower.alert.flow cat "files/preview-$screen.png" > "build/previews/$screen.png"
   test -s "build/previews/$screen.png"
 done
+for name in flow0 flow1; do
+  if adb shell run-as org.watchtower.alert.flow test -s "files/preview-$name.png" ; then
+    adb exec-out run-as org.watchtower.alert.flow cat "files/preview-$name.png" > "build/previews/$name.png"
+  fi
+done
 python3 - <<'PY'
 from PIL import Image
 from pathlib import Path

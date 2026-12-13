@@ -26,14 +26,18 @@ final class WindView extends View {
         return b!=null&&grid!=null&&grid.sample(b.u(map.centerLon+(x-getWidth()*.5)/map.unit()),b.v(map.centerY+(y-getHeight()*.5)/map.unit()),value);
     }
     @Override protected void onDraw(Canvas c){
+        boolean animate=air.moving&&android.animation.ValueAnimator.areAnimatorsEnabled();
+        drawField(c,SystemClock.elapsedRealtime(),animate);
+        if(animate&&air.wind&&!air.historyMode&&air.visible()&&air.covered()&&air.grid()!=null)postInvalidateDelayed(50);
+    }
+    void drawField(Canvas c,long elapsed,boolean animate){
         if(!air.visible()||air.historyMode||!air.wind||!air.covered())return;
         int w=getWidth(),h=getHeight();float d=map.dp(1);
         if(w<1||h<1)return;
         FlowMath.Grid grid=air.grid();
-        boolean animate=air.moving&&android.animation.ValueAnimator.areAnimatorsEnabled();
         c.save();c.clipRect(0,0,w,h-21*d);
         if(grid!=null){
-            double seconds=(SystemClock.elapsedRealtime()%86400000L)*.001;
+            double seconds=(elapsed%86400000L)*.001;
             int count=Math.min(seed.length/3,(int)(w*h/(d*d*360)));
             for(int i=0;animate&&i<count;i++){
                 float x=seed[3*i]*w,y=seed[3*i+1]*h;
@@ -61,7 +65,7 @@ final class WindView extends View {
         }
         if(air.offset==0)stations(c,d);
         c.restore();
-        if(animate&&grid!=null)postInvalidateDelayed(50);
+
     }
     void arrow(Canvas c,float x,float y,float u,float v,float len,int color){
         float d=map.dp(1);
