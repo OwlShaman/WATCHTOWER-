@@ -42,6 +42,11 @@ public final class IncidentActivity extends GateActivity {
      String impact=SafetySignals.impact(item.optString("title"),item.optString("excerpt"));
      if(!impact.isEmpty())body.addView(text("Context in the report   ·   “"+impact+"”",14,TEXT));
      if(!item.optString("mentions").isEmpty())body.addView(text("Mentions "+item.optString("mentions")+". A name match alone cannot establish proximity.",14,0xffffbf69));
+     Map<String,String> links=SafetySignals.additional(item.optString("title"),item.optString("excerpt"),item.optString("newsCategory"));
+     if(!links.isEmpty()){
+         heading("ALSO IN THIS REPORT");
+         for(Map.Entry<String,String> match:links.entrySet())body.addView(text(match.getKey()+"  ·  “"+match.getValue()+"”",14,TEXT));
+     }
      related();
      heading("CHECK BEFORE ACTING");
      body.addView(text("Check the location, date and current local authority notices. A publisher’s address does not establish where an incident happened. News alone never triggers an emergency notification.",15,TEXT));

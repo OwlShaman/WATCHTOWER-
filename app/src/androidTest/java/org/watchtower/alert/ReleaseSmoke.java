@@ -98,6 +98,7 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONArray health=Bulletins.readWho(envelope.toString(),now);
  check(health.length()==1&&!WatchPolicy.nearby(health.getJSONObject(0),Bulletins.WHO,"0,0",now),"WHO advisory isolation");
  check(Bulletins.readWho(envelope.toString(),now.plusSeconds(32L*86400)).length()==0,"Old bulletins removed");
+ check(Bulletins.recallTime("Fri, 11 Dec 2026 06:00:00 EST").equals(now.minusSeconds(3600)),"Recall date and timezone");
  check(Bulletins.readCpsc(rss.replace("example.org","www.cpsc.gov"),now).length()==2,"Consumer notices");
  JSONObject cap=new JSONObject().put("status","Actual").put("messageType","Alert").put("expires",now.plusSeconds(900).toString()).put("event","Civil Danger Warning").put("instruction","Official text").put("areaDesc","Example county");
  JSONObject warning=new JSONObject().put("features",new JSONArray().put(new JSONObject().put("properties",cap)));
@@ -129,6 +130,27 @@ public final class ReleaseSmoke extends Instrumentation {
  PreviewFeeds.load(ctx);
  ui(()->{main.show("Home");main.map.world();main.render();});
  capture("populated");
+ // The emulator caps the display override at 1920 px high. Exercise an additional
+ // full-resolution layout pass on the live Android content tree for tall phones.
+ ui(()->{
+    View root=main.root;
+    int beforeW=root.getWidth(),beforeH=root.getHeight();
+    try{
+        int exact=View.MeasureSpec.EXACTLY;
+        root.measure(View.MeasureSpec.makeMeasureSpec(1080,exact),View.MeasureSpec.makeMeasureSpec(2424,exact));
+        root.layout(0,0,1080,2424);
+        check(main.newsDesk.headline.getWidth()>0&&main.map.getWidth()>900,"Tall screen map and news");
+        check(main.tabsByName.get("Settings").isShown(),"Tall screen navigation");
+        android.graphics.Bitmap screen=android.graphics.Bitmap.createBitmap(1080,2424,android.graphics.Bitmap.Config.ARGB_8888);
+        try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-tall.png",Context.MODE_PRIVATE)){
+            root.draw(new android.graphics.Canvas(screen));
+            check(screen.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode tall screen");
+        }catch(java.io.IOException ex){throw new AssertionError(ex);}finally{screen.recycle();}
+    }finally{
+        root.measure(View.MeasureSpec.makeMeasureSpec(beforeW,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(beforeH,View.MeasureSpec.EXACTLY));
+        root.layout(0,0,beforeW,beforeH);root.requestLayout();
+    }
+ });
  ui(()->{main.render();main.show("Map");main.map.world();});
  capture("reports");
  ui(()->main.show("History"));

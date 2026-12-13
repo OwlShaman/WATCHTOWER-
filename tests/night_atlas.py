@@ -91,3 +91,26 @@ def horizon(map_image,assets):
 
 if __name__=="__main__":
     render(pathlib.Path("assets"))
+
+def regional(assets,fetch):
+    """Bundle extra static reference detail for the Pacific Northwest.
+    One fixed region for every build. This does not send any user's location.
+    """
+    import io,concurrent.futures
+    # Google-compatible Mercator level 7, columns 17..23, rows 42..49 inclusive.
+    base="https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/7"
+    def tile(pair):
+        x,y=pair
+        data=fetch(f"{base}/{y}/{x}.jpeg",1_500_000)
+        im=Image.open(io.BytesIO(data)).convert("RGB")
+        if im.size!=(256,256): raise ValueError("Unexpected map tile dimension")
+        return x,y,im
+    canvas=Image.new("RGB",(256*7,256*8))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for x,y,im in pool.map(tile,[(x,y) for y in range(42,50) for x in range(17,24)]):
+            canvas.paste(im,((x-17)*256,(y-42)*256))
+    shaded=canvas.filter(ImageFilter.UnsharpMask(1.7,155,2))
+    lum=shaded.convert("L")
+    terrain=ImageOps.colorize(lum,"#021424","#95b7c4",mid="#2a7775",midpoint=95)
+    Image.blend(terrain,shaded,.24).save(assets/"northwest.jpg",quality=94,subsampling=0)
+    print("Bundled Northwest relief",canvas.size)

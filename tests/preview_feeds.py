@@ -30,6 +30,10 @@ def fetch(item):
             stream=gzip.GzipFile(fileobj=r) if r.headers.get("Content-Encoding")=="gzip" else r
             data=stream.read(limit+1)
             if len(data)>limit or not data: raise ValueError('length')
+        if name=="RECALLS":
+            import xml.etree.ElementTree as ET
+            item=ET.fromstring(data).find("channel/item")
+            if item is not None: print("Public recall date and link",item.findtext("pubDate"),(item.findtext("link") or "")[:30])
         return name,data
     except (ValueError,OSError,urllib.error.URLError) as e:
         print(name,"preview unavailable",str(e)[:120])

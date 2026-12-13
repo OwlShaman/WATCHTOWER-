@@ -78,7 +78,11 @@ final class NewsDesk {
             long h=Math.max(0,Duration.between(Instant.parse(x.getString("observed")),now).toHours());
             int weight=x.optInt("readRank");
             // Direct sources have publication dates. Index time is weaker evidence of freshness.
-            return (x.optString("mentions").isEmpty()?0:18)+12*(weight==0?1:weight)-(int)Math.min(60,h)-(x.optBoolean("indexed")?7:0);
+            int urgency=weight==3?55:weight==2?35:weight==1?14:17;
+            if(x.optBoolean("fromSummary"))urgency-=8;
+            if(weight==1&&kind(x)==6)urgency-=9;
+            if(weight==0&&x.optBoolean("background"))urgency-=13;
+            return (x.optString("mentions").isEmpty()?0:18)+urgency-(int)Math.min(60,h)-(x.optBoolean("indexed")?7:0);
         }catch(Exception ignored){return -999;}
     }
     void update(JSONObject news){
@@ -116,6 +120,7 @@ final class NewsDesk {
     }
     static final int[][] GROUPS={{2,9},{3,8},{7,5},{4,10},{1,6}};
     static final String[] GROUP_NAMES={"Safety","Systems","Industry","Health","Hazards"};
+    static String groupName(int id){return SafetySignals.TOPICS[GROUPS[id][0]]+" + "+SafetySignals.TOPICS[GROUPS[id][1]];}
     static final int[] GROUP_COLOR={0xffff7e78,0xffffcb68,0xffff985c,0xff51efbf,0xff70cfff};
     int[] counts(){
         int[] counts=new int[GROUPS.length];
@@ -129,14 +134,15 @@ final class NewsDesk {
         for(int i=0;i<counts.length;i++){
             final int g=i;int ink=old?a.MUTED:GROUP_COLOR[i];
             LinearLayout col=a.vertical();col.setGravity(Gravity.CENTER);
-            col.setBackground(a.panel(0xff091c2a,0xff183441,9));
+            col.setBackground(a.glass((ink&0xffffff)|0x21000000,0xff071723,(ink&0xffffff)|0x52000000));
             LinearLayout.LayoutParams size=flex();size.setMargins(a.dp(2),0,a.dp(2),0);
             rail.addView(col,size);
             LinearLayout header=a.row();header.setGravity(Gravity.CENTER);header.setPadding(0,a.dp(6),0,0);
             ImageView icon=new ImageView(a);icon.setImageDrawable(new FieldArt(ICONS[GROUPS[i][0]],ink,a.dp(22)));
             header.addView(icon,new LinearLayout.LayoutParams(a.dp(22),a.dp(22)));
             header.addView(a.value(old&&stories.isEmpty()?"–":""+counts[i],16,ink));col.addView(header);
-            TextView name=a.text(GROUP_NAMES[i],11,0xffd0e1ec);name.setPadding(0,a.dp(1),0,a.dp(6));col.addView(name);
+            TextView name=a.text(GROUP_NAMES[i],11,0xffd0e1ec);name.setGravity(Gravity.CENTER);name.setPadding(0,a.dp(1),0,a.dp(6));col.addView(name);
+            col.setContentDescription(groupName(g)+" · "+(old?"coverage uncertain":counts[g]+" reports"));
             col.setOnClickListener(v->{group=g;topic=0;official=false;shown=12;render();a.show("History");});
         }
     }
@@ -183,7 +189,7 @@ final class NewsDesk {
         for(int i=0;i<chips.size();i++)a.style(chips.get(i),!official&&group==-1&&topic==i);
         order.setText(official?"Local alerts":latest?"Newest first ▾":"Priority first ▾");
         bulletins.setText(official?"Back to news":"Agency notices");
-        coverage.setText(official?"Agency publications • check dates and affected areas":(group>=0?GROUP_NAMES[group]+"   /   ":"")+summary+"\nUnverified media   ·   "+stories.size()+" reports across all topics");
+        coverage.setText(official?"Agency publications • check dates and affected areas":(group>=0?groupName(group)+"\n":"")+summary+"\nUnverified media   ·   "+stories.size()+" reports across all topics");
         if(official){
             list.addView(a.text(agencyStatus,12,a.MUTED));
         }

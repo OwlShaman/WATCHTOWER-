@@ -17,7 +17,7 @@ final class WorldMap extends View {
     static final class Group {final List<Pin> items=new ArrayList<>();float x,y; Group(Pin p,float a,float b){items.add(p);x=a;y=b;}void add(Pin p,float a,float b){int n=items.size();x=(x*n+a)/(n+1);y=(y*n+b)/(n+1);items.add(p);}}
     interface Select {void pick(List<Pin> pins);}
     interface AreaPick { void choose(double lat,double lon); } AreaPick areaPick; final List<Shape> shapes=new ArrayList<>();final List<City> cities=new ArrayList<>();final List<Pin> pins=new ArrayList<>();final List<Group> displayed=new ArrayList<>();
-    final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final Paint terrainPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);Bitmap terrain;boolean animated=false;final Map<String,Long> firstSeen=new HashMap<>();final Map<String,String> fingerprints=new HashMap<>();long phase=0;final ScaleGestureDetector pinch;final GestureDetector gesture;final Select select;
+    final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);final Paint terrainPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);Bitmap terrain,northwest; boolean triedRegion;boolean animated=false;final Map<String,Long> firstSeen=new HashMap<>();final Map<String,String> fingerprints=new HashMap<>();long phase=0;final ScaleGestureDetector pinch;final GestureDetector gesture;final Select select;
     final Atlas atlas;final DetailTiles detail; final RadarOverlay radar; android.location.Location deviceFix;boolean gpsWanted=false; float zoom=1,centerLon=0,centerY=-23;boolean fitted=false;String filter="All";boolean mapLoaded=false,cityLoaded=false;
     WorldMap(Context c,Select callback){super(c);select=callback;setContentDescription("Interactive map. Drag, pinch or use zoom controls. Select a marker for event details.");setLayerType(View.LAYER_TYPE_SOFTWARE,null);loadMap();atlas=new Atlas(this);try(InputStream in=c.getAssets().open("night.jpg")){terrain=BitmapFactory.decodeStream(in);}catch(Exception ignored){}terrainPaint.setDither(true);detail=new DetailTiles(this);radar=new RadarOverlay(this);detail.setMode(Engine.prefs(c).getBoolean("online_detail",true)?1:0);
         pinch=new ScaleGestureDetector(c,new ScaleGestureDetector.SimpleOnScaleGestureListener(){@Override public boolean onScale(ScaleGestureDetector d){scale(d.getScaleFactor(),d.getFocusX(),d.getFocusY());return true;}});
@@ -42,7 +42,7 @@ final class WorldMap extends View {
     void local(double lat,double lon){atlas.target=null;zoom=(!NetMode.bulk(getContext())||lat<24||lat>50||lon< -125||lon> -66)&&detail.mode<3?32:detail.mode==0?14:detail.mode>=3?Math.max(1,128f*256/Math.max(1,getWidth())):Math.max(14,4096f*256/Math.max(1,getWidth()));centerLon=(float)lon;centerY=merc(lat);clamp();invalidate();}
     void filter(String f){filter=f;invalidate();}
     void setDetail(int mode){detail.setMode(mode);if(mode>=3){zoom=Math.min(zoom,Math.max(1,256f*256/Math.max(1,getWidth())));clamp();invalidate();}if(mode==0&&zoom>48){zoom=48;clamp();invalidate();}}
-    void closeDetail(){releaseBase();detail.close();radar.close();if(terrain!=null){terrain.recycle();terrain=null;}}
+    void closeDetail(){releaseBase();detail.close();radar.close();if(terrain!=null){terrain.recycle();terrain=null;}if(northwest!=null){northwest.recycle();northwest=null;}}
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();detail.resume();}
     @Override protected void onDetachedFromWindow(){detail.pause();radar.pause();super.onDetachedFromWindow();}
     void update(List<Pin> p){long now=android.os.SystemClock.elapsedRealtime();HashSet<String> retained=new HashSet<>();for(Pin pin:p){retained.add(pin.key);String f=pin.detail+"|"+pin.priority+"|"+pin.stale;String old=fingerprints.put(pin.key,f);if(old==null||!old.equals(f))firstSeen.put(pin.key,now);}firstSeen.keySet().retainAll(retained);fingerprints.keySet().retainAll(retained);pins.clear();pins.addAll(p);invalidate();}
@@ -69,11 +69,26 @@ final class WorldMap extends View {
         c.drawBitmap(backdrop,0,0,null);
     }
     void releaseBase(){if(backdrop!=null){backdrop.recycle();backdrop=null;}}
+    final RectF regionBox=new RectF(17*360f/128-180,42*360f/128-180,24*360f/128-180,50*360f/128-180);
+    void region(Canvas c,RectF viewport){
+        if(zoom<12||!RectF.intersects(regionBox,viewport))return;
+        if(!triedRegion){
+            triedRegion=true;
+            // Local bundled reference only. Keep detail memory bounded on older phones.
+            try(InputStream in=getContext().getAssets().open("northwest.jpg")){
+                BitmapFactory.Options options=new BitmapFactory.Options();
+                options.inPreferredConfig=Bitmap.Config.RGB_565;
+                northwest=BitmapFactory.decodeStream(in,null,options);
+            }catch(Exception ignored){}
+        }
+        if(northwest!=null)c.drawBitmap(northwest,null,regionBox,terrainPaint);
+    }
     void base(Canvas c,boolean outlinesOnly){float u=unit(),ox=getWidth()/2f-centerLon*u,oy=getHeight()/2f-centerY*u;
         if(!outlinesOnly){paint.setShader(new LinearGradient(0,0,0,getHeight(),new int[]{0xff0d2534,WATER,0xff0b202e},null,Shader.TileMode.CLAMP));c.drawPaint(paint);paint.setShader(null);}
         c.save();c.translate(ox,oy);c.scale(u,u);float left=-ox/u,right=(getWidth()-ox)/u,top=-oy/u,bottom=(getHeight()-oy)/u;
         for(int world=-1;world<=1;world++){float shift=world*360; c.save();c.translate(shift,0);RectF viewport=new RectF(left-shift,top,right-shift,bottom);
             if(!outlinesOnly&&terrain!=null&&zoom<16){c.drawBitmap(terrain,null,new RectF(-180,-180,180,180),terrainPaint);}else if(!outlinesOnly){paint.setStyle(Paint.Style.FILL);for(Shape s:shapes)if(RectF.intersects(viewport,s.bounds)){paint.setColor(s.color);c.drawPath(s.path,paint);}}
+            if(!outlinesOnly)region(c,viewport);
             atlas.draw(c,viewport,u);
             paint.setStyle(Paint.Style.STROKE);
             if(zoom<4&&terrain==null){

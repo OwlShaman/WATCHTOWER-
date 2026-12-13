@@ -87,3 +87,8 @@ for layer,file in [("rivers_lake_centerlines","rivers.json"),("lakes","lakes.jso
 
 from night_atlas import render
 render(assets)
+from night_atlas import regional
+try:
+    regional(assets,fetch)
+except Exception as exc:
+    print("Optional additional regional basemap unavailable",exc)

@@ -34,13 +34,23 @@ final class Bulletins {
         }
         return out;
     }
+    static Instant recallTime(String raw){
+        String value=raw.trim().replaceFirst("(?i) (?:EST)$"," -0500").replaceFirst("(?i) (?:EDT)$"," -0400");
+        try{return ZonedDateTime.parse(value,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();}
+        catch(Exception ignored){}
+        try{return OffsetDateTime.parse(value).toInstant();}catch(Exception ignored){}
+        for(String pattern:new String[]{"EEE, dd MMM yyyy HH:mm:ss z","EEE, d MMM yyyy HH:mm:ss Z","EEE, dd MMM yyyy HH:mm:ss XXX","uuuu-MM-dd HH:mm:ss","MM/dd/uuuu HH:mm:ss","MM/dd/uuuu h:mm:ss a"}){
+            try{return ZonedDateTime.parse(value,DateTimeFormatter.ofPattern(pattern,java.util.Locale.US).withZone(ZoneId.of("America/New_York"))).toInstant();}catch(Exception ignored){}
+        }
+        return null;
+    }
     static JSONArray readCpsc(String xml,Instant now)throws Exception{
         if(xml.toUpperCase(java.util.Locale.ROOT).matches("(?s).*<!(DOCTYPE|ENTITY).*"))throw new java.io.IOException("DTD");
         XmlPullParser p=Xml.newPullParser();
         p.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);
         p.setInput(new java.io.StringReader(xml));
         JSONArray out=new JSONArray();
-        int depth=-1;boolean channel=false;String t="",d="",u="",when="";
+        int depth=-1,entries=0,parsed=0;boolean channel=false;String t="",d="",u="",when="";
         for(int e=p.getEventType();e!=XmlPullParser.END_DOCUMENT;e=p.next()){
             if(e==XmlPullParser.START_TAG){
                 String tag=p.getName();
@@ -50,18 +60,23 @@ final class Bulletins {
                     if("title".equals(tag))t=NewsIntel.plain(p.nextText(),280);
                     if("description".equals(tag))d=NewsIntel.plain(p.nextText(),500);
                     if("link".equals(tag))u=p.nextText().trim();
-                    if("pubDate".equals(tag))when=p.nextText().trim();
+                    if("pubDate".equals(tag)||"date".equals(tag))when=p.nextText().trim();
+                    if("guid".equals(tag)&&u.isEmpty())u=p.nextText().trim();
                 }
             }else if(e==XmlPullParser.END_TAG&&depth==p.getDepth()&&"item".equals(p.getName())){
                 depth=-1;
-                Instant date;
-                try{date=ZonedDateTime.parse(when,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();}
-                catch(Exception ignored){continue;}
+                entries++;
+                Instant date=recallTime(when);
+                if(date==null)continue;
+                if(u.startsWith("http://www.cpsc.gov/"))u="https://"+u.substring(7);
+                if(u.startsWith("/")&&!u.startsWith("//"))u="https://www.cpsc.gov"+u;
+                if(!u.startsWith("https://www.cpsc.gov/"))continue;
+                parsed++;
                 add(out,CPSC,t,d,u,date,now);
                 if(out.length()>=30)break;
             }
         }
-        if(!channel)throw new java.io.IOException("No recall channel");
+        if(!channel||(entries>0&&parsed==0))throw new java.io.IOException("No recall channel");
         return out;
     }
 }

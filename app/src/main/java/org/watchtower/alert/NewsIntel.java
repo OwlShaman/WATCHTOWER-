@@ -136,7 +136,7 @@ final class NewsIntel {
     .put("observedType",indexed?"Indexed by GDELT":"Published")
     .put("sourceUrl",link).put("newsCategory",category).put("mediaReport",true)
     .put("excerpt",plain(summary,320)).put("match",signal.match).put("fromSummary",signal.fromSummary)
-    .put("reason",signal.reason).put("readRank",signal.rank);
+    .put("background",signal.reason.equals("Background")).put("reason",signal.reason).put("readRank",signal.rank);
  }
  static JSONArray parseRss(String xml,String publisher,Instant now)throws Exception{
   xml=xml.replaceFirst("^\ufeff","").trim();

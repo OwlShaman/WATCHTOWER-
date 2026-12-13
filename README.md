@@ -10,7 +10,7 @@ Intel uses English text from BBC World and Health, Al Jazeera, UN News, UN Genev
 
 **Intel → Agency notices** separates official health, recall, travel, cyber and space-weather publications. WHO and US consumer safety notices have a 30-day display window. Publication age is not the duration of a hazard. Review the original agency material to determine whether it applies. Empty lists and unavailable providers cannot establish safety.
 
-The high-resolution night overview uses NASA Blue Marble shading and Natural Earth vectors. Amber lights represent cities by cartographic rank. They do not show real-time electricity use or incidents. The curved Earth in the masthead is a decorative projection of the map. Online detail and saved field maps retain their region and source limits.
+The high-resolution night overview uses NASA Blue Marble shading and Natural Earth vectors. Amber lights represent cities by cartographic rank. They do not show real-time electricity use or incidents. The curved Earth in the masthead is a decorative projection of the map. A bundled level-7 Northwest NASA mosaic adds regional detail when available at build time. Online detail and saved field maps retain their region and source limits.
 
 The preview package org.watchtower.alert.pulse installs alongside Atlas and the original app. It has independent settings and data, and a temporary debug signing certificate. The production package ID is unchanged.
 

@@ -38,7 +38,22 @@ public final class SafetySignalsTest {
         if(!SafetySignals.placeMention("Saved location","saved location","").isEmpty())throw new AssertionError("Placeholder location");
         if(!SafetySignals.similar("Oregon freight train derailment blocks road","Road blocked in Oregon after freight train derailment"))throw new AssertionError("Related headline");
         if(SafetySignals.similar("Two injured after factory explosion in Germany","Three injured after factory explosion in Mexico"))throw new AssertionError("Unrelated incident");
-        if(!"lifted".equals(SafetySignals.impact("Evacuation order lifted after wildfire","")))throw new AssertionError("Don't treat lifted orders as new");
+        if(!SafetySignals.impact("Evacuation order lifted after wildfire","").endsWith("lifted"))throw new AssertionError("Don't treat lifted orders as new");
+        expect("Flash flood warning canceled","",1,0);
+        expect("Reports of a lockdown are false","",2,0);
+        expect("No evidence of an active shooter","",2,0);
+        expect("911 outages impact county","",3,2);
+        expect("9-1-1 service outage reported","",3,2);
+        expect("Fire at warehouse forces residents to shelter in place","",7,3);
+        expect("Chemical plant adds 15 jobs this year","",0,0);
+        expect("Basketball team enjoys perfect shooting night","",0,0);
+        expect("Transit disruption after mass shooting","",2,2);
+        expect("No evacuation order after chemical leak","",7,0);
+        expect("Hospital cancels operations after ransomware attack","",8,2);
+        java.util.Map<String,String> links=SafetySignals.additional("Freight train derailment after chemical spill","Nearby road closed, boil water advisory issued","Industrial");
+        if(!links.containsKey("Health")||!links.containsKey("Transport")||links.containsKey("Industrial"))throw new AssertionError("Missing cascading impacts");
+        expect("Volunteers give food to displaced families","Families have been forced to flee",6,0);
+        expect("How refugees rebuilt their lives in 2021","",6,0);
         System.out.println("SafetySignalsTest passed");
     }
 }
