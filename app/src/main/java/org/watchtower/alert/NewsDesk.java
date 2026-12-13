@@ -216,7 +216,7 @@ final class NewsDesk {
             if(!excerpt.isEmpty()&&!excerpt.equals(x.optString("title"))){
                 TextView snippet=a.text(excerpt,13,0xffc0d3df);snippet.setMaxLines(2);snippet.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(snippet);
             }
-            card.addView(a.text(agency?x.optString("observed")+"  ›":x.optString("source")+"   /   "+(x.optBoolean("indexed")?"Indexed ":"Published ")+time(x.optString("observed"))+"   ›",12,a.MUTED));
+            card.addView(a.text(agency?x.optString("publicationDay",x.optString("observed"))+"  ›":x.optString("source")+"   /   "+(x.optBoolean("indexed")?"Indexed ":"Published ")+time(x.optString("observed"))+"   ›",12,a.MUTED));
             card.setOnClickListener(v->a.openIncident(x,agency?cat:NewsIntel.SOURCE,saved));
         }
         if(rows.size()>shown){

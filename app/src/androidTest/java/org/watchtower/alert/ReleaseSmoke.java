@@ -98,6 +98,8 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONArray health=Bulletins.readWho(envelope.toString(),now);
  check(health.length()==1&&!WatchPolicy.nearby(health.getJSONObject(0),Bulletins.WHO,"0,0",now),"WHO advisory isolation");
  check(Bulletins.readWho(envelope.toString(),now.plusSeconds(32L*86400)).length()==0,"Old bulletins removed");
+ JSONArray recalls=Bulletins.readCpsc(rss.replace("example.org","www.cpsc.gov").replace("Fri, 11 Dec 2026 11:00:00 GMT","December 10, 2026"),now);
+ check(recalls.length()==2&&"December 10, 2026".equals(recalls.getJSONObject(0).getString("publicationDay"))&&!recalls.getJSONObject(0).getBoolean("notify"),"US recall publication day only");
  check(Bulletins.recallTime("Fri, 11 Dec 2026 06:00:00 EST").equals(now.minusSeconds(3600)),"Recall date and timezone");
  check(Bulletins.readCpsc(rss.replace("example.org","www.cpsc.gov"),now).length()==2,"Consumer notices");
  JSONObject cap=new JSONObject().put("status","Actual").put("messageType","Alert").put("expires",now.plusSeconds(900).toString()).put("event","Civil Danger Warning").put("instruction","Official text").put("areaDesc","Example county");

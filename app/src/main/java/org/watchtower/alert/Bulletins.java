@@ -39,6 +39,9 @@ final class Bulletins {
         try{return ZonedDateTime.parse(value,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();}
         catch(Exception ignored){}
         try{return OffsetDateTime.parse(value).toInstant();}catch(Exception ignored){}
+        try{return LocalDate.parse(value,DateTimeFormatter.ofPattern("MMMM d, uuuu",java.util.Locale.US)
+             .withResolverStyle(java.time.format.ResolverStyle.STRICT)).atStartOfDay(ZoneId.of("America/New_York")).toInstant();}
+        catch(Exception ignored){}
         for(String pattern:new String[]{"EEE, dd MMM yyyy HH:mm:ss z","EEE, d MMM yyyy HH:mm:ss Z","EEE, dd MMM yyyy HH:mm:ss XXX","uuuu-MM-dd HH:mm:ss","MM/dd/uuuu HH:mm:ss","MM/dd/uuuu h:mm:ss a"}){
             try{return ZonedDateTime.parse(value,DateTimeFormatter.ofPattern(pattern,java.util.Locale.US).withZone(ZoneId.of("America/New_York"))).toInstant();}catch(Exception ignored){}
         }
@@ -72,7 +75,9 @@ final class Bulletins {
                 if(u.startsWith("/")&&!u.startsWith("//"))u="https://www.cpsc.gov"+u;
                 if(!u.startsWith("https://www.cpsc.gov/"))continue;
                 parsed++;
+                int count=out.length();
                 add(out,CPSC,t,d,u,date,now);
+                if(out.length()>count&&!when.contains(":"))out.getJSONObject(count).put("publicationDay",NewsIntel.plain(when,50));
                 if(out.length()>=30)break;
             }
         }

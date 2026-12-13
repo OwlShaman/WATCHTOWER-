@@ -56,7 +56,7 @@ public final class IncidentActivity extends GateActivity {
  if(item.optBoolean("advisory")){
     heading(source.toUpperCase(Locale.ROOT));
     body.addView(text(item.optString("title"),23,Color.WHITE));
-    body.addView(text((getIntent().getBooleanExtra("old",false)?"SAVED COPY  /  ":"")+"Published "+NewsDesk.time(item.optString("observed")),14,0xffffbf69));
+    body.addView(text((getIntent().getBooleanExtra("old",false)?"SAVED COPY  /  ":"")+"Published "+item.optString("publicationDay",NewsDesk.time(item.optString("observed"))),14,0xffffbf69));
     body.addView(text(item.optString("description"),16,TEXT));
     body.addView(text("Check the original publication for the geographic area or product affected. This bulletin does not establish local exposure.",14,MUTED));
     link("Read agency bulletin  ↗",item.optString("sourceUrl"));return;
