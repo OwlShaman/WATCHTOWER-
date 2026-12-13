@@ -20,27 +20,28 @@ def news_check():
     assert match,"news query"
     q=json.loads(match.group(1))
     url="https://api.gdeltproject.org/api/v2/doc/doc?"+urllib.parse.urlencode({"query":q,"mode":"ArtList","format":"json","maxrecords":75,"timespan":"24h","sort":"DateDesc"})
+    successes=0
     try:
         check_json(url,"articles")
         print("Global index available",flush=True)
-        return
+        successes+=1
     except Exception as exc:
         print("GDELT unavailable; checking independent RSS fallback: "+str(exc),flush=True)
     import xml.etree.ElementTree as ET
     fallback=re.search(r'static final String\[\] RSS=\{(.*?)\};',source)
     assert fallback,"RSS configuration"
     feeds=json.loads("["+fallback.group(1)+"]")
-    successes=0
     for feed in feeds:
         try:
             raw=get(feed,2_500_000)
             assert b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper()
             root=ET.fromstring(raw)
             assert root.tag=="rss" and root.find("channel") is not None,"expected RSS"
-            print("Fallback RSS valid: "+feed,flush=True)
+            print("RSS response: "+feed,flush=True)
             successes+=1
         except Exception as exc:
-            print("Fallback unavailable: "+feed+" "+str(exc),flush=True)
+            print("RSS unavailable: "+feed+" "+str(exc),flush=True)
+    print(f"News provider availability {successes}/{len(feeds)+1}",flush=True)
     assert successes>0,"No functioning news provider"
 
 def satellite():
@@ -54,7 +55,7 @@ def gdacs():
     import xml.etree.ElementTree as ET
     root=ET.fromstring(get("https://www.gdacs.org/xml/rss_24h.xml"))
     assert root.tag=="rss" and root.find("channel") is not None
-checks={"GDACS GeoRSS":gdacs,"World news (primary or fallback)":news_check,"NASA GIBS":satellite,"NOAA radar":radar,"USGS topo":lambda:check_image("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/12/1488/647"),"NWS alerts":lambda:check_json("https://api.weather.gov/alerts/active?point=44.0521,-123.0868","features")}
+checks={"GDACS GeoRSS":gdacs,"World news":news_check,"NASA GIBS":satellite,"NOAA radar":radar,"USGS topo":lambda:check_image("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/12/1488/647"),"NWS alerts":lambda:check_json("https://api.weather.gov/alerts/active?point=44.0521,-123.0868","features")}
 failed=[]
 with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
     futures={pool.submit(fn):name for name,fn in checks.items()}

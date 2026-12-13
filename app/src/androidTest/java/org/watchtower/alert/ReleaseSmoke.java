@@ -14,13 +14,25 @@ public final class ReleaseSmoke extends Instrumentation {
  Activity launch(Class<? extends Activity> cls){Intent i=new Intent(getTargetContext(),cls);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);Activity a=startActivitySync(i);waitForIdleSync();return a;}
  View find(View v,String label){if(v instanceof TextView&&label.contentEquals(((TextView)v).getText()))return v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View hit=find(g.getChildAt(i),label);if(hit!=null)return hit;}}return null;}
  void click(View v,String label){View hit=find(v,label);check(hit!=null,"Missing control: "+label);check(hit.performClick(),"Click failed: "+label);}
- void capture(String name)throws Exception{waitForIdleSync();android.graphics.Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()>0&&b.getHeight()>0,"Screenshot "+name);try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-"+name+".png",Context.MODE_PRIVATE)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode screenshot");}finally{b.recycle();}}
+ void capture(String name)throws Exception{waitForIdleSync();SystemClock.sleep(420);android.graphics.Bitmap b=getUiAutomation().takeScreenshot();check(b!=null&&b.getWidth()>0&&b.getHeight()>0,"Screenshot "+name);try(java.io.FileOutputStream out=getTargetContext().openFileOutput("preview-"+name+".png",Context.MODE_PRIVATE)){check(b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out),"Encode screenshot");}finally{b.recycle();}}
  @Override public void onStart(){Bundle result=new Bundle();try{
  Context ctx=getTargetContext();check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
  check(!new PasscodeStore(ctx).configured()&&!Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Requires clean disposable emulator data");
  MainActivity main=(MainActivity)launch(MainActivity.class);
  ui(()->{check(main.welcomeDialog!=null&&main.welcomeDialog.isShowing(),"First-launch choice");click(main.welcomeDialog.getWindow().getDecorView(),"EXPLORE NOW");check(!new PasscodeStore(ctx).configured(),"Explore must not create password");check((main.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)==0,"Screenshots must be allowed");main.show("Map");main.show("Settings");main.onBackPressed();check("Map".equals(main.page),"Back to map");main.onBackPressed();check("Home".equals(main.page),"Back to home");});
- check(Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Welcome choice persisted");capture("home");ui(()->main.show("Map"));ui(()->{check(main.map.getHeight()>=main.dp(220),"Map viewport remains usable");check(main.tabsByName.get("Map").getCompoundDrawables()[1] instanceof FieldArt,"Native map icon");});capture("map");ui(()->main.show("Settings"));capture("settings");ui(()->main.show("Home"));
+ check(Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Welcome choice persisted");capture("home");ui(()->main.show("Map"));ui(()->{check(main.map.getHeight()>=main.dp(220),"Map viewport remains usable");check(main.tabsByName.get("Map").getCompoundDrawables()[1] instanceof FieldArt,"Native map icon");});capture("map");
+ ui(()->{
+    check(main.map.atlas.countries.size()>150,"Offline country labels");
+    check(!main.map.atlas.search("Tokyo").isEmpty(),"Offline city lookup");
+    check(!main.map.atlas.search("Japan").isEmpty(),"Offline country lookup");
+    main.map.atlas.focus(main.map.atlas.search("Tokyo").get(0));
+    check(Math.abs(main.map.centerLon-139.7)<1,"Center on Tokyo");
+    check(!Engine.prefs(ctx).contains("point"),"Search must not override monitored area");
+ });
+ capture("regional");
+ ui(()->{main.map.world();main.show("History");check(main.newsDesk.chips.size()==7,"News topics");main.newsDesk.chips.get(1).performClick();check(main.newsDesk.topic==1,"News filtering");main.newsDesk.chips.get(0).performClick();});
+ capture("intel");
+ ui(()->main.show("Settings"));capture("settings");ui(()->main.show("Home"));
  ui(()->{Engine.prefs(ctx).edit().putBoolean("protect_screens",true).commit();main.applyScreenProtection();check((main.getWindow().getAttributes().flags&WindowManager.LayoutParams.FLAG_SECURE)!=0,"Optional screenshot protection");Engine.prefs(ctx).edit().putBoolean("protect_screens",false).commit();main.applyScreenProtection();});
  PasscodeStore store=new PasscodeStore(ctx);char[] secret="Test2468".toCharArray();check(store.set(secret),"Create verifier");check(store.verify(secret),"Correct password");check(!store.verify("Wrong246".toCharArray()),"Reject incorrect password");check(store.disable(),"Disable lock");check(!store.configured(),"Password optional");java.util.Arrays.fill(secret,'\0');
  CompassActivity compass=(CompassActivity)launch(CompassActivity.class);
@@ -35,6 +47,15 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONArray rows=NewsIntel.parse(fixture,now);check(rows.length()==1,"News deduplication and age filter");JSONObject item=rows.getJSONObject(0);check(!item.optBoolean("notify")&&!item.has("lat")&&item.optBoolean("mediaReport"),"Media report cannot become verified emergency");
  String rss="<rss version=\"2.0\"><channel><item><title>Flooding reported</title><link>https://example.org/flood</link><pubDate>Fri, 11 Dec 2026 11:00:00 GMT</pubDate></item><item><title>Sports results</title><link>https://example.org/sport</link><pubDate>Fri, 11 Dec 2026 11:00:00 GMT</pubDate></item></channel></rss>";
  JSONArray fallback=NewsIntel.parseRss(rss,"Fixture publisher",now);check(fallback.length()==1&&fallback.getJSONObject(0).optString("source").equals("Fixture publisher")&&!fallback.getJSONObject(0).optBoolean("notify"),"Fallback source attribution, relevance and no notifications");
+ JSONArray combined=NewsIntel.merge(java.util.Arrays.asList(rows,fallback));
+ check(combined.length()==1&&!combined.getJSONObject(0).optBoolean("indexed"),"Prefer direct publisher on duplicate");
+ String urgent=rss.replace("Flooding reported","Regional update</title><description>Wildfire prompts mandatory evacuation").replace("evacuation</title>","evacuation</description>");
+ JSONArray contextNews=NewsIntel.parseRss(urgent,"Fixture publisher",now);
+ check(contextNews.length()==1&&contextNews.getJSONObject(0).optInt("readRank")==3,"Read impact from RSS summary");
+ check(NewsIntel.parseRss(rss.replace("2026","2022"),"Old",now).length()==0,"Old report rejected");
+ check(NewsIntel.parseRss(rss.replace("https://","http://"),"Link",now).length()==0,"Reject non-HTTPS");
+ check(NewsIntel.parseRss(rss.replace("Flooding reported","Shooting stars"),"Headline",now).length()==0,"No meteor headline");
+ check(!NewsIntel.validLink("https://site.test@other.org/"),"Reject misleading host");
  check(NewsIntel.retryDelay("7200",now.toEpochMilli(),1)>=7200000L&&NewsIntel.retryDelay(null,now.toEpochMilli(),2)>=7200000L,"Provider retry-after and backoff");
  ManualActivity manual=(ManualActivity)launch(ManualActivity.class);
  capture("manual");ui(()->manual.detail(18));capture("water-guide");ui(()->{check(FieldManual.TOPICS.length>=20,"Bundled guide coverage");manual.detail(0);check(manual.opened==0&&manual.content.getChildCount()>4,"Offline guide rendered");manual.onBackPressed();check(manual.opened==-1,"Return to manual library");manual.search.setText("boiling drinking water");check(manual.content.getChildCount()>1,"Offline search");manual.finish();});
