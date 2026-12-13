@@ -43,7 +43,7 @@ public final class ReleaseSmoke extends Instrumentation {
  });
  capture("regional");
  ui(()->{
-    check(ctx.getPackageName().equals("org.watchtower.alert.pulse"),"Isolated Pulse preview");
+    check(ctx.getPackageName().equals("org.watchtower.alert.flow"),"Isolated Flow preview");
     check(main.map.cities.size()>7000,"Expanded offline gazetteer");
     java.util.List<WorldMap.City> hits=main.map.atlas.search("Eugene");
     check(!hits.isEmpty()&&hits.get(0).region.contains("Oregon"),"Eugene in offline search");
@@ -166,6 +166,12 @@ public final class ReleaseSmoke extends Instrumentation {
     main.newsDesk.order.performClick();check(main.newsDesk.latest,"Change news sort");
     main.newsDesk.health.performClick();check(main.newsDesk.sources.getVisibility()==View.VISIBLE,"Source detail");
  });
+ FlowPreview weatherFeeds=new FlowPreview(ctx);
+ ui(()->{main.show("Map");weatherFeeds.winds(main.air);});capture("wind");
+ ui(()->{main.air.seek(6);check(main.air.offset==6,"Last forecast hour");main.air.seek(0);weatherFeeds.smoke(main.air);});capture("smoke");
+ ui(()->weatherFeeds.satellite(main.air));capture("satellite");
+ ui(()->weatherFeeds.fires(main.air));capture("fire-edge");
+ ui(()->{main.show("History");check(!main.air.playing,"Stop playback off map");});
  ui(main::finish);result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_PASS\n");finish(Activity.RESULT_OK,result);
  }catch(Throwable t){result.putString("stream","\nWATCHTOWER_RELEASE_SMOKE_FAIL\n"+android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}}
 }

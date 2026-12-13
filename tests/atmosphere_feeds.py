@@ -7,7 +7,8 @@ import math
 import time
 import urllib.parse
 
-SMOKE="https://mapservices.weather.noaa.gov/raster/rest/services/air_quality/ndgd_smoke_sfc_1hr_avg_time/ImageServer"
+SMOKE="https://geo.weather.gc.ca/geomet"
+LAYER="RAQDPS.Sfc_PM2.5-WildfireSmokePlume"
 FIRE="https://services3.arcgis.com/T4QMspbfLg3qTGWY/ArcGIS/rest/services/WFIGS_Interagency_Perimeters_Current/FeatureServer/0/query"
 STATIONS="https://aviationweather.gov/api/data/metar"
 WIND="https://api.open-meteo.com/v1/forecast"
@@ -44,27 +45,24 @@ def check(fetch,stage):
         print("Flow check fire polygons",len(obj["features"]),str(obj.get("exceededTransferLimit")),str([f["attributes"] for f in obj["features"][:1]])[:250])
         stage("perimeters",raw)
     def smoke():
-        args=dict(f="json",where="1=1",outFields="objectid,idp_validtime,idp_validendtime,idp_issueddate,idp_filedate,idp_fcst_hour",returnGeometry="false")
-        raw=get("smoketimes",SMOKE+"/query",args)
-        obj=json.loads(raw)
-        if "error" in obj:raise ValueError(obj["error"])
-        rows=[f["attributes"] for f in obj["features"]]
-        now=time.time()*1000
-        rows.sort(key=lambda r: abs(r["idp_validtime"]-now))
-        print("Flow check smoke catalog",len(rows),rows[:2])
-        stage("smoketimes",raw)
+        from PIL import Image
+        import xml.etree.ElementTree as ET
+        xml=get("smoketimes",SMOKE,dict(SERVICE="WMS",VERSION="1.3.0",REQUEST="GetCapabilities",LAYER=LAYER))
+        doc=ET.fromstring(xml)
+        for d in doc.findall(".//{*}Dimension"):
+            print("Flow check smoke dimension",d.attrib,(d.text or "")[:150])
+        stage("smoketimes",xml)
         q=20037508.342789244/180
-        for fmt in ["tiff","png32"]:
-            rule=json.dumps(dict(mosaicMethod="esriMosaicLockRaster",lockRasterIds=[rows[0]["objectid"]]),separators=(",",":"))
-            args=dict(f="image",bbox=",".join("%.2f"%(v*q) for v in [-130,24,-66,88]),bboxSR=3857,imageSR=3857,size="384,384",format=fmt,mosaicRule=rule,adjustAspectRatio="false")
-            if fmt=="tiff":args.update(pixelType="F32",compression="None")
-            try:
-                raw=get("smoke"+fmt,SMOKE+"/exportImage",args)
-                from PIL import Image
-                im=Image.open(io.BytesIO(raw))
-                print("Flow check",fmt,im.size,im.mode,len(raw),str(getattr(im,"tag_v2",{}))[:430],im.getextrema(),im.getbbox())
-                stage("smoke"+fmt,raw)
-            except Exception as e:print("Flow check",fmt,"error",e,str(raw[:150]))
+        now=datetime.datetime.now(datetime.timezone.utc).replace(minute=0,second=0,microsecond=0)
+        for i in [0,3,6]:
+            t=(now+datetime.timedelta(hours=i)).strftime("%Y-%m-%dT%H:00:00Z")
+            args=dict(SERVICE="WMS",VERSION="1.3.0",REQUEST="GetMap",LAYERS=LAYER,STYLES="",FORMAT="image/png",TRANSPARENT="TRUE",CRS="EPSG:3857",WIDTH=512,HEIGHT=512,BBOX=",".join("%.2f"%(v*q) for v in [-134,12,-62,84]),TIME=t)
+            raw=get("smoke"+str(i),SMOKE,args)
+            if raw[:4]!=b"\x89PNG":raise ValueError(raw[:330])
+            im=Image.open(io.BytesIO(raw)).convert("RGBA")
+            print("Flow check smoke",t,im.size,len(raw),im.getextrema(),im.getbbox())
+            stage("smoke"+str(i),raw)
+            stage("forecast"+str(i),t.encode())
     def hms():
         dt=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(days=1)
         url=dt.strftime("https://satepsanone.nesdis.noaa.gov/pub/FIRE/web/HMS/Smoke_Polygons/KML/%Y/%m/hms_smoke%Y%m%d.kml")
@@ -72,7 +70,7 @@ def check(fetch,stage):
         if not raw:raise ValueError("No KML")
         import xml.etree.ElementTree as ET
         placemarks=ET.fromstring(raw).findall(".//{*}Placemark")
-        print("Flow check HMS",len(placemarks),ET.tostring(placemarks[0])[:620])
+        print("Flow check HMS",len(placemarks))
         stage("plumes",raw)
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         work={pool.submit(f):f.__name__ for f in (wind,stations,fires,smoke,hms)}

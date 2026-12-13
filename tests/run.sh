@@ -13,3 +13,6 @@ java -cp "$build" org.watchtower.alert.SosMessageTest
 
 javac -d "$build" app/src/main/java/org/watchtower/alert/SafetySignals.java tests/SafetySignalsTest.java
 java -cp "$build" org.watchtower.alert.SafetySignalsTest
+
+javac -d "$build" app/src/main/java/org/watchtower/alert/FlowMath.java tests/FlowMathTest.java
+java -cp "$build" org.watchtower.alert.FlowMathTest

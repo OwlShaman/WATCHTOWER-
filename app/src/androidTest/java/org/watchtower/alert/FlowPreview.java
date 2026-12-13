@@ -1,0 +1,103 @@
+package org.watchtower.alert;
+
+import android.content.Context;
+import android.os.SystemClock;
+import android.util.Log;
+import android.graphics.RectF;
+import java.io.*;
+import java.time.*;
+import java.util.*;
+import static org.watchtower.alert.FlowMath.*;
+
+/** Only reads checksummed snapshots staged on the disposable emulator. */
+final class FlowPreview {
+    Map<Long,FlowMath.Grid> fields=Collections.emptyMap();
+    List<FlowFeeds.Station> observations=Collections.emptyList();
+    FlowFeeds.Perimeters fireData=new FlowFeeds.Perimeters();
+    List<SmokeFrame.Plume> plumes=Collections.emptyList();
+    Map<Long,SmokeFrame> forecast=new HashMap<>();
+    final long now=System.currentTimeMillis();
+    static void assertThat(boolean condition,String message){if(!condition)throw new AssertionError(message);}
+    FlowPreview(Context c)throws Exception{
+        String synthetic="<kml><Placemark><description>Start Time: 2026346 1300UTC End Time: 2026346 1600UTC Density: Medium</description><Polygon><outerBoundaryIs><LinearRing><coordinates>-120,44,0 -121,44,0 -121,45,0 -120,44,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>";
+        long then=Instant.parse("2026-12-12T19:00:00Z").toEpochMilli();
+        List<SmokeFrame.Plume> fixture=SmokeFrame.plumes(synthetic,then);
+        assertThat(fixture.size()==1&&fixture.get(0).density==2&&fixture.get(0).covers(then-5*HOUR)&&!fixture.get(0).covers(then),"HMS observation interval");
+        assertThat(SmokeFrame.plumes(synthetic,then+50*HOUR).isEmpty(),"Expired smoke must disappear");
+        assertThat(SmokeFrame.plumes(synthetic.replace("-121,45","-121,145"),then).isEmpty(),"Reject invalid plume coordinates");
+        assertThat(SmokeFrame.hmsUrl(LocalDate.of(2026,12,12)).endsWith("2026/12/hms_smoke20261212.kml"),"HMS date path");
+        String sample="<Layer><Name>"+SmokeFrame.LAYER+"</Name><Dimension name='time'>2026-12-12T19:00:00Z/2026-12-12T21:00:00Z/PT1H</Dimension></Layer>";
+        assertThat(SmokeFrame.catalog(sample).available(then+HOUR)&&!SmokeFrame.catalog(sample).available(then+4*HOUR),"Forecast validity");
+        String wind=PreviewFeeds.read(c,"wind"),obs=PreviewFeeds.read(c,"stations"),fires=PreviewFeeds.read(c,"perimeters"),hms=PreviewFeeds.read(c,"plumes"),meta=PreviewFeeds.read(c,"smoketimes");
+        if(wind!=null){
+            fields=FlowFeeds.wind(wind);assertThat(fields.size()>=7,"Forecast horizon");
+            Log.i("PreviewFeeds","FlowTest wind "+fields.size());
+        }
+        if(obs!=null){observations=FlowFeeds.stations(obs,now);Log.i("PreviewFeeds","FlowTest stations "+observations.size());}
+        if(fires!=null){fireData=FlowFeeds.fires(fires);Log.i("PreviewFeeds","FlowTest fires "+fireData.areas.size());}
+        if(hms!=null){plumes=SmokeFrame.plumes(hms,now);Log.i("PreviewFeeds","FlowTest satellite plumes "+plumes.size());}
+        if(meta!=null){
+            try{
+                SmokeFrame.Catalog cat=SmokeFrame.catalog(meta);
+                Log.i("PreviewFeeds","FlowTest catalog "+cat.times.size()+" reference "+cat.issue);
+                for(int k:new int[]{0,3,6}){
+                    String reference=PreviewFeeds.read(c,"forecast"+k);
+                    if(reference==null)continue;
+                    long time=Instant.parse(reference).toEpochMilli();
+                    File f=new File(c.getFilesDir(),"smoke"+k+".xml");
+                    byte[] raw=java.nio.file.Files.readAllBytes(f.toPath());f.delete();
+                    if(cat.available(time))forecast.put(time,new SmokeFrame(time,cat.issue,raw));
+                }
+            }catch(Exception ex){Log.w("PreviewFeeds","FlowTest forecast unavailable",ex);}
+            Log.i("PreviewFeeds","FlowTest forecast frames "+forecast.size());
+        }
+    }
+    void frame(AirLayers air,Box b){
+        air.region(latitude(b.cy),b.cx,(float)(360*1.15/b.span));
+        air.box=b;
+        Arrays.fill(air.attempts,SystemClock.elapsedRealtime());
+        air.update();air.map.invalidate();
+    }
+    void winds(AirLayers air){
+        air.map.setDetail(0);air.windButton.performClick();
+        assertThat(air.wind,"Wind toggle");
+        air.grids=fields;air.stations=observations;
+        if(!fields.isEmpty())air.success[AirLayers.WIND]=now;
+        if(!observations.isEmpty())air.success[AirLayers.OBS]=now;
+        frame(air,new Box(-123,-49,12));
+    }
+    void smoke(AirLayers air){
+        air.windButton.performClick();air.smokeButton.performClick();
+        air.images.putAll(forecast);
+        if(!forecast.isEmpty())air.success[AirLayers.SMOKE]=now;
+        frame(air,new Box(-98,-48,72));
+        air.seek(3);assertThat(air.offset==3,"Seek specific forecast time");
+        air.seek(0);
+    }
+    void satellite(AirLayers air){
+        air.setPlumes(plumes);
+        air.observed.performClick();
+        assertThat(air.historyMode&&air.grid()==null,"Historical imagery does not carry a current wind grid");
+        if(!plumes.isEmpty()){
+            air.success[AirLayers.HMS]=now;
+            int best=0,index=0;
+            for(int j=0;j<air.hours.size();j++){
+                int count=0;
+                for(SmokeFrame.Plume plume:plumes)if(plume.covers(air.hours.get(j)))count++;
+                if(count>=best){index=j;best=count;}
+            }
+            air.seek(index);
+        }
+        frame(air,new Box(-93,-39,72));
+    }
+    void fires(AirLayers air){
+        air.smokeButton.performClick();air.fireButton.performClick();air.borders=fireData;
+        air.success[AirLayers.FIRE]=now;
+        FlowFeeds.Area featured=null;
+        for(FlowFeeds.Area area:fireData.areas)if(featured==null||area.acres>featured.acres)featured=area;
+        if(featured==null){frame(air,new Box(-95,-43,72));return;}
+        RectF bounds=featured.bounds;
+        Box b=new Box(bounds.centerX(),bounds.centerY(),Math.max(1,Math.max(bounds.width(),bounds.height())*2.4));
+        frame(air,b);
+    }
+}
