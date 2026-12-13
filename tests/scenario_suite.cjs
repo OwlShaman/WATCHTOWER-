@@ -30,6 +30,8 @@ function suite(){
    }
    tally[c.kind]=(tally[c.kind]||0)+1
  }catch(e){if(failed++<7)console.log('Scenario failed',c.q,e.message)}
+ for(let q of ['How much water should my toddler drink today?', 'How much water should I drink per day?', 'Can I dilute formula to make it last?', 'How long can we go without water?','No water left. How long can we survive?','How much water does my 4-month-old need?'])eq(scenario(q).mode,'unknown');
+ eq(parseWater('water for two adults and three kids and a baby for 90 days').heads,6);
  const r=solveWater(parseWater('Is 56 gallons enough for a family of four for three months?','2026-12-13'));
  eq(r.complete,14);eq(r.goal,360);eq(r.balance,304);
  eq(solveWater(parseWater('Water for 4 people for three months','2028-01-01')).days,91);

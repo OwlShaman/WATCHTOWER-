@@ -21,7 +21,7 @@ function endMonth(s,m){
  return new Date(Date.UTC(y,n-1+m,Math.min(d,new Date(Date.UTC(y,n+m,0)).getUTCDate()))).toISOString().slice(0,10)
 }
 function humanWords(q){
- let t=q.toLowerCase().replace(/\b(?:an?|one) (adult|parent|child|kid|baby|infant|teen|toddler)\b/g,'1 $1').replace(/[’']/g,'').replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').replace(/(\d)[- ](day|month|week|person|gallon)/g,'$1 $2').replace(/(\w)-(?=\w)/g,(s,c)=>/\d/.test(c)?s:c+' ');
+ let t=q.toLowerCase().slice(0,2000).replace(/\b(?:an?|one) (adult|parent|child|kid|baby|infant|teen|toddler)\b/g,'1 $1').replace(/[’']/g,'').replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').replace(/(\d)[- ](day|month|week|person|gallon)/g,'$1 $2').replace(/(\w)-(?=\w)/g,(s,c)=>/\d/.test(c)?s:c+' ');
  const nums='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '),tens='zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
  t=t.replace(/\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?: (?:one|two|three|four|five|six|seven|eight|nine))?\b/g,a=>{let [b,c]=a.split(' ');return tens.indexOf(b)*10+(c?nums.indexOf(c):0)});
  return t.replace(/\b[a-z]+\b/g,w=>nums.includes(w)?String(nums.indexOf(w)):w).replace(/\b(?:a|an)\s+(day|week|month|year)\b/g,'1 $1').replace(/\s+/g,' ').trim()
@@ -35,7 +35,7 @@ function facts(q,opts={}){
  canyon:/\b(canyon|gully|ravine|wash|creek bed|low ground)\b/.test(t)||opts.land==='low',
  powerless:/\b(no (power|electricity|electric|gas)|power (is )?(out|off|failure)|blackout|outage)\b/.test(t)||!!opts.powerless,
  noCall:/\b(no (cell|service|signal|reception|phone)|cant call|without (cell|signal|phone)|off grid)\b/.test(t)||!!opts.noCall,
- noHeat:/\b(no (heat source|stove|firewood|pot|fuel|fire|burner)|without (a )?(stove|pot|fire|fuel)|cant boil|cannot boil|unable to boil)\b/.test(t)||!!opts.noHeat};
+ noHeat:/\b(no (heat source|stove|firewood|pot|fuel|fire|burner|gas to boil|way to boil)|without (a )?(stove|pot|fire|fuel)|cant boil|cannot boil|unable to boil)\b/.test(t)||!!opts.noHeat};
  let temp=t.match(/(-?\d+(?:\.\d+)?)\s*°?\s*(?:degrees?\s*)?(f|c|fahrenheit|celsius)\b/);
  if(temp){let f=+temp[1]*(temp[2].startsWith('c')?1.8:1)+(temp[2].startsWith('c')?32:0);a.hot||=f>=90;a.cold||=f<=40}
  let alt=t.match(/\b(\d+(?:\.\d+)?)\s*(ft|feet|foot|meters?|metres?|m)\b/);
@@ -58,6 +58,8 @@ function parseWater(q,now=today(),house=null){
  else if(/\b(just me|myself alone|only me|me alone)\b/.test(rest))heads=1;
  else{let m=rest.match(/\bfor\s+(\d+)\s+(?:of us|for|over|during|living|in a)\b/);if(m)heads=+m[1]}
  if(/\b(me and|and (?:my|an? (?:baby|infant|adult|child))|plus (?:my|an? |the )|my (?:wife|husband|spouse) and)\b/.test(rest))issues.push('Please confirm the total number of people, including yourself.');
+ if(/\b(?:year|month|week|day)s? old\b/.test(rest))issues.push('An age could be read as a duration. Confirm the actual planning period below.');
+ if(/quarter (?:year|of a year)|fortnight|season|all summer|all winter/.test(rest))issues.push('Confirm the planning period as a number of days, weeks or months.');
  let periods=[...rest.matchAll(/\b(\d+)\s*(days?|weeks?|months?|years?|wks?|mos?|yrs?)\b/g)];
  if(periods.length>1||periods.length&&dates.length===2)issues.push('I found more than one duration. Confirm a single period.');
  if(periods.length){let m=periods[0];quantity=+m[1];unit=({w:'week',m:'month',y:'year',d:'day'})[m[2][0]]}
@@ -119,6 +121,7 @@ refs.cloth=['MedlinePlus • Bleeding','Direct pressure with a clean cloth is an
 refs.heatFirst=['CDC • Heat emergencies','Call for emergency help and cool a suspected heat stroke victim. Do not give drinks.','https://www.cdc.gov/extreme-heat/media/pdf/Heat_Related_Illness.pdf'];
 const guardIDs=new Set(['safe','poison','unresponsive','flood','fire','lightning','bleed','hypothermia','heat','traffic','airway','trauma','delivery','source','nocall','unclear','lost','power','coldfood','burn','nuclear']);
 function scenario(q,opt={}){
+ if(q.length>1800)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
  const f=facts(q,opt),t=f.text;
  let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
  function add(id,h,lines,g=[],s=[],emergency=false){
@@ -187,11 +190,18 @@ function scenario(q,opt={}){
    return answer
  }
 
+ if(/\b(water|drink\w*|fluids?|formula|hydrat\w*)\b/.test(t)){
+    if(/how (?:long|many days|many hours).{0,60}(?:survive|without (?:water|drinking)|go without)|no water (?:left|at all)|out of drinking water|dehydrat/.test(t))
+      return {mode:'unknown',why:'I cannot predict a safe time without water. Seek a safe supply and help now. Severe confusion, collapse or inability to respond are emergencies. Call 911 for severe symptoms.'};
+    if(/(?:should|can|must|need to|supposed to|safe to).{0,48}(?:drink\b|give .{0,15}(?:water|fluid))|how (?:much|many).{0,38}(?:to drink|do i drink|to give)|fluid restriction|(?:dilute|stretch|water down).{0,20}formula|(?:feed|give).{0,22}(?:infant|baby).{0,20}water|water (?:dose|intake)|(?:month|day|week|year)s? old/.test(t)&&!/\b(store|storage|stockpile|put away|set aside|pack for)\b/.test(t))
+      return {mode:'unknown',why:'A storage target cannot tell you how much a person should drink. Ask a qualified clinician for individual fluid or infant feeding guidance. Never dilute infant formula to stretch it.',cite:['water','infant']};
+ }
  if(/(?:water|gallons?|gals?|liters?|litres?|bottles?)/.test(t)&&!/garden|irrigat|plant|cucumber|seedling/.test(t)&&/how much|how many|supply|stored|storage|last|gallons?|gals?|liters?|litres?|bottles?|enough|days?|months?|weeks?|need|people|family|plan|stock|calculate/.test(t))return {mode:'water',f};
  if(/what can (i|we) (cook|make|eat)|recipe|pantry meal/.test(t))return {mode:'meals',f};
  if(/garden|seedling|harvest|water (the |my )?plants|cucumber/.test(t))return {mode:'garden',f};
  if(/food|supplies|pantry|calories?|kcal/.test(t)&&/left|last|coverage|how much|how many|enough|stored|inventory|count/.test(t))return {mode:'stock',f};
 
+ if(/\b(no|not|never|isnt|isn t|without)\s+(?:a |any )?(?:fire|choking|injury|burns|earthquake|tsunami)\b/.test(t))return {mode:'unknown',why:'I cannot reliably match that description. Describe the actual danger or browse the saved guides.'};
  return {mode:'lookup',f}
 }
 
@@ -262,7 +272,7 @@ function askLocal(s){
    if(p.stock===null&&(p.saved||/\b(my|our|stored|shelf|left|on hand)\b/.test(r.f.text))&&v.gal>0){p.stock=v.gal;p.fromShelf=true}
    waterUI(p,r.f);return true
  }
- if(r.mode==='unknown'){box.innerHTML='<div class="callout">'+esc(r.why)+'</div>'+btn('guide','Emergency assessment','danger','7');return true}
+ if(r.mode==='unknown'){box.innerHTML='<div class="callout">'+esc(r.why)+'</div>'+btn('guide','Emergency assessment','danger','7')+(r.cite?citations(r.cite):'');return true}
  if(r.mode==='safety'){
    box.innerHTML=(r.urgent?'<div class="callout">Check for immediate danger first. For emergencies in the US call 911 now. This tool cannot assess the scene or send help.</div>':'')+
     r.cards.map(c=>'<section class="panel"><h2>'+esc(c.h)+'</h2>'+c.lines.map(s=>'<div>'+esc(s)+'</div>').join('')+'</section>').join('')+
