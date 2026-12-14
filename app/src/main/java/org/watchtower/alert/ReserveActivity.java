@@ -9,6 +9,9 @@ import android.widget.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
+import org.json.*;
+import android.graphics.*;
+import android.util.Base64;
 
 /** A single packaged origin. No navigation to imported files, remote pages or user-provided HTML. */
 public final class ReserveActivity extends GateActivity {
@@ -19,6 +22,67 @@ public final class ReserveActivity extends GateActivity {
     ValueCallback<Uri[]> chooser;
     String backup;
     androidx.activity.result.ActivityResultLauncher<com.journeyapps.barcodescanner.ScanOptions> scanner;
+    private final java.util.concurrent.ExecutorService inference=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
+    private final androidx.activity.result.ActivityResultLauncher<Void> camera=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview(),b->{
+            if(b==null||!ready)return;
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            b.compress(Bitmap.CompressFormat.JPEG,90,out);
+            browser.evaluateJavascript("cameraPreview('data:image/jpeg;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP)+"')",null);
+            b.recycle();
+        });
+    private void captureSite(){
+        try{camera.launch(null);}catch(Exception e){notice("Camera unavailable. Choose a saved photo instead.");}
+    }
+    private final androidx.activity.result.ActivityResultLauncher<String> permit=registerForActivityResult(
+        new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),ok->{
+            if(ok)captureSite();else notice("Camera permission off. Choose a saved photo instead.");
+        });
+    private void infer(boolean photo,String value)throws Exception{
+        if(value.length()>550000){notice("Input too large.");return;}
+        JSONObject request=new JSONObject(value);
+        int n=request.getInt("ticket");
+        String call=(photo?"imageResult(":"relatedResult(")+n+",";
+        if(!busy.compareAndSet(false,true)){browser.evaluateJavascript(call+"null)",null);notice("Model busy. Try again.");return;}
+        inference.execute(()->{
+            JSONArray answer=null;
+            try{
+                if(photo){
+                    byte[] bytes=Base64.decode(request.getString("data"),Base64.NO_WRAP);
+                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+                    BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
+                    if(opts.outWidth!=224||opts.outHeight!=224)throw new IllegalArgumentException();
+                    Bitmap b=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
+                    try{answer=StrixModels.classify(getApplicationContext(),b);}finally{if(b!=null)b.recycle();}
+                }else answer=StrixModels.match(getApplicationContext(),request.getString("q"),request.getJSONArray("docs"));
+            }catch(Exception|LinkageError e){/* keep local manual and rule-based answers usable */}
+            finally{busy.set(false);}
+            String js=call+(answer==null?"null":answer.toString())+")";
+            runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&ready)browser.evaluateJavascript(js,null);});
+        });
+    }
+    private void snapshot(){
+        try{
+            JSONObject out=new JSONObject().put("network",NetMode.label(this));
+            if(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED){
+                try{
+                    var gps=getSystemService(android.location.LocationManager.class).getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER);
+                    if(gps!=null){
+                        JSONObject fix=new JSONObject().put("age",(android.os.SystemClock.elapsedRealtimeNanos()-gps.getElapsedRealtimeNanos())/1e9)
+                         .put("point",gps.getLatitude()+", "+gps.getLongitude()).put("error",gps.hasAccuracy()?gps.getAccuracy():-1);
+                        if(gps.hasAltitude())fix.put("alt",gps.getAltitude());
+                        out.put("gps",fix);
+                    }
+                }catch(Exception ignored){}
+            }
+            JSONObject weather=Engine.load(this,"weather"),now=weather.optJSONObject("current");
+            if(now!=null&&Engine.point(this).equals(weather.optString("point")))
+                out.put("weather",new JSONObject().put("checked",weather.optString("checked")).put("point",weather.optString("point"))
+                  .put("temp",now.opt("temperature_2m")).put("wind",now.opt("wind_speed_10m")).put("direction",now.opt("wind_direction_10m")));
+            browser.evaluateJavascript("displaySnapshot("+out+")",null);
+        }catch(Exception e){notice("No usable local readings.");}
+    }
     void showCode(String message){
         if(message.isEmpty()||message.getBytes(StandardCharsets.UTF_8).length>600){notice("Use 600 bytes or fewer for a QR message.");return;}
         try{
@@ -45,7 +109,7 @@ public final class ReserveActivity extends GateActivity {
                 "acceptMessage("+org.json.JSONObject.quote(text)+")",null)).show();
     }
     static final Set<String> FILES=new java.util.HashSet<>(java.util.Arrays.asList(
-        "reason.js","index.html","kit.css","region.js","manual.js","kit.js","garden.js","journal.js","library.js","routes.js","stores.js"));
+        "fieldbook.js","sentinel.js","capacity.js","survey.js","reason.js","index.html","kit.css","region.js","manual.js","kit.js","garden.js","journal.js","library.js","routes.js","stores.js"));
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         scanner=registerForActivityResult(new com.journeyapps.barcodescanner.ScanContract(),r->readMessage(r.getContents()));
@@ -96,7 +160,7 @@ public final class ReserveActivity extends GateActivity {
             @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> callback,FileChooserParams params){
                 if(chooser!=null)chooser.onReceiveValue(null);
                 chooser=callback;
-                try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),OPEN);}
+                try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true),OPEN);}
                 catch(Exception e){chooser=null;callback.onReceiveValue(null);notice("File picker unavailable.");}
                 return true;
             }
@@ -105,7 +169,8 @@ public final class ReserveActivity extends GateActivity {
                 result.confirm("");
                 if(value==null)return true;
                 try{
-                    if(message.equals("kit:save")&&value.length()<=5500000){
+                    if(message.equals("kit:related")||message.equals("kit:classify"))infer(message.equals("kit:classify"),value);
+                    else if(message.equals("kit:save")&&value.length()<=5500000){
                         backup=value;
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                             .setType("application/json").putExtra(Intent.EXTRA_TITLE,"WATCHTOWER-"+java.time.LocalDate.now()+".json"),SAVE);
@@ -132,6 +197,9 @@ public final class ReserveActivity extends GateActivity {
     void notice(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     void open(String key){
         switch(key){
+            case "snapshot":snapshot();break;
+            case "compass":startActivity(new Intent(this,CompassActivity.class));break;
+            case "sitephoto":permit.launch(android.Manifest.permission.CAMERA);break;
             case "scan":scanner.launch(new com.journeyapps.barcodescanner.ScanOptions()
                 .setDesiredBarcodeFormats("QR_CODE")
                 .setPrompt("Scan a WATCHTOWER check-in").setBeepEnabled(false)
@@ -164,5 +232,5 @@ public final class ReserveActivity extends GateActivity {
         if(browser==null||!ready){finish();return;}
         browser.evaluateJavascript("back()",r->{if(!"true".equals(r))finish();});
     }
-    @Override protected void onDestroy(){if(chooser!=null)chooser.onReceiveValue(null);chooser=null;backup=null;if(browser!=null)browser.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){ready=false;inference.shutdownNow();if(chooser!=null)chooser.onReceiveValue(null);chooser=null;backup=null;if(browser!=null)browser.destroy();super.onDestroy();}
 }

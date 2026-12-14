@@ -1,0 +1,55 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
+const inputs=JSON.parse(fs.readFileSync(0,'utf8'));
+function verify(){
+ let n=0;
+ for(let [k,v,expected] of inputs){
+   const rows=calculate(k,v).map(r=>r[1]);
+   assert.equal(rows.join('|'),expected.join('|'),JSON.stringify([k,v,rows,expected]));n++;
+ }
+ assert.equal(n,13000);
+ assert.throws(()=>calculate('fuel',[1,2,3,4]));
+ assert.throws(()=>calculate('battery',[300,80,90,0,0,0]));
+ assert.throws(()=>calculate('water',[4,90,0.9,0,0,56]));
+ assert.throws(()=>calculate('solar',[100,80,80,20]));
+ console.log('STRIX capacity',n,'distinct exact displayed outputs compared to Python, 0 failed');
+ const a=[
+ ['invasion and shelling','violence'],['wildfire evacuation order','fire'],['flash flood in the canyon','flood'],['during an earthquake','quake'],['toxic plume','chemical'],['nuclear fallout','nuclear'],['CO alarm','safe'],['civil unrest','violence'],['lightning nearby','lightning'],['tornado warning','storm']
+ ];
+ const b=[['leg bleeding badly','bleed'],['my child is not breathing','unresponsive'],['possible head injury','brain'],['broken leg','bone'],['someone is in shock','shock'],['badly injured','injury'],['dehydrated','dry'],['pinned under debris','crush'],['my baby is choking','airway'],['chest pain','unclear']];
+ const c=[['no signal','nocall'],['wheelchair user','care'],['family separated','split'],['communications blackout','nocall'],['outdated map','nav'],['power outage and ventilator','device'],['displaced with children','displaced'],['cell service lost and no bars','nocall'],['bridge collapsed','route'],['food shortage','supply']];
+ const d=[['coup','political'],['economic collapse','supply'],['disease outbreak','illness'],['lost and shivering in freezing wind','hypothermia'],['inaccurate GPS','nav']];
+ const e=['no fuel for our vehicle','should we stay put?','signal restored but no signal','no gauze available','evacuate or shelter in place?'];
+ const seen=new Set();
+ for(const [s,scene] of a)for(const [u,aid] of b)for(const [v,barrier] of c)for(const [w,risk] of d)for(const x of e){
+    const q=joined(x,[{text:s},{text:u},{text:v},{text:w}]);seen.add(q);
+    const r=scenario(q);assert.equal(r.mode,'safety',q);assert(r.urgent&&verifyScenario(r),q);
+    const ids=r.cards.map(z=>z.id);
+    for(let id of [scene,aid,barrier,risk])assert(ids.includes(id),id+' missing '+q+' '+ids);
+    assert(ids.indexOf(scene)<ids.indexOf(aid),q);
+    assert(!ids.includes('lost')&&!ids.includes('source'),q);
+    if(x.includes('no signal')||x.includes('shelter in place'))assert(ids.includes('conflict'),q);
+    if(scene==='violence')assert(!r.cards.some(z=>z.lines.join(' ').includes('whistle')),q);
+    if(aid==='airway')assert(r.guides.includes('baby'));
+    if(aid==='unresponsive')assert(r.guides.includes('child'));
+ }
+ assert.equal(seen.size,25000);console.log('STRIX prioritization and session context',seen.size,'unique scripted combinations, 0 failed');
+ let m=0;
+ const cases=[['bleeding badly','bleed','cloth'],['my baby is choking','airway','abdominal'],['unresponsive','unresponsive','CPR'],['crush injury','crush','rescue'],['concussion','brain','headache'],['blast injury','blast','internal'],['suspected broken arm','bone','straighten'],['in shock','shock','breathing'],['dehydrated','dry','fluids'],['heat stroke','heat','cooling']];
+ for(const [q,id,word] of cases)for(const [s] of a)for(const [obs] of c){
+    const r=scenario(q+', '+s+', '+obs);
+    assert.equal(r.mode,'safety',q);assert(r.cards.find(z=>z.id===id)?.lines.join(' ').includes(word),q+' '+word);m++;
+ }
+ console.log('STRIX medical routing and required wording',m,'0 failed. Clinical validity not assessed.');
+ let plans=0;
+ for(let mask=0;mask<128;mask++)for(const notes of ['ordinary overnight stay','a wildfire','military invasion','chemical release','flood warning','thunder and lightning','rocky campsite','camping']){
+   const flags=hazardsSite.filter((_,i)=>mask&(1<<i)).map(h=>h[0]);
+   let plan=sitePlan({notes,people:3,days:2,flags,gear:'tarp',labels:[{name:'lakeside',score:0.75}],pins:[]});
+   assert(plan.lines.some(l=>l.includes('potable')));assert.equal(plan.stop,!!(mask&79)||/wildfire|invasion|chemical|flood|lightning/.test(notes),notes+mask);plans++;
+ }
+ console.log('STRIX site rules',plans,'0 failed. Synthetic flags, not photos.');
+ const r=scenario('lost, injured, dehydrated and shivering in freezing temperatures');
+ for(let id of ['lost','injury','dry','hypothermia'])assert(r.cards.some(c=>c.id===id));
+}
+vm.runInNewContext(code+'\n('+verify.toString()+')()', {inputs,assert,console,document:{querySelector(){return {}},addEventListener(){}},window:{addEventListener(){}},location:{},localStorage:{getItem(){return null}}});

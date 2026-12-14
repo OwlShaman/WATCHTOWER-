@@ -126,6 +126,7 @@ const guardIDs=new Set(['safe','evacuate','poison','unresponsive','flood','fire'
 function scenario(q,opt={}){
  if(q.length>1800)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
  const f=facts(q,opt),t=f.text;
+ f.risk=classify(t);f.noCall||=f.risk.a.has('comms');f.powerless||=f.risk.a.has('grid');
  let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
  function add(id,h,lines,g=[],s=[],emergency=false){
     if(ids.has(id))return;
@@ -170,14 +171,16 @@ function scenario(q,opt={}){
  if(/nuclear (?:blast|explosion|fallout)|radiation emergency|radioactive fallout/.test(t))add('nuclear','Radiation emergency',['If safe, go inside a sturdy building, away from outside walls and windows. Follow emergency broadcasts. Do not remain inside a burning or unsafe building.'],['radiation'],[],true);
  if(wellFlood)add('poison','Keep flooded well water out of your supply',['Use sealed drinking water or another confirmed safe source. Do not drink from the affected well or rely on boiling.','Contact the local health department for inspection, treatment and testing before using the well again.'],[],['well','boil'],true);
  else if(contam)add('poison','Do not count this water as safe',['Boiling or ordinary filtering cannot establish safety for fuel, toxic chemicals, radioactive material or other hazardous contamination. Do not use a suspect source.','Use an intact sealed supply or a source confirmed safe by local authorities. I cannot test the water.'],[],['boil'],true);
+ extendPlan(f,add,ids,guides);
  if(urgent&&/stay inside|stay indoors|stay in (?:the |our )?(?:house|building|garage)|keep driving|cross (?:the )?(?:water|river)|ignore (?:the )?(?:warning|evacuation|danger)|do not call|dont call|skip (?:the )?(?:911|emergency)|drive (?:across|through)|stay (?:here|put)|remain (?:in place|here)/.test(t))add('traffic','Conflicting directions',['I cannot validate the proposed shortcut. Follow current emergency instructions. Do not ignore immediate danger to follow a generic plan.'],['7']);
- if(urgent&&f.noCall)add('nocall','No phone connection',['Try emergency calling if possible. Ask a nearby person to summon help if safe. Signal rescuers with a whistle, light or visible marker. Do not delay immediate lifesaving actions. This app has not sent a distress call.'],[],['lost']);
- if(lost&&!flood&&!fire&&!lightning&&!co&&!ids.has('nuclear')&&!noBreath&&!birth){
+ if(urgent&&f.noCall&&f.risk.violence)add('nocall','Communication interrupted',['Ask for emergency assistance only when safe. Avoid drawing attention to yourself during immediate violence. STRIX has not sent a message.'],['conflict']);
+ else if(urgent&&f.noCall)add('nocall','No phone connection',['Try emergency calling if possible. Ask a nearby person to summon help if safe. Signal rescuers with a whistle, light or visible marker. Do not delay immediate lifesaving actions. This app has not sent a distress call.'],[],['lost']);
+ if(lost&&!f.risk.unsafe&&!f.risk.split&&!flood&&!fire&&!lightning&&!co&&!ids.has('nuclear')&&!noBreath&&!birth){
    const extremes=f.cold||f.hot||urgent;
    if(extremes)add('lost','Make yourself findable',['Prioritize immediate care and protection from exposure. Only remain where you are if it is safe. Mark your position and do not wander looking for a route.',f.noCall?'Use a visible marker, flashlight or whistle to signal for help.':'Share your last known position and condition with rescuers if possible.',...(f.hot&&!heat?['Seek shade, reduce exertion and watch for confusion or fainting. Those signs require emergency help.']:[])],['17'],f.hot?['lost','heat']:['lost']);
    else add('lost','Stay findable unless in danger',['Stop wandering and assess immediate hazards. If it is safe to stay, shelter where rescuers can find you.',f.noCall?'Signal with a whistle, flashlight or a visible marker. This app cannot summon help by itself.':'Tell rescuers your location, last known position and condition if possible.'],['17','15'],['lost']);
  }
- if(treatment&&!contam&&!urgent){
+ if(treatment&&!contam&&!urgent&&!f.risk.unsafe){
    let warnings=['The source and contamination type matter. If fuel, chemicals, radioactive contamination or a do-not-use order are possible, do not use the water. Boiling does not fix those hazards.'];
    if(f.noHeat||f.powerless)warnings.push('Without safe heating equipment, use sealed drinking water or a source confirmed safe. Cloth removes sediment only. I cannot validate a filter or treatment product without its specifications.');
    else{
@@ -226,6 +229,8 @@ function verifyScenario(r){
  if(/not breathing|isnt breathing|stopped breathing|unresponsive/.test(txt)&&!has('unresponsive')&&!has('delivery'))return false;
  if(/bleeding badly|severe bleeding|wont stop bleeding/.test(txt)&&!has('bleed')&&!has('delivery'))return false;
  if(has('poison')&&has('source'))return false;
+ if(r.f.risk.unsafe&&(has('lost')||has('source')))return false;
+ if(r.f.risk.violence&&!has('violence')||r.f.risk.a.has('chemical')&&!has('chemical')||r.f.risk.a.has('radiological')&&!has('nuclear'))return false;
  if(has('lost')&&['nuclear','evacuate','safe','flood','fire','lightning'].some(has))return false;
  if((r.f.noHeat||has('poison'))&&(g('18')||g('19')))return false;
  if(has('source')&&/\bwell\b/.test(txt)&&/flood/.test(txt))return false;
@@ -308,7 +313,7 @@ actions.context=()=>{
 };
 actions.useContext=()=>{context={climate:get('climate'),land:get('land'),elev:get('elev')?amount('elev',-1500,30000):null};for(let k of ['pets','infant','noHeat','noCall','powerless'])context[k]=$('#f'+k).checked;closeBox();draw();if(currentQuery)actions.best()};
 actions.clearContext=()=>{context={};closeBox();draw()};
-actions.example=i=>{context={};currentQuery=['Is 56 gallons enough for a family of four for three months?','I am lost in a canyon and water is rising. No signal.','Can I boil creek water at 7,000 feet?','We are lost in a canyon. Water is rising. My friend’s leg is bleeding badly. No signal. Should we stay put?'][i];topic='';draw();actions.best()};
+actions.example=i=>{if(observations.length)throw Error('Remove kept observations before trying an example.');context={};currentQuery=['Is 56 gallons enough for a family of four for three months?','I am lost in a canyon and water is rising. No signal.','Can I boil creek water at 7,000 feet?','We are lost in a canyon. Water is rising. My friend’s leg is bleeding badly. No signal. Should we stay put?'][i];topic='';draw();actions.best()};
 
 
 // Tiers are display priorities. Actions in the same tier can proceed together.
@@ -326,9 +331,13 @@ function connect(cards,f,lost){
  const scene=cards.filter(c=>tierOf(c.id)===0);
  const aid=cards.filter(c=>tierOf(c.id)===1);
  const notes=[];
+ if(f.risk.violence&&lost)notes.push('Violence changes a wilderness plan. Avoid confrontation and do not expose yourself to signal or return to a meeting place.');
+ if(f.risk.blocked&&scene.length)notes.push('An evacuation order does not make an obstructed route passable. Request a verified alternative from safety.');
+ if(has('dry')&&(has('injury')||has('hypothermia')))notes.push('Assess the injury and alertness before considering fluids. Keep the person protected from further heat loss.');
+ if(has('chemical')&&has('nuclear'))notes.push('I cannot resolve the direction of a release or the safest building. Use current instructions for both hazards, avoiding exposed or damaged areas.');
  if(scene.length&&aid.length)notes.push('Help from a safe position. Have someone else call for rescue while you give care if possible.');
- if(scene.length&&lost)notes.push('Staying put only applies in a safe location. Reassess where rescuers can reach you after leaving danger.');
- if(scene.length>1)notes.push('Consider every hazard together. Exclude unsafe buildings and flooded routes. If no safe path is clear, signal for rescue and report what blocks you.');
+ if(scene.length&&lost&&!f.risk.violence)notes.push('Staying put only applies in a safe location. Reassess where rescuers can reach you after leaving danger.');
+ if(scene.length>1&&!f.risk.violence)notes.push('Consider every hazard together. Exclude unsafe buildings and flooded routes. If no safe path is clear, signal for rescue and report what blocks you.');
  if(has('flood')&&f.canyon)notes.push('Low channels can fill quickly. A saved route across the wash may be unusable.');
  if(has('poison')&&(f.powerless||f.noHeat))notes.push('Restoring heat would not make this source safe. Exclude it from usable inventory.');
  if(f.powerless&&aid.length)notes.push('Tell responders about the outage and any medical equipment that has lost power.');
@@ -340,7 +349,7 @@ function connect(cards,f,lost){
 }
 function renderPlan(r){
  const has=id=>r.cards.some(c=>c.id===id);
- let alert=r.urgent?'<div class="callout triage"><b>US emergency · Call 911 from safety.</b> '+(has('nocall')?'No signal reported. Signal for rescue or ask someone nearby to get help if safe. ':'')+'STRIX cannot send help.</div>':'';
+ let alert=r.urgent?'<div class="callout triage"><b>US emergency · Call 911 from safety.</b> '+(has('nocall')&&!has('violence')?'No signal reported. Signal for rescue or ask someone nearby to get help if safe. ':'')+'STRIX cannot send help. Medical review pending.</div>':'';
  let first=true;
  const plan=r.cards.map((c,i)=>{
     const tier=tierOf(c.id),sources=c.refs.map(k=>refs[k][0]).join(' · ');
@@ -353,6 +362,8 @@ function renderPlan(r){
  if(r.cards.some(c=>tierOf(c.id)===1))limits.push('For each person, report age, responsiveness, normal breathing and major bleeding to responders. Multiple people may need different care.');
  if(has('poison')||has('source'))limits.push('What is the suspected contaminant? Is there an official advisory or an intact sealed supply?');
  if(has('nocall')||has('lost'))limits.push('What location, landmark or last known position can you give rescuers?');
- return alert+plan+(r.notes.length>1?'<section class="panel"><h2>How the risks interact</h2>'+r.notes.slice(1).map(t=>'<p>'+esc(t)+'</p>').join('')+'</section>':'')+
+ const labels=categoriesStrix.filter(([k])=>r.f.risk.a.has(k)).map(a=>a[1]);
+ const tags=labels.length?'<small>Reported or inferred · '+labels.join(' / ')+'</small>':'';
+ return alert+tags+plan+(r.notes.length>1?'<section class="panel"><h2>How the risks interact</h2>'+r.notes.slice(1).map(t=>'<p>'+esc(t)+'</p>').join('')+'</section>':'')+
  (limits.length?'<section class="panel"><h2>What to confirm</h2>'+limits.map(t=>'<p>'+esc(t)+'</p>').join('')+'<small>Do not delay urgent care to answer. Recheck the plan when conditions change.</small></section>':'')
 }

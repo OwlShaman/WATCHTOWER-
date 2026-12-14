@@ -1,0 +1,83 @@
+// The classifier sees a resized frame. Only the user locates features.
+let siteImage=null,marks=[],imageLabels=null,imageTicket=0,loadingImage=false;
+const siteZones={shelter:['Tent candidate','#93f2d4'],hazard:['Exclude','#ff937b'],water:['Unverified water','#6ccaff'],waste:['Toilet check','#ffc870'],kit:['Equipment','#d8baff'],exit:['Exit check','#fff']};
+const hazardsSite=[
+ ['drain','Channel, flood marks or low ground','Rule out the drainage path and areas below high-water marks. Check upstream flood alerts.'],
+ ['tree','Damaged limbs or leaning trees','Move the candidate beyond falling limbs and trees. Check from the side as well as overhead.'],
+ ['rock','Loose rock, slide debris or cracking slope','Exclude the slope and its runout. Soil stability cannot be inferred from a photo.'],
+ ['structure','Damaged walls or overhead lines','Avoid the structure and debris. A visual check cannot establish structural safety.'],
+ ['wet','Wet or cold ground','Use a dry insulating pad and barrier below bedding. If you cannot stay dry, seek another option when safe.'],
+ ['wind','Exposed to wind or weather','Check actual wind direction. Keep the lower tarp edge into wind, runoff outside and a clear exit. A tent is inadequate in lightning.'],
+ ['access','Exit or accessibility problem','Check the entire exit for obstacles, usable width and mobility assistance. Do not commit to a site with no verified exit.']
+];
+function sitePlan({notes,flags,pins,labels,people,days,gear}){
+ const risk=classify(humanWords(notes)),checks=hazardsSite.filter(([k])=>flags.includes(k));
+ const stop=risk.unsafe||/rising water|water is rising|wildfire|flood|evacuat|lightning|fire nearby|tornado|toxic|contaminat|carbon monoxide/.test(notes.toLowerCase());
+ const excluded=checks.some(([k])=>['drain','tree','rock','structure','access'].includes(k));
+ let lines=checks.map(c=>c[2]);
+ if(stop)lines.unshift('Suspend campsite planning. Confirm immediate danger, evacuation or shelter instructions first.');
+ if(pins.some(p=>p.k==='water')||labels?.some(l=>/lake|river|shore|seaside|coast|waterfall|coral reef|pond/i.test(l.name)))lines.push('Possible water nearby. Check flood history and drainage in person. Do not count it as potable or assume boiling removes contamination.');
+ if(!stop&&!excluded){
+    lines.push('Check a durable, dry and permitted patch with a usable exit. Verify ground slope by walking around it. Check wind before orienting the entrance.');
+    if(!/tarp|tent/i.test(gear)||/no (tent|tarp)/i.test(gear))lines.push('No confirmed shelter kit. Check an accessible established shelter before relying on improvised materials.');
+    else lines.push('Confirm adequate anchor points, rain protection and ground insulation. Keep packs dry beside the entrance without blocking it.');
+    if(days>1)lines.push('For repeated use, arrange toilet access and waste removal before committing. Recheck conditions daily.');
+    if(people>1)lines.push('Allow dry sleeping space for every person. Keep a clear path to the exit for everyone, including those needing assistance.');
+ }
+ return {status:stop?'Immediate hazards first':excluded?'Reconsider this location':'Requires a ground check',lines,stop:stop||excluded}
+}
+function discardPhoto(){
+ ++imageTicket;imageLabels=null;loadingImage=false;marks=[];
+ if(siteImage&&siteImage.close)siteImage.close();siteImage=null;
+ let canvas=$('#siteCanvas');if(canvas){canvas.width=1;canvas.height=1}
+}
+actions.clearPhoto=()=>{discardPhoto();go('survey',null,true)};
+function cameraPreview(url){if(page==='survey')fetchImageData(url)}
+async function fetchImageData(source){
+ discardPhoto();let ticket=imageTicket;
+ try{
+   if(typeof source!=='string'&&(!/^image\/(jpeg|png|webp)$/.test(source.type)||source.size>12582912))throw Error();
+   const im=new Image(),url=typeof source==='string'?source:URL.createObjectURL(source);
+   try{im.src=url;await im.decode()}finally{if(typeof source!=='string')URL.revokeObjectURL(url)}
+   if(ticket!==imageTicket||page!=='survey')return;
+   if(im.naturalWidth*im.naturalHeight>50000000)throw Error();
+   const c=document.createElement('canvas'),scale=Math.min(1,1100/Math.max(im.naturalWidth,im.naturalHeight));
+   c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
+   c.getContext('2d').drawImage(im,0,0,c.width,c.height);siteImage=c;
+   let small=document.createElement('canvas');small.width=small.height=224;small.getContext('2d').drawImage(c,0,0,224,224);
+   loadingImage=true;drawSite();actions.siteCheck();
+   prompt('kit:classify',JSON.stringify({ticket,data:small.toDataURL('image/jpeg',.92).split(',')[1]}))
+ }catch(_){if(ticket===imageTicket){discardPhoto();toast('Choose a smaller JPEG, PNG or WebP photo.');go('survey',null,true)}}
+}
+function imageResult(ticket,list){
+ if(ticket!==imageTicket||!siteImage)return;loadingImage=false;imageLabels=list;
+ if(page==='survey')actions.siteCheck()
+}
+function drawSite(){
+ const c=$('#siteCanvas');if(!c)return;c.hidden=!siteImage;if(!siteImage)return;
+ c.width=siteImage.width;c.height=siteImage.height;const g=c.getContext('2d');g.drawImage(siteImage,0,0);
+ g.scale(c.width/400,c.width/400);
+ marks.forEach(({x,y,k},i)=>{let color=siteZones[k][1],cx=400*x,cy=y*c.height*400/c.width;
+ g.beginPath();g.arc(cx,cy,12,0,Math.PI*2);g.fillStyle='#07151e';g.fill();g.strokeStyle=color;g.lineWidth=2;g.stroke();
+ g.fillStyle=color;g.textAlign='center';g.font='bold 13px sans-serif';g.fillText(i+1,cx,cy+5)})
+}
+actions.undoMark=()=>{marks.pop();drawSite();actions.siteCheck()};
+actions.siteCheck=()=>{
+ const gear=get('siteGear'),notes=joined(get('siteEvent')),flags=hazardsSite.filter(c=>$('#site_'+c[0]).checked).map(c=>c[0]);
+ const people=get('siteGroup')?amount('siteGroup',1,10000,true):null,days=get('siteDays')?amount('siteDays',1,3650,true):null;
+ const plan=sitePlan({notes,gear,flags,people,days,pins:marks,labels:imageLabels});
+ const guesses=(imageLabels||[]).filter(l=>l.score>=.12).slice(0,3);
+ $('#siteResults').innerHTML='<section class="panel"><div class="upper">Photo evidence</div><p>'+(siteImage?'Scaled frame · '+siteImage.width+' × '+siteImage.height:'No photo loaded')+'</p>'+
+ '<small>Model suggestions · '+(loadingImage?'Processing on phone…':!siteImage?'None':!imageLabels?'Model unavailable':guesses.map(l=>esc(l.name)+' · '+num(l.score,2)).join(' / ')||'No strong labels')+'. These are similarity scores for the whole image. Check each suggestion in person.</small>'+
+ '<h3>Your marks</h3>'+(marks.map((p,i)=>'<span style="color:'+siteZones[p.k][1]+'">'+(i+1)+' · '+siteZones[p.k][0]+(plan.stop&&p.k==='shelter'?' — suspended':'')+'</span>').join('')||'<small>Choose a marker and tap the photo. Locations and distances are unverified.</small>')+
+ '<h2>'+esc(plan.status)+'</h2>'+plan.lines.map(x=>'<p>'+esc(x)+'</p>').join('')+
+ '<small>Set sanitation apart from water, food and camp. Use approved facilities. This image cannot establish water purity, radiation, contamination, soil or structural stability, distance, hidden hazards or a safe route.</small>'+
+ btn('guide','Site selection & tarps','','camp')+btn('guide','Sanitation rules','','waste')+'</section>'
+};
+views.survey=()=>{
+ main.innerHTML=title('Site survey','STRIX · Local only · Experimental')+'<section class="panel"><p>Kept observations also apply. Never approach danger for a picture. STRIX keeps a scaled copy in memory until cleared or closed.</p><div class="two">'+btn('open','Camera preview','primary','sitephoto')+btn('clearPhoto','Discard photo')+'</div><label>Or choose a local photo<input id="siteFile" type="file" accept="image/jpeg,image/png,image/webp"></label><canvas id="siteCanvas" style="width:100%;border-radius:12px" hidden></canvas><div class="row">'+select('Tap to mark','siteType',Object.entries(siteZones).map(([k,a])=>[k,a[0]]),'hazard')+btn('undoMark','Undo')+'</div></section><section class="panel">'+field('Emergency and environment','siteEvent','')+field('Equipment','siteGear','')+'<div class="two">'+field('People','siteGroup',state.confirmed?totals().heads:'','number')+field('Days','siteDays','','number')+'</div><h3>Observed on site</h3>'+hazardsSite.map(([k,label])=>'<label class="row nowrap"><input type="checkbox" id="site_'+k+'">'+label+'</label>').join('')+btn('siteCheck','Review site','primary')+'</section><div id="siteResults" aria-live="polite"></div>';
+ $('#siteFile').onchange=e=>{let f=e.target.files[0];if(f)fetchImageData(f)};
+ $('#siteCanvas').onclick=e=>{let b=e.currentTarget.getBoundingClientRect();if(marks.length<24)marks.push({x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height,k:get('siteType')});drawSite();actions.siteCheck()};
+ main.onchange=()=>{if(page==='survey')actions.siteCheck()};
+ drawSite();actions.siteCheck()
+};

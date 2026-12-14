@@ -29,5 +29,5 @@ tasks.matching { it.name in ['preReleaseBuild','packageRelease','assembleRelease
 android { androidResources { noCompress += 'tflite' } }
 dependencies {
     implementation 'com.google.mediapipe:tasks-text:0.10.21'
-    implementation 'com.google.mediapipe:tasks-vision:0.10.21'
+    implementation 'org.tensorflow:tensorflow-lite-task-vision:0.4.4'
 }

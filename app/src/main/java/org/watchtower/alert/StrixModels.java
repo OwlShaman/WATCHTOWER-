@@ -2,11 +2,11 @@ package org.watchtower.alert;
 
 import android.content.Context;
 import android.graphics.Bitmap;
-import com.google.mediapipe.framework.image.BitmapImageBuilder;
+import org.tensorflow.lite.support.image.TensorImage;
 import com.google.mediapipe.tasks.components.containers.Embedding;
 import com.google.mediapipe.tasks.core.BaseOptions;
 import com.google.mediapipe.tasks.text.textembedder.TextEmbedder;
-import com.google.mediapipe.tasks.vision.imageclassifier.ImageClassifier;
+import org.tensorflow.lite.task.vision.classifier.ImageClassifier;
 import org.json.*;
 import java.util.*;
 
@@ -34,14 +34,13 @@ final class StrixModels {
     }
 
     static JSONArray classify(Context c, Bitmap b) throws Exception {
-        ImageClassifier model=ImageClassifier.createFromOptions(c,ImageClassifier.ImageClassifierOptions.builder()
-               .setBaseOptions(BaseOptions.builder().setModelAssetPath("scene.tflite").build()).setMaxResults(5).build());
-        var image=new BitmapImageBuilder(b).build();
+        ImageClassifier model=ImageClassifier.createFromFileAndOptions(c,"scene.tflite",
+             ImageClassifier.ImageClassifierOptions.builder().setMaxResults(5).build());
         try {
             JSONArray out=new JSONArray();
-            for(var item:model.classify(image).classificationResult().classifications().get(0).categories())
-                out.put(new JSONObject().put("name",item.categoryName()).put("score",item.score()));
+            for(var item:model.classify(TensorImage.fromBitmap(b)).get(0).getCategories())
+                out.put(new JSONObject().put("name",item.getLabel()).put("score",item.getScore()));
             return out;
-        } finally {image.close();model.close();}
+        } finally {model.close();}
     }
 }

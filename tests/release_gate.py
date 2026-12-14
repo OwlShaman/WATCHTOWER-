@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = ROOT / 'review/independent.pem'
-CATEGORIES = ('critical', 'resources', 'compound', 'conflicts', 'priorities')
+CATEGORIES = ('critical', 'resources', 'compound', 'conflicts', 'priorities', 'medical', 'context', 'vision')
 
 def candidate():
     files = [ROOT / name for name in ('build.gradle', 'app/build.gradle', 'settings.gradle', 'gradle.properties')]
@@ -20,7 +20,7 @@ def candidate():
 def check(report, digest):
     if report['candidate'] != digest or not str(report['reviewer']).strip():
         raise ValueError('Wrong candidate or missing reviewer')
-    if any(report[k] is not True for k in ('independent', 'previously_unseen', 'android_offline')):
+    if any(report[k] is not True for k in ('independent', 'previously_unseen', 'android_offline', 'qualified_medical_review')):
         raise ValueError('Missing independent offline Android testing')
     seen = set()
     covered = set()
@@ -36,12 +36,12 @@ def check(report, digest):
         raise ValueError('Incomplete test coverage')
 
 def self_test():
-    test = dict(independent=True, previously_unseen=True, android_offline=True, reviewer='fixture',
+    test = dict(qualified_medical_review=True, independent=True, previously_unseen=True, android_offline=True, reviewer='fixture',
                 candidate='fixture', results=[dict(case_sha256=hashlib.sha256(k.encode()).hexdigest(),category=k,passed=True) for k in CATEGORIES])
     check(test,'fixture')
     bad = [dict(test, candidate='old'), dict(test, results=[]), dict(test, results=test['results'][:-1]),
            dict(test, results=test['results']*2), dict(test, independent=False), dict(test, previously_unseen=False),
-           dict(test, android_offline=False)]
+           dict(test, android_offline=False),dict(test, qualified_medical_review=False)]
     for category in CATEGORIES:
         bad.append(dict(test, results=[dict(r,passed=r['category']!=category) for r in test['results']]))
     for report in bad:

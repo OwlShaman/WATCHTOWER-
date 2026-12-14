@@ -18,7 +18,7 @@ break:'M3 5h8v8H3zM15 4h6v6h-6zM15 14h6v6h-6zM3 16h8v5H3z',
 water:'M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0C19 11 16 8 12 2M8 15q0 3 4 3',
 power:'M14 2L4 14h7l-1 8 10-13h-7z'};
 function icon(k,n=22){return '<svg width="'+n+'" height="'+n+'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="'+icons[k]+'"/></svg>'}
-const pages={home:'Overview',routes:'Maps',stores:'Supplies',garden:'Garden',ask:'STRIX',more:'More',meals:'Pantry kitchen',log:'Journal',comms:'Check-ins',break:'Downtime',backup:'Backup',read:'Field guide',bed:'Garden bed'};
+const pages={home:'Overview',routes:'Maps',stores:'Supplies',garden:'Garden',ask:'STRIX',more:'More',meals:'Pantry kitchen',log:'Journal',comms:'Check-ins',break:'Downtime',backup:'Backup',read:'Field guide',bed:'Garden bed',survey:'Site survey',resources:'Resources'};
 const actions={},views={},trail=[];let page='home',arg='',timer,failed=false,closedialog=null;
 let state={people:[{name:'Household',count:1,kcal:2000}],days:14,extra:0,stock:[],mix:{},beds:[],notes:[],tasks:[],spots:[],trips:[],history:[],messages:[],favorites:[],county:'41039'};
 try{Object.assign(state,JSON.parse(localStorage.getItem(key)||'{}'))}catch(e){failed=true}

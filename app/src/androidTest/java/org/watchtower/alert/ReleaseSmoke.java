@@ -211,7 +211,19 @@ public final class ReleaseSmoke extends Instrumentation {
  try(java.io.InputStream is=getContext().getAssets().open("sample.jpg")){
     android.graphics.Bitmap sample=android.graphics.BitmapFactory.decodeStream(is);
     org.json.JSONArray objects=StrixModels.classify(getTargetContext(),sample);
-    check(objects.length()>0,"offline image inference");
+    check(objects.length()>0&&objects.toString().toLowerCase(java.util.Locale.ROOT).contains("burger"),"Expected burger in top five labels "+objects);
+    java.io.ByteArrayOutputStream photo=new java.io.ByteArrayOutputStream();
+    sample.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,photo);
+    script(kit,"go('survey');cameraPreview('data:image/jpeg;base64,"+android.util.Base64.encodeToString(photo.toByteArray(),android.util.Base64.NO_WRAP)+"')");
+    waitKit(kit,"imageLabels?.length>0 && !!siteImage");
+    script(kit,"actions.clearPhoto();go('resources');document.querySelector('#metric').value='battery';actions.metric();[1000,80,90,10,60,2].forEach((n,i)=>document.querySelector('#m'+i).value=n);actions.compute()");
+    waitKit(kit,"document.querySelector('#result').innerText.includes('720')");
+    capture("resources");
+    script(kit,"go('ask');currentQuery='lost in the woods';actions.semantic()");
+    waitKit(kit,"!!document.querySelector('#similar .item')");
+    script(kit,"currentQuery='Lost in freezing weather and injured';actions.pin();currentQuery='I am dehydrated, no signal';draw();actions.best()");
+    waitKit(kit,"['lost','hypothermia','injury','dry','nocall'].every(k=>!!document.querySelector('[data-rule='+k+']'))");
+    script(kit,"sessionChange([]);go('home')");
     System.out.println("STRIX MODELS "+objects);
     android.util.Log.i("PreviewFeeds","STRIX MODELS "+objects+" combined ms "+(SystemClock.elapsedRealtime()-strixTime)+" PSS KiB "+android.os.Debug.getPss());
     sample.recycle();
