@@ -24,6 +24,7 @@ node tests/phase3.cjs
 node tests/fall.cjs
 node tests/household.cjs
 node tests/emergency.cjs
+node tests/family_dialogues.cjs
 node tests/phase2/replay.cjs
 node tests/evolving.cjs
 python3 tests/resources.py

@@ -108,8 +108,16 @@ function familyState(events){
    const facility=c.match(/\b(police (?:station|department|dept|headquarters)|precinct|hospital|fire station|clinic|shelter|dispatch (?:center|centre))\b/);
    if(facility&&/attacked|attack|closed|overrun|damaged|unreachable|evacuated|on fire|unavailable|shut down|taken over/.test(c)&&!/not (?:under attack|closed)/.test(c))set('facility',facility[1]);
    if(facility&&h.facility===facility[1]&&!doubt&&/officials?|dispatch|confirmed/.test(c)&&/reopened|open again|operating again/.test(c))set('facility',null);
-   if(/(?:we|i|everyone|family|all|kids).{0,25}\b(?:inside|indoors|at home|in (?:our|the|my) (?:house|apartment|building|home))\b/.test(c)&&!/not inside|outside our/.test(c)||/^\s*(?:inside|indoors|at home)\b/.test(c))set('place','inside');
-   if(/\b(?:we|i|all|everyone|family|kids).{0,18}\b(?:outdoors|outside|on foot|on the sidewalk)\b/.test(c)&&!/outside (?:our|the|my) (?:street|building|window)|still inside|not outside/.test(c)||/^\s*(?:outside|outdoors|on foot)\b/.test(c))set('place','outside');
+   // Distinguish the speaker's location from the event's location.
+   const subject=/\b(?:we|i|were|im|everyone|everybody|our family|the kids|all of us|all \d+ of us)\b/;
+   for(const loc of c.split(/,|\b(?:because|while|and|but|where)\b/)){
+     const m=loc.match(subject);
+     const desc=m?loc.slice(m.index+m[0].length).trim():loc.trim();
+     const here=desc.replace(/^(?:(?:are|is|am|still|now|all|just|already|currently|safely|sheltering|together|safe|remaining|waiting|stuck|trapped|standing|sitting|back|staying|taking shelter|ducked|ran|moved|got|went) )+/,'');
+     if(/^(?:inside|indoors|at home)\b/.test(here)&&!/^inside (?:our|my|the) (?:car|truck|van)/.test(here)||
+       m&&/^(?:in|into) (?:our|my|the|a|an) (?:house|apartment|building|home|shop|store|office|school|mall|restaurant|hotel|bedroom|room|library|church|clinic)\b/.test(here))set('place','inside');
+     if(/^(?:outdoors|outside|on foot|on the sidewalk)\b/.test(here)&&!/^outside (?:our|the|my) (?:street|building|window)/.test(here))set('place','outside')
+   }
    if(/(?:we|i|family|all).{0,16}\bin (?:a|the|our|my) (?:van|car|truck)\b/.test(c))set('place','vehicle');
    if(/(?:inside|entered|entering|in) (?:our|my|the) (?:building|apartment|house|home)/.test(c)&&/intruder|threat|attackers|armed|crowd|violence|they (?:are|got|came)/.test(c)&&!/no (?:one|1|danger|threat)|not inside/.test(c))set('insideDanger',true);
    if(/(?:unsafe|not safe|no longer safe) (?:here|inside|indoors)|(?:they|intruders?|attackers?|crowd) (?:just |have )*(?:entered|got into|came into) (?:the|our|my) (?:house|building|apartment|room)/.test(c)){
@@ -245,7 +253,7 @@ function householdPlan(r){
    const channel=h.calls===false||r.f.noCall;
    const affected=h.facility?'Avoid the affected '+h.facility+'. '+(/police|precinct/.test(h.facility)&&!h.answered?'Dispatch may still work. ':''):'';
    const relay='Ask a trusted contact to relay your location, '+(h.total&&!h.uncertain.size?h.total+' people':'your headcount')+(toddler?' including an infant':'')+' and your needs. Confirm receipt.';
-   let call=h.answered?'You reached dispatch. Report changes and follow their instructions.':
+   let call=h.answered?'You reached dispatch. Give 911 any changes and follow their instructions.':
      (channel?'A call may fail. Try 911 from safety if possible. ':'Call 911 when safe. Give your location first. ')+
      (h.sms===false?'If you can safely reach another phone, ask for a call from there.':
      'If speaking is unsafe, text 911 where supported and connected. ')+
@@ -262,9 +270,11 @@ function householdPlan(r){
  }else if(young){
    let line=h.together?'Stay together. ':'Count everyone now. ';
    line+='Keep '+kids+(ageText?' ('+ageText+')':'')+' with you. ';
-   if(h.adults===1)line+='As the only available adult, keep the children together while you call. Do not send a child for help.';
-   else if(h.adults>=2)line+='Have one adult supervise '+(toddler?baby:'the children')+' while another checks the headcount and handles communication.';
-   else line+=toddler?'An adult should carry '+baby+'. If another adult is there, ask them to call.':'If another adult is there, ask them to call while you supervise.';
+   const connected=h.answered,canCall=h.calls!==false&&!r.f.noCall;
+   const coordinate=connected?'stay in contact with dispatch':canCall&&contact?'call':'check who needs help';
+   if(h.adults===1)line+='As the only available adult, keep the children together while you '+coordinate+'. Do not send a child for help.';
+   else if(h.adults>=2)line+='Have one adult supervise '+(toddler?baby:'the children')+' while another checks the headcount'+(connected?' and updates dispatch.':canCall&&contact?' and calls for help.':'.');
+   else line+=(toddler?'An adult should carry '+baby+'. ':'')+'If another adult is there, ask them to '+coordinate+' while you supervise.';
    if(h.ages.at(-1)>=48&&toddler)line+=' Ask the older child to stay beside you.'+(h.adults?' An adult should carry the baby.':'');
    if((!hostile||escape)&&h.total&&!h.uncertain.size)line='Account for '+group+'. '+line;
    use('care',line)

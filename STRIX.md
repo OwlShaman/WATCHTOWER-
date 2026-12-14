@@ -5,6 +5,10 @@ Powered by WATCHTOWER
 
 Open **Home → Ask STRIX**. Try the multiple-risks example before keeping any observations. When an emergency is real, contact local emergency services from safety. STRIX cannot dispatch help, validate a route or examine a patient.
 
+## 0.11.3 · Contact and location updates
+
+When a caller reports reaching dispatch, STRIX updates caregiver roles and keeps the connection in the plan. An interrupted call changes the available contact options again. Observations about a building or an outdoor event are separated from the caller’s own reported location. Run `node tests/family_dialogues.cjs` for 288 two-turn combinations of 12 reports, 6 household descriptions and 4 follow-ups. These tests check the first visible response after the update. They share underlying scenarios and are not independent clinical or field validation.
+
 ## 0.11.2 · Household and incident scope
 
 The household reducer separates bystander casualties from the reported group. Direct reports, nearby threats, negation and harm to a specific person contribute different evidence. An injured person takes precedence over routine planning. A blocked exit, smoke at the door or a new threat indoors can change earlier shelter advice. The family step precedes extended communication options when no urgent access or care issue overrides it.
