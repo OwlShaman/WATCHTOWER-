@@ -13,14 +13,14 @@ adb shell svc wifi disable
 adb shell svc data disable
 adb shell run-as org.watchtower.alert.reserve mkdir -p files
 # Only public engineering probes are allowed in CI. Never log holdout data.
-cat validation/field/pilot.jsonl validation/field/second.jsonl validation/field/third.jsonl validation/field/fourth.jsonl validation/field/fifth.jsonl | adb shell -T 'run-as org.watchtower.alert.reserve sh -c "cat > files/audit.jsonl"'
+cat validation/field/pilot.jsonl validation/field/second.jsonl validation/field/third.jsonl validation/field/fourth.jsonl validation/field/fifth.jsonl validation/field/sixth.jsonl | adb shell -T 'run-as org.watchtower.alert.reserve sh -c "cat > files/audit.jsonl"'
 adb shell am instrument -w -e strixAudit yes org.watchtower.alert.reserve.test/org.watchtower.alert.ReleaseSmoke | tee /tmp/audit.log
 grep -q STRIX_AUDIT_COMPLETE /tmp/audit.log
 adb exec-out run-as org.watchtower.alert.reserve cat files/answers.jsonl > /tmp/answers.jsonl
 python3 - <<'PY'
 import base64,gzip,json,pathlib
 raw=pathlib.Path('/tmp/answers.jsonl').read_bytes()
-cases=[json.loads(s) for name in ("pilot","second","third","fourth","fifth") for s in open("validation/field/"+name+".jsonl")]
+cases=[json.loads(s) for name in ("pilot","second","third","fourth","fifth","sixth") for s in open("validation/field/"+name+".jsonl")]
 expected=[(c['id'],i,t) for c in cases for i,t in enumerate(c['turns'])]
 rows=[json.loads(s) for s in raw.splitlines()]
 assert [(r['id'],r['turn'],r['echo']) for r in rows]==expected

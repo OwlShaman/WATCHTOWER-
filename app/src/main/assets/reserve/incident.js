@@ -162,15 +162,23 @@ function reducePatients(state,line,index){
    const injuries=s.match(/\b(?:bleeding|fracture|unresponsive|burns?|wound|choking|head injury|chest pain|injured|dehydrated|shivering|broken (?:leg|arm)|shock)\b/g)||[];
    const known=Object.keys(state.people);
    const key=last||(known.length===1?known[0]:'unidentified');
+   // Responsiveness and ventilation are separate observations. A breath
+   // report never establishes recovery of consciousness.
+   const airDanger=/\b(?:gasp\w*|not breathing|isnt breathing|no longer breathing|stopped breathing|no pulse|barely breathing|irregular breathing|abnormal breathing|breathing (?:has )?stopped|breathing (?:is )?(?:not|irregular|abnormal|labored))\b/.test(s);
+   const airNormal=normalAir.test(s)&&!airDanger&&!/\?|\b(?:no|not|isnt|was|earlier|yesterday|before|might|seems|maybe|thinks?|unsure|if|says|heard|could be|probably|used to)\b.{0,20}\b(?:normal|breathing|breathes)/.test(s);
+   const airUpdate=state.people[key]&&(airNormal||airDanger);
    const prior=state.people[key]?.impact;
    const event=impactEvidence(s,prior);
    if(event.fall||event.elevated)injuries.push('fall');
    if(event.limb)injuries.push(...event.sites.map(site=>'symptoms at '+site));
-   if(!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible&&!event.sites.length&&!event.typo&&!event.limb&&!event.spine&&!event.immobile)continue;
+   if(!airUpdate&&!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible&&!event.sites.length&&!event.typo&&!event.limb&&!event.spine&&!event.immobile)continue;
    const p=state.people[key]??={history:[],injuries:[],status:'uncertain'};
    if(event.fall||event.elevated||event.typo||event.sites.length||event.limb||event.spine||prior&&(event.severe||event.immobile))retainImpact(p,event,index);
    if(!last&&known.length>1)state.mixedPeople=true;
    p.injuries=[...new Set([...p.injuries,...injuries])];
+   if(airDanger||airNormal){
+     p.ventilation={value:airDanger?'abnormal':'reported normal',turn:index}
+   }else if(critical||/breath|gasp/.test(s))p.ventilation=null;
    if(critical)p.status='urgent';
    else if(recovered&&(p.status==='urgent'||reversal)&&(!state.mixedPeople||label)){
      // A second observer can contradict a report without superseding it.
@@ -181,7 +189,7 @@ function reducePatients(state,line,index){
    if(ingestRisk(clause).possible)p.exposure=true;
    if(/\b(?:inside|indoors)\b/.test(clause))p.location='inside';
    else if(/\b(?:outside|outdoors)\b/.test(clause))p.location='outside';
-   p.history.push({turn:index,status:p.status,injuries,location:p.location});
+   p.history.push({turn:index,status:p.status,ventilation:p.ventilation,injuries,location:p.location});
  }
 }
 function updateSupply(r,s,i){
@@ -319,11 +327,12 @@ function incidentState(rows,opt){
    // conflicting observations and active condition selections unresolved.
    const certain=!/might|maybe|if |unsure|not sure|rumou?r|\?|yesterday|thought|says|supposed/.test(t);
    const revise=(key,up,down)=>{
+     if(down||up&&certain)st[key+'Turn']=i;
      if(down)st[key]=up?'conflict':'down';
      else if(up&&certain)st[key]='restored'
    };
    revise('connection',/signal (?:is )?(?:back|restored)|can call now|phone works now|service returned/.test(t),
-      /no (?:signal|service|bars|reception|coverage)|cant call|cannot call|lost (?:service|signal)|service (?:is )?down|phone (?:is )?dead|no (?:cell|phone) service|communications blackout/.test(t)||row.conditions?.noCall);
+      /no (?:signal|service|bars|reception|coverage)|cant call|cannot call|lost (?:service|signal)|service (?:is )?down|phone (?:is )?dead|no (?:cell|phone) service|communications blackout|calls? (?:dropped|disconnected|failed|wont connect|wont go through)|unable to call/.test(t)||row.conditions?.noCall);
    revise('power',/\b(?:power|electricity) (?:is |has been |came )?(?:back|restored)\b/.test(t),
       /\b(?:no (?:power|electricity)|power (?:is )?(?:out|off|down|outage)|lost power|grid (?:is )?down|blackout)\b/.test(t.replace(/(?:communications?|phone|network|cell|comms) blackout/g,''))||row.conditions?.powerless);
    if(/water|gallons?/.test(t)&&/\b(?:do not|dont|mustnt) (?:use|drink)\b/.test(t)||/\b(?:do not|dont) (?:use|drink)\b/.test(t)&&st.resources.water)st.waterBan=true;
@@ -335,6 +344,20 @@ function incidentState(rows,opt){
  st.current=st.events.at(-1)?.text||'';
  st.recovered=Object.values(st.people).some(p=>p.status==='recheck');
  st.breath=Object.values(st.people).some(p=>p.status==='urgent');
+ const patients=Object.values(st.people);
+ const latest=st.events.at(-1);
+ st.reportedAir=st.breath&&patients.length===1&&!st.mixedPeople&&
+   patients[0].ventilation?.value==='reported normal'&&patients[0].ventilation.turn===latest?.turn&&
+   !/\b(?:earlier|initially|used to|yesterday|not sure|uncertain|unsure|heard|was breathing|might|abnormal|shallow|struggling|occasionally|barely|sometimes|intermittent|irregular|no longer|but now|stopped|labored|hardly|only gasps?)\b|\?/.test(st.current)&&
+   !/\b(?:gasp\w*|no pulse|not breathing|isnt breathing|barely breathing|stopped breathing|breathing stopped|no longer breathing|breathing (?:is )?(?:not|irregular|abnormal|labored))\b/.test(st.current);
+ // A remote location affects rescue access but is not a route estimate.
+ const field=st.events.filter(e=>/\b(?:trailhead|backcountry|hiking|remote|wilderness|off trail|trail marker|mountain trail|deep in the woods|\d+(?:\.\d+)? (?:miles?|km|kilometers?|kilometres?) (?:away )?from (?:the |a )?(?:road|trailhead|ranger station))\b/.test(e.text));
+ const change=st.events.slice().reverse().find(e=>/\b(?:reached|back at|made it to|now at|arrived at) (?:the |a )?(?:road|ranger station|hospital|clinic)\b/.test(e.text));
+ if(field.length&&(!change||change.turn<field.at(-1).turn)){
+   const access=field.at(-1);
+   const distance=access.text.match(/\b(\d+(?:\.\d+)? (?:miles?|km|kilometers?|kilometres?) (?:away )?from (?:the |a )?(?:road|trailhead|ranger station))\b/);
+   st.fieldAccess={turn:access.turn,description:distance&&!/maybe|unsure|not |might|was |yesterday|or |used to|about |roughly/.test(access.text)?distance[1]:null}
+ }
  // Keep a substance distinct from the act of ingesting it.
  st.exposure=st.events.reduce((a,e)=>{
    const b=ingestRisk(e.text);

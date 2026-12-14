@@ -183,6 +183,11 @@ function decideScenario(q,opt,h){
    st.household=h;
    if(h.violence){f.risk.a.add('unrest');f.risk.violence=f.risk.unsafe=true}
    if(h.together!=null)f.risk.split=!h.together;
+   // Reconcile access by observation time, not by module execution order.
+   const callTurn=h.history.slice().reverse().find(e=>e.key==='calls')?.turn??-1;
+   if(st.connection==='restored'&&st.connectionTurn>callTurn)h.calls=null;
+   if(st.connection==='restored'&&h.calls===false&&callTurn>=st.connectionTurn)st.connection='down';
+   if(st.connection==='conflict'||st.connection==='down'&&st.connectionTurn>callTurn)h.calls=false;
    if(h.calls!=null){
      f.noCall=!h.calls||!!opt.turns?.at(-1)?.conditions?.noCall;
      if(f.noCall)f.risk.a.add('comms');else f.risk.a.delete('comms')
@@ -231,7 +236,12 @@ function decideScenario(q,opt,h){
  if(birth)add('delivery','Birth may be imminent',['Call 911 on speaker. Use the childbirth guide and follow the dispatcher. Newborn resuscitation requires specific instructions.'],['birth'],[],true);
  if(noBreath&&!birth){
   let age=f.infant?'child':f.young?'child':/\b(adult|man|woman|husband|wife|dad|mom)\b/.test(t)?'adult':'unknown';
-  add('unresponsive','Check response and breathing now',['If safe to approach, check responsiveness and normal breathing for no more than 10 seconds. Call 911 on speaker and send for an AED.','If unresponsive and not breathing normally or only gasping, begin CPR now. Follow the dispatcher. Never give food or drink to an unresponsive person.',age==='unknown'?'Age is unclear. Choose the correct age-specific guide immediately.':'Use the age-specific guide below.'],age==='unknown'||age==='child'&&/\b(adult|man|woman|dad|mom|husband|wife)\b/.test(t)?['child','8']:age==='adult'?['8']:['child'],[],true)
+  if(st.reportedAir){
+    add('unresponsive','Unresponsive with normal breathing reported',[
+      'Call 911 now. If safe, recheck breathing immediately for no more than 10 seconds. While breathing remains normal, monitor continuously. Do not start CPR while breathing is normal.',
+      'If unresponsive and not breathing normally or only gasping, begin CPR now. Follow the dispatcher and send for an AED. Never give food or drink to an unresponsive person.'
+    ],age==='adult'?['8']:age==='child'?['child']:['child','8'],['rule_monitor'],true)
+  }else add('unresponsive','Check response and breathing now',['If safe to approach, check responsiveness and normal breathing for no more than 10 seconds. Call 911 on speaker and send for an AED.','If unresponsive and not breathing normally or only gasping, begin CPR now. Follow the dispatcher. Never give food or drink to an unresponsive person.',age==='unknown'?'Age is unclear. Choose the correct age-specific guide immediately.':'Use the age-specific guide below.'],age==='unknown'||age==='child'&&/\b(adult|man|woman|dad|mom|husband|wife)\b/.test(t)?['child','8']:age==='adult'?['8']:['child'],[],true)
  }
  if(coughing&&!noBreath&&!birth)add('airway','Choking can block breathing',['If unable to breathe, speak, cry or cough effectively, call 911 now. If coughing strongly, encourage coughing and monitor.','For babies under one, never use abdominal thrusts. Select the correct age guide.'],f.infant?['baby']:['11','baby'],[],true);
  if(puncture)add('trauma','Penetrating injury',['Approach only when safe. Call 911 immediately. Leave embedded objects in place. Report chest wounds and any breathing changes.'],['trauma'],[],true);
@@ -270,6 +280,16 @@ function decideScenario(q,opt,h){
    for(const id of ids)st.hazards.add(id);
    cards.sort((a,b)=>tierOf(a.id)-tierOf(b.id));
    if(urgent)citations.add('scene');
+   if(st.fieldAccess&&urgent){
+     const aid=cards.find(c=>['unresponsive','bleed','impact','fallRisk','unclear','trauma','hypothermia','heat'].includes(c.id));
+     if(aid){
+       const access=st.fieldAccess.description;
+       const via=f.noCall?'If a call cannot connect, ask a nearby person to relay a 911 request if safe. ':'';
+       aid.lines.push(via+'Give rescuers your trail name, nearest marker or GPS location'+(access?' and report being '+access:' and any limits on access')+'. Do not delay care to look for coordinates.');
+       if(!st.unknown.length)st.unknown.push('What landmark or location can you give rescuers from where you are?');
+       citations.add('lost')
+     }
+   }
    const answer={mode:'safety',lead:reconcilePlan(st,cards,ids),cards,guides:[...guides],citations:[...citations],urgent,f,notes:connect(cards,f,lost)};
    // Recheck selected actions independently of the dispatch order above.
    if(!verifyScenario(answer))return {mode:'unknown',why:'I could not reconcile the safety rules. Call 911 for immediate danger. Confirm instructions with responders.'};
