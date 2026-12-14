@@ -164,7 +164,7 @@ function reducePatients(state,line,index){
    const s=clause.replace(/\bno longer (?:unresponsive|unconscious)\b/g,'awake')
      .replace(/\b(?:not|never|isnt|no longer) (?:unresponsive|unconscious|gasping)\b/g,'');
    const critical=dangerBreath.test(s)||reversal&&!normalAir.test(s);
-   const recovered=!critical&&awake.test(s)&&normalAir.test(s)&&!/(?:not |no longer |isnt )(?:awake|alert|responsive|conscious|breathing)|yesterday|earlier|before|used to|was (?:awake|alert|talking)|if |would |might |maybe |\?/.test(s);
+   const recovered=!critical&&awake.test(s)&&normalAir.test(s)&&!/\b(?:seems?|appears?|looks? like|probably|possibly|not sure|uncertain|i think|i guess|as far as i know)\b/.test(s)&&!/(?:not |no longer |isnt )(?:awake|alert|responsive|conscious|breathing)|yesterday|earlier|before|used to|was (?:awake|alert|talking)|if |would |might |maybe |\?/.test(s);
    const injuries=s.match(/\b(?:bleeding|fracture|unresponsive|burns?|wound|choking|head injury|chest pain|injured|dehydrated|shivering|broken (?:leg|arm)|shock)\b/g)||[];
    const known=Object.keys(state.people);
    const key=last||(known.length===1?known[0]:'unidentified');
