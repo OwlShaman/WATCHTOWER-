@@ -49,4 +49,12 @@ match(answer(situation,'The baby is unresponsive and not breathing.'),['CPR','91
 match(answer('Our street is blocked by armed men. Our household of 3 includes a 5 month old infant. Our phone has no service but texts work.'),['5-month-old','text','3 of you'],noFlood);
 match(answer('The creek rose. Water is flowing over the highway.'),['higher ground']);
 assert(!answer('Power is out at our home.').includes('2-month-old'));
+const trapped='Smoke is filling our hallway and the only exit is blocked. Signal is back. 911 answered.';
+match(answer(situation,trapped,'We all got outside safely. All six of us are together.'),['stay outside','count everyone'],['exact room','door against smoke','inside a building']);
+match(answer(situation,trapped,'I got outside but the children are still inside.'),['firefighters','do not reenter','last known location'],['carry the baby','usual feeds','door against smoke']);
+match(answer(situation,'911 answered.','The call dropped. No signal.'),['call may fail','confirm receipt'],['you reached dispatch','update dispatch']);
+const feeds='We are all together and safe inside. I am the only adult. No one is hurt. The baby uses formula. No clean water. We can call.';
+match(answer(situation,feeds),['do you have sealed ready-to-feed'],noFlood);
+match(answer(situation,feeds,'No'),['request safe feeding supplies'],['do you have sealed']);
+match(answer(situation,feeds,'Yes'),['do not add water'],['do you have sealed']);
 console.log('STRIX conversation and household checks passed');

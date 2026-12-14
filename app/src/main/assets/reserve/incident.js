@@ -279,7 +279,7 @@ function incidentState(rows,opt){
  // to a house anywhere in the conversation as an indoor fire.
  st.indoorFire=st.events.some(({text})=>text.split(/[.!?;]/).some(part=>{
    const interior=/\b(?:inside|indoors|rooms?|bedroom|kitchen|hall(?:way)?|corridor|stair\w*|building|duplex|flat|house|apartment|garage|home|hotel|basement|upstairs|downstairs)\b/.test(part);
-   const local=part.replace(/campfire|prescribed burn|(?:wildfire|forest fire|brush fire)(?: smoke)?|smoke outside|distant smoke|fire (?:crew|department|station|drill|truck|engine|extinguisher)|no (?:fire|smoke)\b|burning (?:trees?|forest|brush|grass|woods?|fields?)|(?:trees?|forest|brush|grass|woods?|fields?) (?:is |are )?(?:on fire|burning)/g,'');
+   const local=part.replace(/(?:opened|opening|open|under) fire\b|campfire|prescribed burn|(?:wildfire|forest fire|brush fire)(?: smoke)?|smoke outside|distant smoke|fire (?:crew|department|station|drill|truck|engine|extinguisher)|no (?:fire|smoke)\b|burning (?:trees?|forest|brush|grass|woods?|fields?)|(?:trees?|forest|brush|grass|woods?|fields?) (?:is |are )?(?:on fire|burning)/g,'');
    return interior&&/\b(?:fire|flames?|burning|smoke|smoky|smokey)\b/.test(local)
  }));
  st.tornado=/\b(?:tornado|twister|funnel cloud)\b/.test(t);

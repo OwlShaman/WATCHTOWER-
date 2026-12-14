@@ -119,7 +119,7 @@ function extendPlan(f,add,ids,guides){
  if(a.has('siteRisk'))add('incident','Site hazard recorded',['Suspend the proposed layout. Confirm the hazard and any accessible exit from a safe position.'],['camp','slide'],[],true);
  if(a.has('unstable'))add('incident','Unstable ground or overhead hazards',['Avoid a failing bank, falling trees and the path of debris. Move away if a clear exit exists. Request help if blocked.'],['slide','camp'],[],true);
  if(f.incident.household?.facility&&!violence)add('facility','Local services disrupted',['Check official updates before relying on a damaged or inaccessible facility.'],[],['emergencyCall'],true);
- if(violence)guide('violence','conflict');
+ if(violence)add('violence','Immediate civilian protection',['Avoid confrontation. Leave only by a safe path away from danger. If no safe exit is available, seek protection. Contact 911 when safe.'],[],['civilianExit'],true);
  if(a.has('political'))add('political','Verify instructions before travel',['Avoid gatherings and confrontation. Check the time and source of instructions. Confirm independently when messages conflict. A political event alone does not establish that a particular route is safe or unsafe.'],['conflict','radio']);
  if(a.has('chemical')||f.incident.chemical){
    if(!ids.has('release'))guide('chemical');

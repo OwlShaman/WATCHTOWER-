@@ -5,6 +5,14 @@ Powered by WATCHTOWER
 
 Open **Home → Ask STRIX**. Try the multiple-risks example before keeping any observations. When an emergency is real, contact local emergency services from safety. STRIX cannot dispatch help, validate a route or examine a patient.
 
+## 0.11.1 · Emergency recognition before retrieval
+
+The conversation handler extracts the reported threat, affected people, location and goal before asking a model for topics. It checks clause-level actions, affected people and physical observations, with bounded spelling recovery. A rejected or unavailable planner cannot clear recognized violence. The restricted fallback retains civilian protection, communication and supervision while withholding unverified details. It cannot determine a safe path, guarantee unseen travel, send help or verify a report.
+
+Run `node tests/emergency.cjs` to replay the second phone report, alternative language and benign uses of similar words. The 142 checks include repeated inputs under five configurations, with guide removal, topic inference failure, unrelated rankings and plan rejection. These are developer tests. Android instrumentation submits both phone reports, follows up and checks the rendered content. Household tests also distinguish a lost connection from an answered call and one person's escape from everyone's escape.
+
+The safety notes reference the [FBI civilian quick reference](https://www.fbi.gov/how-we-can-help-you/active-shooter-safety-resources/active-shooter-event-quick-reference-guide) and [US Fire Administration](https://www.usfa.fema.gov/downloads/pdf/publications/lets_have_fun_with_fire_safety.pdf). No guide expansion. This preview is blocked from production pending independent evaluation including a medical review and physical-device retest.
+
 ## 0.11.0 · Household conversations
 
 Send an initial message, then reply in the same chat. Submitted observations carry forward in memory. Use **Tools & references** to save a chat on the device or remove an update. New chat deletes these observations after confirmation. Anyone with access to the app can read saved messages. The working limit is 12,000 characters. Reconfirm old reports. No external service or responder receives the conversation.

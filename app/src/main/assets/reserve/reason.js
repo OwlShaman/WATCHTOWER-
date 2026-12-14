@@ -131,7 +131,36 @@ function possibleCollapse(text){
  const reversed=/\bcollapsed (?:bridge|road|tunnel|building|house|roof|wall|dam|floor|ceiling|tower|structure|grid|network|economy|shelter|tent)s?\b/g;
  return /\bcollaps(?:e[ds]?|ing)\b/.test(text.replace(other,' ').replace(reversed,' '))
 }
+// Emergency preflight is independent of intent scoring, search and guides.
+// Pass the same state to synthesis or the restricted safety path. Never
+// turn a failed action check into denial that the reported danger exists.
 function scenario(q,opt={}){
+ const turns=opt.turns?.length?opt.turns:[{text:q}];
+ const scan=opt.turns||/\b(?:family|household|armed|police|adults|caregivers|ages|sho\w{1,8}|gun\w*|bul\w+|rounds?|fir(?:e|ing|ed)|violence)\b/i.test(q);
+ const h=scan?familyState(turns.map((row,turn)=>({turn,text:humanWords(row.text),replyTo:row.replyTo}))):null;
+ if(!h?.violence)return decideScenario(q,opt,h);
+ let answer;
+ try{answer=decideScenario(q,opt,h)}
+ catch(error){console.warn('Emergency plan limited',error.name)}
+ if(answer?.mode==='safety'&&answer.urgent&&answer.household?.used.has('violence'))return answer;
+ return protectiveMinimum(h,turns,opt)
+}
+function protectiveMinimum(h,turns,opt){
+ const text=turns.map(row=>humanWords(row.text)).join('. ');
+ const smoke=turns.some(row=>/\b(?:fire|flames|smoke|burning)\b/.test(humanWords(row.text).replace(/(?:under|opened) fire/g,'')));
+ const st={household:h,unknown:[],indoorFire:smoke,resources:{}};
+ const f={incident:st,risk:{blocked:h.blocked},noCall:!!opt.noCall,text};
+ const cards=[{id:'violence',lines:[],refs:['civilianExit']}];
+ const lead=['I can’t verify the full plan. Tell 911 about every hazard and anyone who needs help.'];
+ if(smoke)lead.push('Avoid fire and smoke. If trapped, tell dispatch your exact location.');
+ const result={mode:'safety',limited:true,urgent:true,cards,lead,f,guides:[],citations:['civilianExit','emergencyCall']};
+ result.household=householdPlan(result);
+ // Never show unverified feeding or travel details from a rejected plan.
+ result.household.actions=result.household.actions.filter(a=>['care','nocall','split','fire','injuryCheck'].includes(a.id));
+ return result
+}
+function decideScenario(q,opt,h){
+
  if(q.length>12000){
    if(opt.turns?.length>1){
       const last=opt.turns.at(-1);
@@ -145,15 +174,15 @@ function scenario(q,opt={}){
  if(st.connection==='restored'&&opt.turns?.length>1&&!opt.turns.at(-1).conditions?.noCall)f.noCall=false;
  if(st.power==='restored'&&opt.turns?.length>1)f.powerless=false;
  f.disputes=reconcileConditions(f,opt);f.risk=classify(t);if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');if(st.power==='restored')f.risk.a.delete('grid');else f.powerless||=f.risk.a.has('grid');
- if(opt.turns||/\b(?:family of|household|armed|police|adults|caregivers|ages)\b/.test(t)){
-   const h=st.household=familyState(st.events);
+ if(h){
+   st.household=h;
    if(h.violence){f.risk.a.add('unrest');f.risk.violence=f.risk.unsafe=true}
    if(h.together!=null)f.risk.split=!h.together;
    if(h.calls!=null){
      f.noCall=!h.calls||!!opt.turns?.at(-1)?.conditions?.noCall;
      if(f.noCall)f.risk.a.add('comms');else f.risk.a.delete('comms')
    }
-   if(h.baby)f.infantInGroup=true;
+   if(h.baby)f.infant=true;
    if(h.hasKids)f.young=true;
  }
  let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
@@ -292,7 +321,7 @@ function verifyScenario(r){
  return verifyIncident(r,ids)&&!r.cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)
 }
 function citations(keys){
- return '<details><summary>Sources & assumptions • offline</summary><div class="stack">'+[...new Set(keys)].map(k=>{let [name,line,url]=refs[k];return '<div class="rule"><h3>'+esc(name)+'</h3><p>'+esc(line)+'</p>'+source('Original online',url)+'</div>'}).join('')+'<small>Offline reference notes • December 2026. A source link needs a connection. These summaries and calculations run locally.</small></div></details>'
+ return '<details><summary>Sources & assumptions • offline</summary><div class="stack">'+[...new Set(keys)].filter(k=>refs[k]).map(k=>{let [name,line,url]=refs[k];return '<div class="rule"><h3>'+esc(name)+'</h3><p>'+esc(line)+'</p>'+source('Original online',url)+'</div>'}).join('')+'<small>Offline reference notes • December 2026. A source link needs a connection. These summaries and calculations run locally.</small></div></details>'
 }
 function waterNotes(f){
  let notes=[];
@@ -353,7 +382,7 @@ function askLocal(s){
  if(r.mode==='unknown'){box.innerHTML='<div class="callout">'+esc(r.why)+'</div>'+btn('guide','Emergency assessment','danger','7')+(r.cite?citations(r.cite):'');return true}
  if(r.mode==='safety'){
    if(r.household){
-      pendingKey=r.household.pending;
+      pendingKey=r.f.incident.unknown.some(x=>!Object.values(topicPrompts).includes(x))?'':r.household.pending;
       box.innerHTML=renderHousehold(r,r.household)+citations([...r.household.refs,...r.citations,...r.guides.map(k=>'guide'+k)]);
       return true
    }

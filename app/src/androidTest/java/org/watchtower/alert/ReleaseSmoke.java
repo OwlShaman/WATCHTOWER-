@@ -306,12 +306,21 @@ public final class ReleaseSmoke extends Instrumentation {
     check(!body.contains("higher ground")&&!body.contains("floodwater")&&body.contains("4 children")&&body.contains("2-month-old"),"Household facts retained");
     if(i==0){
        check(body.contains("6 of you")&&body.contains("police department")&&body.contains("inside")&&body.contains("text 911"),"Household priorities");
-       capture("scenario");
+       capture("family-services");
     }
     if(i==1)check(body.contains("only available adult")&&body.contains("radio")&&body.contains("unsafe water"),"Revised caregiver and feeding needs");
     if(i==2)check(body.contains("blocked")&&body.contains("smoke")&&body.contains("reached dispatch")&&!body.contains("keep all 6 of you inside"),"Reassess shelter and dispatch");
  }
  check("true".equals(script(kit,"earlier.length===2 && !loadKept().length && !$('#query').value")),"Session-only conversation");
+ script(kit,"sessionChange([])");
+ String deviceCase="Armed protesters are shooting people in our neighborhood, I have a family of 6, with four children ages 2 months to 8 years old. We need to get out of the area undetected. What is the best way to do that.";
+ script(kit,"$('#query').value="+JSONObject.quote(deviceCase)+";$('#query').oninput();document.querySelector('[data-act=best]').click()");
+ waitKit(kit,"!!document.querySelector('.familyReply .firstMove')");
+ String replyText=script(kit,"$('#guideResults').innerText");
+ check(replyText.contains("shooting reported") && replyText.contains("6 of you") && replyText.contains("4 children") && replyText.contains("2-month-old") && replyText.contains("way out") && replyText.contains("text 911") && replyText.contains("Are you inside") && !replyText.contains("higher ground"),"Civilian family emergency");
+ capture("scenario");
+ script(kit,"document.querySelector('.nextAsk button').click()");
+ waitKit(kit,"earlier.length===1 && !$('#guideResults').innerText.includes('Are you inside') && $('#guideResults').innerText.includes('4 children')");
  script(kit,"sessionChange([])");
 
  script(kit,"go('routes')");
