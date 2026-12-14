@@ -21,7 +21,7 @@ def news_check():
     match=re.search(r'static final String QUERY=(".*?");',source)
     assert match,"news query"
     q=json.loads(match.group(1))
-    url="https://api.gdeltproject.org/api/v2/doc/doc?"+urllib.parse.urlencode({"query":q,"mode":"ArtList","format":"json","maxrecords":75,"timespan":"24h","sort":"DateDesc"})
+    url="https://api.gdeltproject.org/api/v2/doc/doc?"+urllib.parse.urlencode({"query":q,"mode":"ArtList","format":"json","maxrecords":150,"timespan":"24h","sort":"DateDesc"})
     successes=0
     try:
         check_json(url,"articles")

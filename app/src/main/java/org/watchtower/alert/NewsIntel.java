@@ -11,6 +11,12 @@ final class NewsIntel {
  static final String[] RSS={"https://news.un.org/feed/subscribe/en/news/all/rss.xml","https://www.ungeneva.org/news-media/press-items-list/rss.xml","https://feeds.bbci.co.uk/news/world/rss.xml","https://www.aljazeera.com/xml/rss/all.xml","https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml","https://feeds.npr.org/1003/rss.xml","https://feeds.bbci.co.uk/news/health/rss.xml","https://feeds.bbci.co.uk/news/technology/rss.xml","https://www.bleepingcomputer.com/feed/","https://therecord.media/feed/","https://feeds.bbci.co.uk/news/world/europe/rss.xml","https://feeds.bbci.co.uk/news/world/asia/rss.xml","https://feeds.bbci.co.uk/news/business/rss.xml"};
  static final String[] RSS_NAMES={"UN News","UN Geneva","BBC World","Al Jazeera","OPB","NPR US","BBC Health","BBC Technology","BleepingComputer","The Record","BBC Europe","BBC Asia","BBC Business"};
  static final String QUERY="(earthquake OR wildfire OR flooding OR tsunami OR hurricane OR cyclone OR typhoon OR tornado OR landslide OR \"volcanic eruption\" OR \"power outage\" OR \"chemical spill\" OR \"boil water\" OR \"disease outbreak\" OR \"terrorist attack\" OR \"mass shooting\" OR evacuation OR \"armed conflict\" OR cyberattack OR \"airport closure\" OR \"flight restrictions\" OR \"drone attack\" OR \"cybersecurity incident\" OR \"data breach\" OR \"military coup\" OR famine OR ransomware OR \"active shooter\" OR \"gas leak\" OR \"factory explosion\" OR \"train derailment\" OR \"shelter in place\" OR \"civil unrest\" OR \"water contamination\")";
+ static final String[] FOCUS_QUERIES={
+  "(cyberattack OR ransomware OR \"data breach\" OR \"cybersecurity incident\" OR \"data theft\" OR \"internet outage\" OR \"power outage\" OR \"banking outage\")",
+  "(\"flight restrictions\" OR \"airport closure\" OR \"flights suspended\" OR \"airspace closure\" OR \"transport disruption\" OR evacuation OR \"civil unrest\" OR \"military coup\")",
+  QUERY
+ };
+ static int nextLane(int lane){return Math.floorMod(lane+1,FOCUS_QUERIES.length);}
  static long retryDelay(String value,long now,int failures){
   long base=Math.min(21600000L,3600000L*(1L<<Math.min(3,Math.max(0,failures-1))));
   if(value!=null){try{long seconds=Long.parseLong(value.trim());if(seconds>0)base=Math.max(base,Math.multiplyExact(seconds,1000L));}catch(Exception ex){try{long until=ZonedDateTime.parse(value,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli();base=Math.max(base,until-now);}catch(Exception ignored){}}}
@@ -20,7 +26,8 @@ final class NewsIntel {
  static final int MAX_STORIES=160, MAX_PER_TOPIC=20;
  static final long REVIEW_AGE=7*86400L;
  static boolean extended(int topic){return topic==5||topic==8||topic==9||topic==3;}
- static String providerCache(int i){return "intel_provider_v2:"+i;}
+ static String providerName(int i){return i==0?"GDELT":RSS_NAMES[i-1];}
+ static String providerCache(int i){return "intel_provider_v2:"+providerName(i);}
  private static FutureTask<Void> active;
  static synchronized Future<?> start(Context ctx){
   if(active!=null&&!active.isDone())return active;
@@ -43,7 +50,8 @@ final class NewsIntel {
   ExecutorService pool=Executors.newFixedThreadPool(Math.min(total,8));
   List<Callable<JSONArray>> jobs=new ArrayList<>();
   boolean cooling=now<prefs.getLong("gdelt_next",0);
-  jobs.add(()->cooling?null:fetch());
+  final int lane=Math.floorMod(prefs.getInt("gdelt_lane",0),FOCUS_QUERIES.length);
+  jobs.add(()->cooling?null:fetch(FOCUS_QUERIES[lane]));
   for(int i=0;i<RSS.length;i++){
    final int n=i;
    jobs.add(()->NetMode.bulk(c)?parseRss(boundedGet(RSS[n]),RSS_NAMES[n],Instant.now(),true):null);
@@ -70,7 +78,7 @@ final class NewsIntel {
   List<JSONArray> feeds=new ArrayList<>();
   JSONObject providers=new JSONObject();int responded=0;
   for(int i=0;i<total;i++){
-   String name=i==0?"GDELT":RSS_NAMES[i];
+   String name=providerName(i);
    String status=i==0&&cooling?"Retry pending":"Unavailable";
    JSONArray data=null;
    Engine.HttpFailure http=null;
@@ -86,7 +94,7 @@ final class NewsIntel {
    if(i==0&&!cooling){
     int failures=data==null?Math.min(10,prefs.getInt("gdelt_failures",0)+1):0;
     long delay=failures==0?900000L:retryDelay(http==null?null:http.retryAfter,now,failures);
-    prefs.edit().putInt("gdelt_failures",failures).putLong("gdelt_next",now+delay).apply();
+    prefs.edit().putInt("gdelt_failures",failures).putLong("gdelt_next",now+delay).putInt("gdelt_lane",data==null?lane:nextLane(lane)).apply();
    }
    providers.put(name,status);
   }
@@ -139,9 +147,9 @@ final class NewsIntel {
   return merge(Collections.singletonList(rows));
  }
  static String boundedGet(String url)throws Exception{
-  Integer old=Engine.LIMIT.get();
-  try{Engine.LIMIT.set(2500000);return Engine.get(url);}
-  finally{if(old==null)Engine.LIMIT.remove();else Engine.LIMIT.set(old);}
+  Integer old=Engine.LIMIT.get(),oldTimeout=Engine.NEWS_TIMEOUT.get();
+  try{Engine.LIMIT.set(2500000);Engine.NEWS_TIMEOUT.set(8000);return Engine.get(url);}
+  finally{if(old==null)Engine.LIMIT.remove();else Engine.LIMIT.set(old);if(oldTimeout==null)Engine.NEWS_TIMEOUT.remove();else Engine.NEWS_TIMEOUT.set(oldTimeout);}
  }
  static String plain(String text,int cap){
   String s=text.substring(0,Math.min(cap*4,text.length())).replaceAll("<[^>]{0,400}>"," ")
@@ -196,8 +204,9 @@ final class NewsIntel {
   if(!channel)throw new java.io.IOException("Unexpected RSS document");
   return merge(Collections.singletonList(out));
  }
- static JSONArray fetch()throws Exception{
-  String url="https://api.gdeltproject.org/api/v2/doc/doc?query="+URLEncoder.encode(QUERY,"UTF-8")+"&mode=ArtList&format=json&maxrecords=75&timespan=24h&sort=DateDesc";
+ static JSONArray fetch()throws Exception{return fetch(QUERY);}
+ static JSONArray fetch(String query)throws Exception{
+  String url="https://api.gdeltproject.org/api/v2/doc/doc?query="+URLEncoder.encode(query,"UTF-8")+"&mode=ArtList&format=json&maxrecords=150&timespan=24h&sort=DateDesc";
   return parse(new JSONObject(boundedGet(url)),Instant.now());
  }
  static JSONArray parse(JSONObject root,Instant now)throws Exception{
@@ -205,7 +214,7 @@ final class NewsIntel {
   if(articles==null)throw new java.io.IOException("News index unavailable");
   JSONArray out=new JSONArray();
   DateTimeFormatter parser=DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss'Z'",Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
-  for(int i=0;i<Math.min(articles.length(),75);i++){
+  for(int i=0;i<Math.min(articles.length(),150);i++){
    JSONObject a=articles.optJSONObject(i);if(a==null||a.isNull("title"))continue;
    String title=plain(a.optString("title"),501),link=a.optString("url");
    if(title.isEmpty()||title.length()>500||!validLink(link))continue;

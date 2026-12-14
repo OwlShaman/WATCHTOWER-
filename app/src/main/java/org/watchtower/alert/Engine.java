@@ -13,6 +13,7 @@ final class Engine {
     static final String FIELDS="temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max";
     static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("watchtower",Context.MODE_PRIVATE);}
     static final ThreadLocal<Integer> LIMIT=new ThreadLocal<>();
+    static final ThreadLocal<Integer> NEWS_TIMEOUT=new ThreadLocal<>();
     static String get(String address) throws Exception {
         HttpsURLConnectionGuard guard=new HttpsURLConnectionGuard(address);
         return guard.read();
@@ -27,7 +28,7 @@ final class Engine {
         String read(int hops) throws Exception {
             URL u=new URL(address); if(!u.getProtocol().equals("https")) throw new IOException("HTTPS required");
             javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();
-            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.9.1 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(NEWS_TIMEOUT.get()==null?15000:NEWS_TIMEOUT.get());c.setReadTimeout(NEWS_TIMEOUT.get()==null?20000:NEWS_TIMEOUT.get());c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.9.1 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
             try { int code=c.getResponseCode();
                 if((code==301||code==302||code==307||code==308)&&hops<2&&"www.ungeneva.org".equals(u.getHost())){
                     String target=c.getHeaderField("Location");
@@ -88,7 +89,7 @@ final class Engine {
         java.util.concurrent.Future<?> news=NewsIntel.start(c);
         agencyPoll(c);
         if(news!=null&&!Thread.currentThread().isInterrupted()){
-            try{news.get(22,java.util.concurrent.TimeUnit.SECONDS);}
+            try{news.get(45,java.util.concurrent.TimeUnit.SECONDS);}
             catch(java.util.concurrent.ExecutionException|java.util.concurrent.TimeoutException ignored){}
         }
     }

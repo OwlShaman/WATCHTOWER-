@@ -63,6 +63,12 @@ public final class SafetySignalsTest {
         expect("Military coup reported","",9,1);
         expect("Basketball shooting percentage improves","",0,0);
         if(!SafetySignals.additional("Airports halt flights amid drone threats","","Transport").containsKey("Conflict"))throw new AssertionError("Cross-topic conflict context");
+        // Paraphrased from independently reported December 2026 civilian disruptions.
+        expect("Agency imposes temporary restrictions on flights at three international airports","",5,2);
+        expect("Airport investigates breach of 1.7 million passengers data","",8,2);
+        expect("Passport details stolen in airport incident","Flights are continuing as normal",8,2);
+        expect("Airport opens a new passenger terminal","",0,0);
+        expect("Company announces new cybersecurity training course","",0,0);
         System.out.println("SafetySignalsTest passed");
     }
 }
