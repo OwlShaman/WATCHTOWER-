@@ -5,6 +5,15 @@ Powered by WATCHTOWER
 
 Open **Home → Ask STRIX**. Try the multiple-risks example before keeping any observations. When an emergency is real, contact local emergency services from safety. STRIX cannot dispatch help, validate a route or examine a patient.
 
+## 0.10.1 · Fall and limb injury reports
+
+The incident reducer records the mechanism, reported height context, body sites and symptoms by turn. It combines these observations before retrieval, including a possible transcription error only when an elevated setting and an injured limb support that reading. The planner separates suspected significant falls from isolated limb complaints. Reports of new circulation changes can raise urgency. Recognition remains heuristic. Neither an injury diagnosis nor a medical clearance is possible here.
+
+Run `node tests/fall.cjs` to check the visible responses, negative controls, changing symptoms, signal loss and concurrent emergencies. The Android test submits both field reports through Check. Clinical review and independent validation remain outstanding.
+
+- [American Red Cross guidance on head, neck and spinal injuries](https://www.redcross.org/take-a-class/resources/learn-first-aid/head-neck-spinal-injury)
+- [American Red Cross guidance on muscle, bone and joint injuries](https://www.redcross.org/take-a-class/resources/learn-first-aid/fractures)
+
 ## Phase 3 · 0.10.0 engineering evaluation
 
 **Do not use this preview as an emergency authority.** A human reviewer has not cleared the medical content. The independent signed offline Android review required for a production build remains outstanding.

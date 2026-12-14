@@ -55,6 +55,81 @@ function ingestRisk(text){
    (intake.test(s)&&(drug.test(s)||harmful.test(s)||/unlabel\w*|unknown (?:substance|bottle)/.test(s)));
  return {possible,duplicate}
 }
+// Separate how the injury occurred from what is visible now. An unconfirmed
+// mechanism may justify precautions but never proves a fracture or sprain.
+const limbSites=/\b(?:ankles?|feet|foot|toes?|knees?|legs?|shins?|calf|thighs?|wrists?|hands?|fingers?|arms?|elbows?|shoulders?)\b/g;
+const lowerSite=/^(?:ankles?|feet|foot|toes?|knees?|legs?|shins?|calf|thighs?)$/;
+function impactEvidence(clause,prior){
+ const clear=clause.replace(/\b(?:nobody|no 1|almost|nearly|never|didnt|did not|could|might|would|didnt actually|did not actually) (?:fall|fell|slip\w*|tumble\w*|drop\w*)\b/g,'')
+   .replace(/\b(?:no|without|not|isnt|arent|no longer) (?:any |a )?(?:pain|swelling|swollen|numbness|numb|tingling|blue|cold|deformity|hurt\w*)\b/g,'')
+   .replace(/\b(?:not|dont|doesnt|no longer) (?:in )?(?:hurt\w*|sore|painful)\b/g,'');
+ const empty={sites:[]};
+ if(/\b(?:last year|years? ago|as a child|in a movie|in a dream|in a video game)\b/.test(clear)&&!/\b(?:now|again|today)\b/.test(clear))return empty;
+ const sites=[...new Set(clear.replace(/\b\d+(?:\.\d+)?[ -](?:feet|foot)\b/g,'').match(limbSites)||[])];
+ const impaired=/\b(?:cant|cannot|unable to|can barely|couldnt|wont)\s+(?:walk|stand|use (?:it|the limb)|bear weight|put (?:any )?weight)\b/.test(clear);
+ const symptoms=impaired||/\b(?:swell\w*|swoll\w*|puff\w*|balloon\w*|bruis\w*|ach(?:e|es|ing)|pain\w*|hurts?|hurting|sore|tender|throbbing|twist\w*|roll(?:ed|ing)|sprain\w*|snap(?:ped)?|crooked|bent|deformed|numb\w*|tingl\w*|discolored|broken|fractur\w*)\b/.test(clear);
+ const distal=/\b(?:numb\w*|tingl\w*|blue|white|cold|pale|losing feeling|(?:cant|cannot) feel|no feeling|loss of feeling)\b/.test(clear.replace(/\b(?:cold (?:weather|wind|air|rain|pack|water|outside|compress)|blue (?:sky|jacket)|white snow)\b/g,''));
+ const severe=distal||/\b(?:bone (?:is )?(?:showing|sticking out|visible)|crooked|deformed|wrong way|severe pain|looks? bent|odd angle|open fracture)\b/.test(clear);
+ const spine=/\b(?:(?:head|neck|back|spine) (?:pain|hurts?|injury|aches?)|(?:hit|landed on|struck) (?:my |his |her |their |the )?(?:head|neck|back)|pain in (?:my |his |her |the )?(?:neck|back)|blacked out|lost consciousness)\b/.test(clear);
+ const old=prior||{};
+ const height=/\b(?:cliffs?(?:side)?|ledge|bluff|ravine|embankment|roof(?:top)?|ladder|balcony|scaffold\w*|waterfall|tree|platform|bridge|precipice|(?:flight of )?(?:stairs|steps)|steep slope|height|drop off|storeys?|stories)\b/;
+ const object=/\bdropped (?:my|our|his|her|a|the|their|some) (?!child|baby|son|daughter|friend|patient|kid)\w+\b/.test(clear)||/\b(?:rock|stone|phone|bottle|backpack|bag|wire|cable|line|branch|power pole|tree|equipment|camera|it) (?:just )?(?:fell|dropped|tumbled|slid)\b/.test(clear);
+ const motion=clear.replace(/\b(?:fell asleep|fell ill|fell in love|fall (?:season|colors|weather|leaves|protection|risk)|water fall)\b/g,'');
+ const person=/\b(?:i|we|he|she|they|someone|hiker|climber|man|woman|child|patient|friend|mom|dad|son|daughter|brother|sister)\b/.test(motion);
+ const verb=/\b(?:fell|fallen|took a (?:bad )?(?:fall|tumble)|had a fall|plunged|tumbled|toppled|went over|went down hard|plummeted|was pushed|slipped|slid|tripped|went down|pitched|rolled down|dropped|lost my footing|went off|fall (?:from|off|down))\b/.test(motion)&&!object;
+ const typo=/\b(?:i|he|she|they|we) (?:just )?(?:feel|fel|fll) (?:off|from|down|over)\b/.test(motion)&&height.test(motion);
+ const ambiguous=/\b(?:went down|went over|went off|dropped|pitched)\b/.test(motion)&&!/\b(?:fell|fallen|tumbled|tripped|slipped|slid|plunged)\b/.test(motion);
+ const fall=verb&&(!ambiguous||height.test(motion)||symptoms||/\bdropped \d+ (?:ft|feet|meters?|m)\b/.test(motion))&&(person||height.test(motion)||symptoms||/^\s*(?:fell|fallen|took a fall|had a fall)\b/.test(motion));
+ const distance=/\b(?:fell|fallen|dropped|tumbled|plunged|drop (?:was|of)) (?:about |roughly |at least |over |around )?(\d+(?:\.\d+)?)\s*(?:ft|feet|foot|meters?|metres?|m)\b/.test(motion);
+ const link=/\b(?:from|off|down|over|into|out of|through|below|drop was)\b/.test(motion);
+ const elevated=(fall&&(distance||height.test(motion)&&link))||
+    (old.fall&&/^\s*(?:from|off|down|it was|the fall was|the drop was)\b/.test(motion)&&(height.test(motion)||distance));
+ if(!sites.length&&!prior&&!fall&&!typo)return empty;
+ const limb=sites.length&&(symptoms||fall||old.fall||severe)||old.sites?.length&&(symptoms||severe);
+ if(!fall&&!limb&&!typo&&!elevated&&!((old.fall||old.limb)&&(spine||impaired||severe||/no signal|cant get out/.test(clear)))&&!sites.length)return empty;
+ return {sites,fall,typo,elevated,limb:!!limb,impaired,spine,severe,swelling:/\b(?:swell\w*|swoll\w*|puff\w*|balloon\w*)\b/.test(clear)}
+}
+function retainImpact(p,event,index){
+ const a=p.impact??={sites:[],observations:[]};
+ a.observations.push({turn:index,...event});
+ a.sites=[...new Set([...a.sites,...event.sites])];
+ for(const key of ['fall','typo','elevated','limb','impaired','spine','severe','swelling'])if(event[key])a[key]=true;
+ if(a.typo&&a.limb)a.elevated=true;
+ a.urgent=!!(a.elevated||a.fall&&a.spine||a.limb&&a.severe);
+}
+function impactActions(st,f,say){
+ const events=Object.values(st.people).map(p=>p.impact).filter(a=>a&&(a.fall||a.limb||a.elevated));
+ if(!events.length)return;
+ const high=events.some(a=>a.elevated||a.fall&&a.spine);
+ const limbs=events.filter(a=>a.limb);
+ const critical=events.some(a=>a.urgent);
+ const fall=events.some(a=>a.fall||a.elevated);
+ const lower=limbs.some(a=>a.sites.some(s=>lowerSite.test(s)));
+ if(high){
+   say('fallRisk','Possible serious fall',[
+    'Check breathing and heavy bleeding. Follow the dispatcher. Do not try to climb or walk out.',
+    ...(f.noCall?['If a call fails, use an available SOS device or have someone else request rescue. Signal from where you are if safe.']:[])
+   ]);
+   st.unknown.push('How far was the fall? Was there a head impact, blackout, confusion, neck or back pain, weakness or numbness? Tell rescuers now.');
+ }else if(fall){
+   say('fallCheck','Check for serious injury');
+   st.unknown.push('How far did the person fall, what did they land on, and where does it hurt?');
+ }
+ if(limbs.length){
+   const sites=[...new Set(limbs.flatMap(a=>a.sites))];
+   const name=sites.join(', ');
+   const danger=limbs.some(a=>a.severe);
+   const detail=[
+     ...(lower?['Keep weight off the injured leg or foot. Do not test it by walking.']:[]),
+     danger?'Report possible loss of circulation or severe injury to 911 now.':'Call 911 for a cold, numb, pale or blue hand or foot, a misshapen limb, exposed bone, severe pain or unsafe transport.',
+     critical?'Tell the dispatcher about the limb symptoms too.':'Get prompt medical assessment.',
+     'I cannot tell from symptoms alone whether this is a sprain or a fracture.'
+   ];
+   say('limb',(limbs.some(a=>a.swelling)?'Swelling reported • ':'Protect the affected area • ')+name,detail,critical);
+   st.unknown.push('Without moving the injured area, check for coldness, numbness, tingling or color changes in the '+(lower?'toes':'fingers')+'. Is there an open wound or deformity?');
+ }
+ if(critical)f.risk.unsafe=true;
+}
 function reducePatients(state,line,index){
  // A pronoun cannot silently update all casualties. Require a single antecedent.
  let last=null;
@@ -69,10 +144,15 @@ function reducePatients(state,line,index){
    const critical=dangerBreath.test(s)||reversal&&!normalAir.test(s);
    const recovered=!critical&&awake.test(s)&&normalAir.test(s)&&!/(?:not |no longer |isnt )(?:awake|alert|responsive|conscious|breathing)|yesterday|earlier|before|used to|was (?:awake|alert|talking)|if |would |might |maybe |\?/.test(s);
    const injuries=s.match(/\b(?:bleeding|fracture|unresponsive|burns?|wound|choking|head injury|chest pain|injured|dehydrated|shivering|broken (?:leg|arm)|shock)\b/g)||[];
-   if(!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible)continue;
    const known=Object.keys(state.people);
    const key=last||(known.length===1?known[0]:'unidentified');
+   const prior=state.people[key]?.impact;
+   const event=impactEvidence(s,prior);
+   if(event.fall||event.elevated)injuries.push('fall');
+   if(event.limb)injuries.push(...event.sites.map(site=>'symptoms at '+site));
+   if(!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible&&!event.sites.length&&!event.typo&&!event.limb&&!event.spine)continue;
    const p=state.people[key]??={history:[],injuries:[],status:'uncertain'};
+   if(event.fall||event.elevated||event.typo||event.sites.length||event.limb||event.spine||prior&&event.severe)retainImpact(p,event,index);
    if(!last&&known.length>1)state.mixedPeople=true;
    p.injuries=[...new Set([...p.injuries,...injuries])];
    if(critical)p.status='urgent';
@@ -204,6 +284,13 @@ function incidentState(rows,opt){
 // Reference-backed constraints. Each rule carries a named source, a priority
 // and an action. Free text and classifier output cannot supply action text.
 const safetyFacts={
+ fallRisk:[1,'American Red Cross • Head, neck and spinal injury','https://www.redcross.org/take-a-class/resources/learn-first-aid/head-neck-spinal-injury',
+ 'Call 911 now. Give your location or nearest landmark and describe the fall. A head or spine injury is possible. Stay still in the position found unless immediate danger, CPR or control of severe bleeding requires movement.'],
+ fallCheck:[2,'American Red Cross • Falls and spinal injury','https://www.redcross.org/take-a-class/resources/learn-first-aid/head-neck-spinal-injury',
+ 'Check responsiveness, normal breathing and serious bleeding. For a fall from height, a head impact, neck or back pain, loss of consciousness or weakness, call 911 and keep still unless safety or lifesaving care requires movement.'],
+ limb:[2,'American Red Cross • Muscle, bone and joint injuries','https://www.redcross.org/take-a-class/resources/learn-first-aid/fractures',
+ 'Keep the affected area still. Support it as found without forcing it straight.'],
+
  electric:[0,'CDC • Electrical hazards','https://www.cdc.gov/natural-disasters/response/what-to-do-protect-yourself-from-electrical-hazards.html',
  'Keep clear of the wire and anything it touches. Treat nearby water as energized. Do not enter it on foot or by vehicle. Warn others and report the location to 911 and the utility from safety.'],
  trapped:[0,'US Fire Administration • Blocked exits','https://www.usfa.fema.gov/gallery/pictographs/pictograph16.html',
@@ -255,6 +342,7 @@ function incidentActions(st,f,add,ids){
  }
  if(st.zoneUncertain&&(st.instructions.some(r=>/evacuat|shelter|zone|ward|section|boundary|street/.test(r.text))))say('zone','Confirm the affected area');
  if(st.alert&&!ids.size)say('warning','Alert type unknown');
+ impactActions(st,f,say);
  if(st.exposure.possible){
    if(f.noCall)add('reach','Request a call from safety',['Try emergency calling immediately for serious symptoms. If it fails, ask someone nearby to call from a place with service. Do not leave a person in danger alone.'],[],['scene']);
    say('exposure','Possible ingestion or poisoning',['I cannot determine a safe amount from this report. Tell emergency responders about the possible exposure.']);
@@ -271,7 +359,7 @@ function incidentActions(st,f,add,ids){
  if(st.connection==='conflict')st.unknown.push('Can a call actually connect now? Keep an alternate way to request help.');
  if(st.events.length>1){
    const fresh=st.events.at(-1).topics||[];
-   const relevant={medical_help:['unresponsive','unclear','exposure','monitor','bleed','airway','injury'],electricity:['electric','grid','device','power'],fire:['fire','evacuate'],earthquake:['quake','quakeDamage'],floods:['flood']};
+   const relevant={medical_help:['fallRisk','fallCheck','limb','unresponsive','unclear','exposure','monitor','bleed','airway','injury'],electricity:['electric','grid','device','power'],fire:['fire','evacuate'],earthquake:['quake','quakeDamage'],floods:['flood']};
    for(const k of fresh)if(!(k==='electricity'&&st.power)&&relevant[k]&&!relevant[k].some(id=>ids.has(id)))st.unknown.push(topicPrompts[k]);
  }
  if(st.electric||st.exposure.possible||st.unsafeWater)f.risk.unsafe=true;
@@ -280,6 +368,12 @@ function verifyIncident(r,ids){
  const st=r.f.incident;
  if(!st)return true;
  const has=k=>ids.has(k);
+ for(const p of Object.values(st.people)){
+   const a=p.impact;
+   if(!a)continue;
+   if(a.urgent&&!r.urgent||a.limb&&!has('limb')||(a.elevated||a.fall&&a.spine)&&!has('fallRisk'))return false;
+   if(a.limb&&a.sites.some(s=>lowerSite.test(s))&&!r.cards.find(c=>c.id==='limb').lines.some(s=>s.includes('Keep weight off')))return false;
+ }
  if(has('safe')&&st.outside&&!has('outside'))return false;
  if(st.breath&&!has('unresponsive')&&!has('birthbreath'))return false;
  if(st.exposure.possible&&st.exposure.duplicate&&!has('doubleDose'))return false;

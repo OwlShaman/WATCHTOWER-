@@ -234,6 +234,19 @@ public final class ReleaseSmoke extends Instrumentation {
     waitKit(kit,"document.querySelector('#result').innerText.includes('720')");
     capture("resources");
     check("true".equals(script(kit,"inferTopics('earthquake').some(t=>t.name==='earthquake')")),"Offline learned topics");
+    ui(()->{
+        int[] pos=new int[2];
+        kit.browser.getLocationInWindow(pos);
+        WindowInsets bars=kit.browser.getRootWindowInsets();
+        check(bars!=null && pos[1]>=bars.getSystemWindowInsetTop(),"STRIX content starts below status bar");
+    });
+    for(String message:new String[]{"I fell from a cliff and my ankle is swollen..","I feel from a small cliff, and my ankle is swelling what should I do?"}){
+        script(kit,"sessionChange([]);go('ask');$('#query').value="+JSONObject.quote(message)+";$('#query').oninput();document.querySelector('[data-act=best]').click()");
+        waitKit(kit,"!!document.querySelector('[data-rule=fallRisk]') && !!document.querySelector('[data-rule=limb]')");
+        check("true".equals(script(kit,"(()=>{let t=$('#guideResults').innerText;return ['911','Stay still','ankle','Keep weight off','How far'].every(s=>t.includes(s)) && !t.includes('I need more information')})()")),"Visible fall and limb instructions");
+    }
+    capture("strix-fall");
+    script(kit,"sessionChange([])");
     script(kit,"go('ask');currentQuery='A child sipped laundry detergent';actions.pin();currentQuery='He is unresponsive now';draw();actions.best()");
     waitKit(kit,"!!document.querySelector('[data-rule=exposure]') && !!document.querySelector('[data-rule=unresponsive]')");
     script(kit,"actions.pin();currentQuery='He is awake and breathing normally now';draw();actions.best()");

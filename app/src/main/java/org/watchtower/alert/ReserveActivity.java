@@ -1,6 +1,8 @@
 package org.watchtower.alert;
 
 import android.app.Activity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
@@ -115,9 +117,16 @@ public final class ReserveActivity extends GateActivity {
         scanner=registerForActivityResult(new com.journeyapps.barcodescanner.ScanContract(),r->readMessage(r.getContents()));
         browser=new WebView(this);
         browser.setBackgroundColor(0xff071117);
-        browser.setOnApplyWindowInsetsListener((v,i)->{
-            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
-            return i;
+        // Inset the actual viewport. WebView padding alone does not move
+        // fixed HTML headers or the bottom navigation outside system bars.
+        FrameLayout frame=new FrameLayout(this);
+        frame.setBackgroundColor(0xff071117);
+        frame.addView(browser,FrameLayout.LayoutParams.MATCH_PARENT,FrameLayout.LayoutParams.MATCH_PARENT);
+        ViewCompat.setOnApplyWindowInsetsListener(frame,(v,insets)->{
+            androidx.core.graphics.Insets safe=insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                |WindowInsetsCompat.Type.displayCutout()|WindowInsetsCompat.Type.ime());
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return WindowInsetsCompat.CONSUMED;
         });
         WebSettings s=browser.getSettings();
         s.setJavaScriptEnabled(true);
@@ -194,7 +203,8 @@ public final class ReserveActivity extends GateActivity {
                 return true;
             }
         });
-        setContentView(browser);
+        setContentView(frame);
+        ViewCompat.requestApplyInsets(frame);
         browser.loadUrl(BASE+"index.html");
     }
     void notice(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
