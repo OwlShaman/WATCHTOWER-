@@ -27,14 +27,17 @@ function emergencyWords(t){
  })
 }
 function immediateViolence(part){
+ if(/\b(?:no|never|not|without|false report of|no reports of|no sign of|no evidence of) (?:an? |any )?(?:active shooter|shooting|gunfire|gun shots?|gunshots?|shots fired|shooter)\b/.test(part))return false;
  const c=part.replace(/\b(?:shooting|shot) (?:a |some |the )?(?:video|films?|movie|photos?|pictures?|hoops|stars?|pain|footage)\b/g,'');
  if(/\b(?:nobody|no 1|no one) (?:is |was |has been )?(?:shooting|shot|firing)|\b(?:not|isnt|arent|wasnt|werent) (?:being )?(?:shooting|shot|firing)|\b(?:movie scene|video game|film set|photo shoot|shooting drill|portraits?|vaccination|flu shot|camera crew)\b/.test(c))return false;
  const event=/\b(?:gunfire|gun ?shots?|shots? (?:(?:are|were|being|just|been|have) )*fired|active shooter|opened fire|under fire)\b/.test(c);
  const victim=/\b(?:people|families|kids|children|residents|neighbors|crowd|civilians?|someone|somebody|bystanders?|pedestrians?|us|me|them|him|her|everyone|anyone|folks|passersby|cars?|houses?|homes?|school|family|brother|sister|son|daughter|wife|husband|dad|mom)\b/.test(c);
  const action=/\b(?:shooting|fir(?:ing|ed) (?:at|into|on)|(?:being|been|was|were|got|just|getting|is) shot|shot (?:at|our|my|him|her|me|them))\b/.test(c);
  const local=/\b(?:here|nearby|outside|next door|on (?:our|my|the) (?:street|block)|in (?:our|my) (?:building|neighborhood)|at us|(?:into|at|through) (?:the |my |our )?(?:houses?|buildings?|windows?|apartments?|cars?|homes?|doors?))\b/.test(c);
+ const reported=/\b(?:theres|there is|there was|we have|reports? of|reported|ongoing|mass|another) (?:an? )?shooting\b/.test(c)&&!/\b(?:range|sport|lesson|contest|practice|club|match|team|class|game|event|star|drill)\b/.test(c);
+ const nearActor=/\b(?:shooters?|gunm[ae]n)\b/.test(c)&&/\b(?:here|outside|nearby|next door|at|inside|by|entered|coming|in|running|attacking)\b/.test(c)&&!/\b(?:range|tournament|sport|competition|team|match|drill)\b/.test(c);
  const impact=/\b(?:bullets?|rounds?)\b/.test(c)&&/\b(?:through|hitting|hit|struck|flying|coming|pierced|shattered)\b/.test(c)&&/\b(?:us|my|our|window|house|building|car|door|wall|home|here)\b/.test(c);
- return event||impact||action&&(victim||local)||/\b(?:i|we|they|he|she) (?:was|were|got|has been|have been) shot\b/.test(c)
+ return reported||nearActor||event||impact||action&&(victim||local)||/\b(?:i|we|they|he|she) (?:was|were|got|has been|have been) shot\b/.test(c)
 }
 function familyState(events){
  const h={threats:new Set(),objectives:new Set(),ages:[],uncertain:new Set(),history:[],changed:new Set()};
@@ -63,9 +66,12 @@ function familyState(events){
     if(replace)h.uncertain.delete(k);
     set(k,n)
   }
-  count('total',s.match(/\b(?:family|household|group|party|team) (?:of |has |is |size )?(\d+)\b/)||s.match(/\b(\d+) (?:of us|people|persons|in (?:our|my) (?:family|group)|total people)\b/)||s.match(/\b(?:we are|were|there are|all) (\d+) (?:here|together|in total|total|inside|outside|at home)\b/));
-  count('kids',s.match(/\b(\d+) (?:young |small |little |school age )?(?:children|kids|child|minors|toddlers?)\b/));
-  count('adults',s.match(/\b(\d+) (?:able |available )?(?:adults?|caregivers?|grown ups?)\b/));
+  // Counts after a reported attack are casualties, not household members.
+  const group=s.replace(/\b(?:shot|hit|injured|killed|wounded|shooting|attacked|found|saw|hurt|rescuing) (?:at )?\d+ (?:people|persons|kids|children|adults)\b|\b\d+ (?:people|persons|kids|children|adults) (?:(?:were|are|have|been|got|being) )*(?:shot|hit|injured|killed|wounded|missing|hurt)\b/g,' ');
+  count('total',group.match(/\b(?:family|household|group|party|team) (?:of |has |is |size )?(\d+)\b/)||group.match(/\b(\d+) (?:of us|people|persons|in (?:our|my) (?:family|group)|total people)\b/)||s.match(/\b(?:we are|were|there are|all) (\d+) (?:here|together|in total|total|inside|outside|at home)\b/));
+  count('kids',group.match(/\b(\d+) (?:young |small |little |school age )?(?:children|kids|child|minors|toddlers?)\b/));
+  count('adults',group.match(/\b(\d+) (?:able |available )?(?:adults?|caregivers?|grown ups?)\b/));
+  if(/\b(?:our|my|with the) twins\b/.test(group)&&h.kids==null){set('kids',2);set('hasKids',true)}
   if(/only (?:adult|caregiver|parent)|just me (?:and|with)|alone with (?:my|the) (?:kids|children)|no other adult/.test(s))set('adults',1);
   const age=(n,u)=>Number(n)*(/^(mo|month)/.test(u)?1:12);
   const ages=[];
@@ -106,7 +112,9 @@ function familyState(events){
    if(/\b(?:we|i|all|everyone|family|kids).{0,18}\b(?:outdoors|outside|on foot|on the sidewalk)\b/.test(c)&&!/outside (?:our|the|my) (?:street|building|window)|still inside|not outside/.test(c)||/^\s*(?:outside|outdoors|on foot)\b/.test(c))set('place','outside');
    if(/(?:we|i|family|all).{0,16}\bin (?:a|the|our|my) (?:van|car|truck)\b/.test(c))set('place','vehicle');
    if(/(?:inside|entered|entering|in) (?:our|my|the) (?:building|apartment|house|home)/.test(c)&&/intruder|threat|attackers|armed|crowd|violence|they (?:are|got|came)/.test(c)&&!/no (?:one|1|danger|threat)|not inside/.test(c))set('insideDanger',true);
-   if(!doubt&&/safe inside|no (?:danger|threat|fire) (?:here|inside)|building is safe/.test(c))set('insideSafe',true);
+   if(/(?:unsafe|not safe|no longer safe) (?:here|inside|indoors)|(?:they|intruders?|attackers?|crowd) (?:just |have )*(?:entered|got into|came into) (?:the|our|my) (?:house|building|apartment|room)/.test(c)){
+     set('insideDanger',true);set('insideSafe',false)
+   }else if(!doubt&&/safe inside|no (?:danger|threat|fire) (?:here|inside)|building is safe/.test(c))set('insideSafe',true);
    // One person's escape cannot clear the rest of the household.
    const escaped=/\b(?:made it (?:out|outside)|got (?:out|outside)|escaped|left the (?:building|house)|(?:am|are|is|were|im|now) (?:all |safely |now )*outside)\b/.test(c);
    if(!doubt&&escaped&&!/\b(?:not|never|almost|if|except|trying|before|might|can|need to)\b/.test(c)){
@@ -120,13 +128,13 @@ function familyState(events){
    if(/\b(?:we|i|everyone|family) (?:are |is |am |went |came )?back inside/.test(c))set('escaped',null);
    if(/(?:all (?:the |my |our |\d+ )?(?:kids|children) (?:are )?here)|(?:everyone|all|we|kids|children).{0,25}(?:accounted for|together|with me|with us)|(?:found|reunited with) (?:my|our|the) (?:son|daughter|child)/.test(c)&&!doubt)set('together',true);
    if(/\b(?:someone missing|missing (?:kid|child)|(?:kid|child|son|daughter|baby|toddler) (?:is )?missing|not (?:all )?together|still separated|cant find (?:our|my|the)|not accounted for)\b/.test(c))set('together',false);
-   if(/someone is injured|someone is hurt|is bleeding|is unresponsive/.test(c))set('unhurt',false);
+   if(/\b(?:is|are|was|were|got|im|am) (?:badly )?(?:hurt|injured|wounded|bleeding|unresponsive|shot)\b/.test(c))set('unhurt',false);
    if(/(?:nobody|no 1|no one) (?:is )?(?:hurt|injured)|no injuries|everyone is ok/.test(c))set('unhurt',true);
    if(/(?:only adult|only parent|only caregiver)/.test(c))set('solo',true);
    if(/(?:no|without|lost|out of|dont have|cannot use) (?:a |our |the )?(?:working )?(?:vehicle|car|transport|van|fuel)|(?:van|car) (?:is )?(?:broken|dead|wont start)/.test(c))set('vehicle',false);
    else if(!doubt&&/(?:car|van|vehicle) (?:is )?(?:available|works|running|fixed)|have (?:a|our) (?:working )?(?:car|van|vehicle)/.test(c))set('vehicle',true);
    if(/(?:only |using |have |got |found |with |a )?(?:battery |weather |hand crank )?radio\b/.test(c))set('radio',!/no (?:\w+ )?radio|radio (?:is )?(?:dead|broken)/.test(c));
-   if(/\b(?:no (?:phone |cell )?(?:signal|service|reception|bars)|(?:cant|cannot) call|phones? (?:is |are )?dead|calls? (?:wont|dont|will not) (?:connect|go through)|911 (?:is )?(?:down|unreachable|not answering))\b/.test(c))set('calls',false);
+   if(/\b(?:no (?:phone |cell )?(?:signal|service|reception|bars)|(?:cant|cannot|unable to) (?:make (?:a |any )?)?calls?|phones? (?:is |are )?dead|calls? (?:wont|dont|will not) (?:connect|go through)|911 (?:is )?(?:down|unreachable|not answering))\b/.test(c))set('calls',false);
    if(!doubt&&/signal (?:is )?back|can call now|(?:phone|cell|service|signal) (?:is )?restored|calls? (?:work|connect)(?:s|ed)?(?: now)?/.test(c)&&!/no signal|cant call/.test(c))set('calls',true);
    if(/text(?:ing|s)? (?:still )?works?|can (?:only )?text|texts? (?:go through|only)/.test(c))set('sms',true);
    if(/no (?:texts?|sms)|cant text|texts? (?:also )?(?:fail|wont)/.test(c))set('sms',false);
@@ -143,12 +151,15 @@ function familyState(events){
    if(/ready to feed|ready made formula|liquid infant formula/.test(c))set('ready',!/no |without |out of |dont have /.test(c));
    if(/out of (?:baby |infant )?formula|no (?:baby |infant )?formula|formula (?:is )?(?:gone|ran out)/.test(c)){set('feeding','formula');set('ready',false);set('noFeed',true)}
    if(h.ready&&/found|have|got/.test(c))set('noFeed',false);
-   if(/wheelchair|limited mobility|cannot walk|cant walk|needs help walking/.test(c))set('access',true);
+   if(/wheelchair|limited mobility|trouble walking|difficulty walking|cannot walk|cant walk|needs help walking/.test(c))set('access',true);
    if(/(?:baby |infant )carrier\b/.test(c))set('carrier',!/no |without |lost /.test(c));
+   if(/(?:cant|cannot|unable to) (?:get out|leave|escape)|trapped inside|no way out|only exit (?:is )?blocked|no safe exit|all exits (?:are )?blocked/.test(c))set('noExit',true);
+   if(!doubt&&/we have a clear exit|exit is clear|exit (?:is )?now open/.test(c))set('noExit',false);
    if(/(?:street|road|bridge|exit|route|way out).{0,30}(?:blocked|closed|impassable|cut off)|no safe (?:exit|route)/.test(c))set('blocked',true);
    if(!doubt&&/dispatch|authorities|officials|county/.test(c)&&/route|exit|road/.test(c)&&/confirmed open|reopened|now open|safe to use/.test(c))set('blocked',false);
   }
  }
+ if(h.insideDanger)h.threats.add('inside');
  if(h.shooting)h.threats.add('shooting');
  if(h.violence)h.threats.add('violence');
  if(h.wantsExit)h.objectives.add('evacuate');
@@ -170,9 +181,9 @@ function householdPlan(r){
  const hostile=has('violence'),street=hostile&&h.street,order=st.order&&!st.orderConflict&&!st.zoneUncertain?st.order:null;
  const smoke=st.indoorFire,escaped=(smoke||has('safe')||h.insideDanger)&&h.escaped,air=has('safe'),escape=smoke||air||h.insideDanger||order==='evacuate';
  const blocked=h.blocked??r.f.risk.blocked;
- const exits=has('trapped')||blocked;
+ const exits=has('trapped')||h.noExit;
  const toddler=h.baby,young=h.hasKids||toddler,missing=h.together===false||h.together==null&&has('split');
- const group=h.uncertain.size?'your group':h.total?'all '+h.total+' of you':'everyone';
+ const group=h.uncertain.size?'your group':h.total===2?'both of you':h.total===1?'yourself':h.total?'all '+h.total+' of you':'everyone';
  const kids=h.uncertain.size?'the children':h.kids?(h.kids===1?'1 child':h.kids+' children'):'the children';
  const ageText=h.ages.length>1?(h.range?ageWords(h.ages[0])+' to '+ageWords(h.ages.at(-1)):h.ages.map(ageWords).join(', ')):h.ages.length?ageWords(h.ages[0]):'';
  const baby=h.ages[0]<12?'the '+h.ages[0]+'-month-old':'the baby';
@@ -198,13 +209,15 @@ function householdPlan(r){
    refsToAdd.add('civilianExit');
    opening='Active shooting reported. '+opening;
   }
-  if(!escaped&&!escape&&(h.wantsExit||h.shooting)&&!has('flood')&&order!=='shelter'){
+  if(!escaped&&!escape&&h.noExit){
+   opening=(h.shooting?'Active shooting reported. ':'')+'Keep '+group+' away from '+unsafe+'. Do not force a blocked exit. Seek protection where you are if safe and tell rescuers exactly where you are trapped.'
+  }else if(!escaped&&!escape&&(h.wantsExit||h.shooting)&&!has('flood')&&order!=='shelter'){
    opening=(h.shooting?'Active shooting reported. ':'')+
      'Move '+group+' away from '+unsafe+' only if you have a clear, safe way out. Leave belongings behind. '+
      (h.place==='outside'||h.place==='vehicle'?'If the way is blocked, seek nearby protection without crossing the danger.':
       'If there is no safe way out, stay in a safe room away from windows.'+(h.place?'':' If outside, seek nearby protection.'))
   }
-  if(h.objectives.has('evacuate')&&!escaped)opening+=' I can’t verify a safe route or promise you won’t be seen. Ask dispatch for a safe way out for '+group+'.';
+  
   if(!escaped&&!escape&&has('flood'))opening=(h.shooting?'Active shooting reported. ':'')+'Keep '+group+' away from both the water and '+unsafe+'. Do not stay in rising water.';
   if(order==='shelter'&&!escape)opening+=' Follow the current shelter order for your address.';
   if(order==='evacuate')opening+=' Confirm an alternative with dispatch if the ordered route would take you through danger.';
@@ -239,19 +252,21 @@ function householdPlan(r){
      (h.sms||!channel?'If that fails, '+relay[0].toLowerCase()+relay.slice(1):
      'Use an available emergency SOS device or another working connection if safe. '+relay);
    if(channel&&!h.answered)call+=' Do not assume a message got through.';
-      if(h.radio)call+=' Listen to your radio for official updates.';
+      if(h.objectives.has('evacuate')&&!escaped)call+=' Ask dispatch for a safe way out. I can’t verify a route or guarantee you won’t be seen.';
+   if(h.radio)call+=' Listen to your radio for official updates.';
    use('nocall',affected+call);used.add('network')
  }
  if(h.uncertain.size)questions.push('The household counts conflict. How many people, children and available adults are with you right now?');
  if(young&&(missing||escaped==='partial')){
    use('care','Keep children who are with you supervised. Tell responders about '+kids+(ageText?' ('+ageText+')':'')+' and who may need help.');
  }else if(young){
-   let line=missing?'Count those present. ':h.together?'Keep '+group+' together. ':'Account for '+group+' now. ';
+   let line=h.together?'Stay together. ':'Count everyone now. ';
    line+='Keep '+kids+(ageText?' ('+ageText+')':'')+' with you. ';
    if(h.adults===1)line+='As the only available adult, keep the children together while you call. Do not send a child for help.';
    else if(h.adults>=2)line+='Have one adult supervise '+(toddler?baby:'the children')+' while another checks the headcount and handles communication.';
-   else line+='If another adult is there, ask them to call and count while you supervise '+(toddler?baby:'the children')+'.';
-   if(h.ages.at(-1)>=48&&toddler)line+=' Ask the older child to stay beside you. An adult should carry the baby.';
+   else line+=toddler?'An adult should carry '+baby+'. If another adult is there, ask them to call.':'If another adult is there, ask them to call while you supervise.';
+   if(h.ages.at(-1)>=48&&toddler)line+=' Ask the older child to stay beside you.'+(h.adults?' An adult should carry the baby.':'');
+   if((!hostile||escape)&&h.total&&!h.uncertain.size)line='Account for '+group+'. '+line;
    use('care',line)
  }else if(h.total&&!h.uncertain.size)use('headcount','Account for '+group+' and check for injuries before any move.');
  if(toddler&&!missing&&escaped!=='partial'&&!['unresponsive','birthbreath','airway','exposure','unclear','shock'].some(has)){
@@ -284,7 +299,7 @@ function householdPlan(r){
  if(!h.uncertain.size){
    if(escaped==='partial'&&!missing)questions.push('Is everyone outside and accounted for?');
    if(missing)questions.push('Who is missing and where were they last seen?');
-   if(h.unhurt===false)questions.push('What injury can you see, and is the person awake and breathing normally?');
+   if(h.unhurt===false&&!has('unresponsive')&&!has('birthbreath')&&!has('airway')&&!has('bleed'))questions.push('What injury can you see, and is the person awake and breathing normally?');
    if(hostile&&!h.place&&!escape&&!h.insideSafe)questions.push('Are you inside a building right now?');
    else if(escape&&h.place!=='outside'&&!exits)questions.push('Is there an exit clear of the immediate hazards?');
    if(young&&h.together==null&&!missing)questions.push('Are '+(h.kids===1?'you and the child':h.kids?'all '+kids:'all the children')+' accounted for?');
@@ -296,6 +311,10 @@ function householdPlan(r){
    if(toddler&&!h.feeding)questions.push('How is the baby fed, and do you have what you need for the next feed?');
  }
  if(!opening&&!actions.length)return null;
+ // Keep supervision in view on small screens after any lifesaving steps.
+ const care=actions.findIndex(a=>a.id==='care'),call=actions.findIndex(a=>a.id==='nocall');
+ if(call>=0&&care>call&&!missing&&!h.facility&&!h.noExit&&!h.answered&&h.calls!==false)
+    actions.splice(call,0,...actions.splice(care,1));
  const q=questions[0]||'';
  const pending=/ready-to-feed formula/.test(q)?'ready':/everyone outside/.test(q)?'escaped':/danger reached/.test(q)?'danger':/inside a building/.test(q)?'inside':/accounted for/.test(q)?'together':/anyone hurt/.test(q)?'hurt':/many adults/.test(q)?'adults':/reach 911/.test(q)?'calls':/an exit clear/.test(q)?'exit':'';
  return {opening,actions,questions:questions.slice(0,1),pending,used,refs:[...refsToAdd]}

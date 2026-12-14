@@ -97,7 +97,8 @@ const categoriesStrix=[
  ['displaced','Displacement',/displaced|displacement|humanitarian|refugee|evacuation center|evacuation centre|no home|homeless|temporary shelter/]
 ];
 function classify(t){
- const a=new Set(categoriesStrix.filter(([k,h,re])=>re.test(k==='grid'?t.replace(/(?:communications?|phone|network|cell|comms|internet) (?:outage|blackout)/g,''):t)).map(x=>x[0]));
+ const reports=t.replace(/\b(?:no|never|not|without|false report of|no reports of|no sign of|no evidence of) (?:an? |any )?(?:active shooter|shooting nearby|gunfire|gun shots?|gunshots?|shots fired|shooter)\b/g,'');
+ const a=new Set(categoriesStrix.filter(([k,h,re])=>re.test(k==='unrest'?reports:k==='grid'?t.replace(/(?:communications?|phone|network|cell|comms|internet) (?:outage|blackout)/g,''):t)).map(x=>x[0]));
  if(/bank (?:is )?eroding|tree[s]? (?:are )?falling|falling trees|rockfall|unstable slope/.test(t))a.add('unstable');
  if(/site hazard marked|damaged limbs|leaning trees|cracking slope|damaged walls|exit or accessibility problem|channel, flood marks/.test(t))a.add('siteRisk');
  const violence=['invasion','unrest'].some(k=>a.has(k));

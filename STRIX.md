@@ -5,6 +5,12 @@ Powered by WATCHTOWER
 
 Open **Home → Ask STRIX**. Try the multiple-risks example before keeping any observations. When an emergency is real, contact local emergency services from safety. STRIX cannot dispatch help, validate a route or examine a patient.
 
+## 0.11.2 · Household and incident scope
+
+The household reducer separates bystander casualties from the reported group. Direct reports, nearby threats, negation and harm to a specific person contribute different evidence. An injured person takes precedence over routine planning. A blocked exit, smoke at the door or a new threat indoors can change earlier shelter advice. The family step precedes extended communication options when no urgent access or care issue overrides it.
+
+The automated checks in `tests/household.cjs` and `tests/emergency.cjs` are development regressions. Their results cannot substitute for independent review. The current English parser has limited coverage of location, pronouns, time, hearsay, ambiguous negative statements and observations about several people. Check every protective plan against conditions at the scene and current emergency instructions.
+
 ## 0.11.1 · Emergency recognition before retrieval
 
 The conversation handler extracts the reported threat, affected people, location and goal before asking a model for topics. It checks clause-level actions, affected people and physical observations, with bounded spelling recovery. A rejected or unavailable planner cannot clear recognized violence. The restricted fallback retains civilian protection, communication and supervision while withholding unverified details. It cannot determine a safe path, guarantee unseen travel, send help or verify a report.

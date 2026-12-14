@@ -57,4 +57,13 @@ const feeds='We are all together and safe inside. I am the only adult. No one is
 match(answer(situation,feeds),['do you have sealed ready-to-feed'],noFlood);
 match(answer(situation,feeds,'No'),['request safe feeding supplies'],['do you have sealed']);
 match(answer(situation,feeds,'Yes'),['do not add water'],['do you have sealed']);
+match(answer('We are at the mall. There’s a shooting. My 3 year old has trouble walking.'),['shooting','3 years','accessib'],noFlood);
+match(answer('A man just shot two people at the bus stop and we are stuck with our twins.'),['shooting','2 children'],['2 of you','both of you']);
+match(answer('I heard popping and someone says a gunman is at the entrance.'),['shooting reported','911']);
+match(answer('Shooters in the building. Three of us are in our apartment.'),['shooting','3 of you']);
+match(answer('No gunshots here. Just a power outage. We have a newborn.'),['power'],['shooting','embedded','chest wounds']);
+match(answer('Gunshots on the block. We have a newborn.'),['shooting','911'],['chest wounds','embedded']);
+match(answer('Someone opened fire in our building. We have two kids.','Smoke is coming through the door. The only exit is blocked.'),['shooting','smoke','blocked','room'],['stay in a safe room']);
+match(answer('Gunfire outside. We are safe inside with our toddler.','It is not safe inside anymore. They entered the house.'),['shooting','unsafe','exit'],['stay in a safe room']);
+match(answer('There is an active shooter in the building. People are hurt. I am with two young children. We cannot get out and cannot make calls.'),['shooting','blocked','call may fail','2 children','injury'],noFlood);
 console.log('STRIX conversation and household checks passed');

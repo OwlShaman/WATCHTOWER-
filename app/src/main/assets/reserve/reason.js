@@ -201,7 +201,7 @@ function decideScenario(q,opt,h){
  noBreath=st.breath,
  coughing=/chok\w+|food stuck (in |down )?(the |his |my |her )?throat|cant cry/.test(t.replace(/\b(?:not|no|never|isnt|no longer) (?:choking|choked)\b/g,'')),
  blood=/bleed\w*|blood (wont stop|pouring|spurting)|deep cut|gash|cut (?:his|her|their|my) (?:leg|arm|hand|finger)/.test(t.replace(/\b(?:no|not|isnt|without|no 1 is|no one is|no longer) (?:any )?(?:bleeding|blood)\b/g,"")),
- puncture=/gunshot|gun shot|stabbed|bullet wound|penetrating injury/.test(t),
+ puncture=/\b(?:gun ?shot (?:wound|injury)|stabbed|bullet wound|penetrating injury|(?:was|got|been) shot (?:in|through) (?:my|his|her|the) (?:leg|head|arm|chest|back|stomach))\b/.test(t.replace(/(?:no|without|not) (?:a )?gun ?shot (?:wound|injury)/g,'')),
  birth=/birth|baby (is )?coming|in labo[u]?r|contractions/.test(t)&&!/birth date|birthday/.test(t),
  heat=(f.hot&&(/confus|dizz|faint|disorient|unconscious|weak|vomit|stagger|delirious|slurring/.test(t)||possibleCollapse(t)))||/heat ?stroke|heat exhaustion/.test(t),
  cold=(f.cold&&/shiver|wet|confus|slur|drows|unconscious|numb|soaked|stranded|lost/.test(t))||/hypothermia/.test(t),
