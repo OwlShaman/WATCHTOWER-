@@ -136,6 +136,23 @@ public final class ReleaseSmoke extends Instrumentation {
  check(!WatchPolicy.nearby(item,"World news intelligence","45,-120",now),"Unverified media no emergency notification");
  JSONObject fire=new JSONObject().put("category","Fires").put("lat",45).put("lon",-120).put("observed",now.minusSeconds(60).toString());check(WatchPolicy.nearby(fire,"NASA global natural events","45,-120",now)&&!WatchPolicy.nearby(fire,"NASA global natural events","0,0",now),"Nearby wildfire radius");
  check(!WatchPolicy.due(100000,90000,60000)&&WatchPolicy.due(150000,90000,60000),"Source refresh throttling");
+
+ // Changing a watch point must not clear global markers or reuse the old area's warnings.
+ JSONObject mapGlobalBlock=new JSONObject().put("checked",now.toString()).put("items",new JSONArray().put(fire));
+ JSONObject mapGlobalQuake=new JSONObject(localQuake.toString()).put("lat",45).put("lon",-120).put("magnitude",5.5);
+ JSONObject mapOldSmallQuake=new JSONObject(mapGlobalQuake.toString()).put("magnitude",3.0);
+ JSONObject mapOldCache=new JSONObject().put("point","45,-120")
+     .put("NWS local alerts",new JSONObject().put("items",new JSONArray().put(localQuake)))
+     .put("NASA global natural events",mapGlobalBlock)
+     .put("GDACS global disaster advisories",new JSONObject().put("items",geo))
+     .put("USGS global earthquakes",new JSONObject().put("checked",now.toString()).put("items",new JSONArray().put(mapGlobalQuake).put(mapOldSmallQuake)));
+ JSONObject mapMovedCache=Engine.stateForPoint(mapOldCache,"0,0");
+ check(mapMovedCache.optString("point").equals("0,0")&&!mapMovedCache.has("NWS local alerts")&&mapOldCache.has("NWS local alerts"),"Invalidate only old local warnings without mutating cached input");
+ check(mapMovedCache.getJSONObject("NASA global natural events").toString().equals(mapGlobalBlock.toString())&&mapMovedCache.getJSONObject("GDACS global disaster advisories").getJSONArray("items").length()==1,"Worldwide agency markers survive monitoring-point change");
+ JSONArray mapMovedQuakes=mapMovedCache.getJSONObject("USGS global earthquakes").getJSONArray("items");
+ check(mapMovedQuakes.length()==1&&mapMovedQuakes.getJSONObject(0).getDouble("magnitude")==5.5&&!mapMovedQuakes.getJSONObject(0).getBoolean("notify"),"Preserve global earthquakes, discard old local-only ones and recalculate notification eligibility");
+ check(Engine.stateForPoint(mapOldCache,"45,-120")==mapOldCache,"Same monitoring point retains original cache");
+
  android.graphics.Bitmap black=android.graphics.Bitmap.createBitmap(256,256,android.graphics.Bitmap.Config.ARGB_8888);black.eraseColor(android.graphics.Color.BLACK);check(DetailTiles.usableSatellite(black)==null,"Reject blank satellite tile");black.setPixel(0,0,android.graphics.Color.WHITE);check(DetailTiles.usableSatellite(black)==null,"Reject almost entirely blank tile");for(int x=0;x<30;x++)for(int y=0;y<30;y++)black.setPixel(x,y,android.graphics.Color.WHITE);android.graphics.Bitmap visible=DetailTiles.usableSatellite(black);check(visible!=null&&android.graphics.Color.alpha(visible.getPixel(100,100))==0&&visible.getPixel(0,0)==android.graphics.Color.WHITE,"Preserve useful satellite pixels and reveal base beneath gaps");black.recycle();visible.recycle();
  visibleScreen=main;
  JSONObject publication=new JSONObject().put("Title","Test report").put("Summary","Advisory").put("PublicationDate",now.toString()).put("UrlName","test-report");
