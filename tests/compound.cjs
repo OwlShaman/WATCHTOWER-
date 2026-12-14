@@ -42,6 +42,20 @@ function verify(){
     assert.equal(r.mode,'safety',q);assert(r.cards.find(z=>z.id===id)?.lines.join(' ').includes(word),q+' '+word);m++;
  }
  console.log('STRIX medical routing and required wording',m,'0 failed. Clinical validity not assessed.');
+ for(const [text,must,exclude] of [
+ ['my father needs oxygen during a communications blackout',['network'],['grid','power']],
+ ['we are without power, medical devices are failing',['device'],[]],
+ ['a wildfire is approaching, no gas in the car and no way to call',['fire','nocall','route'],[]],
+ ['no one is breathing after an explosion',['blast','unresponsive'],[]],
+ ['my baby is not breathing and my partner is giving birth',['birthbreath','delivery'],[]],
+ ['river bank eroding, lost in the mountains',['incident'],['lost']],
+ ['chlorine cloud outside my house',['chemical'],['lost']],
+ ['lost power and my oxygen concentrator is failing',['device'],['lost']]
+ ]){
+    let response=scenario(text);assert.equal(response.mode,'safety',text);
+    const got=response.cards.map(c=>c.id);for(const id of must)assert(got.includes(id),text+' '+id);
+    for(const id of exclude)assert(!got.includes(id),text+' '+id);
+ }
  let plans=0;
  for(let mask=0;mask<128;mask++)for(const notes of ['ordinary overnight stay','a wildfire','military invasion','chemical release','flood warning','thunder and lightning','rocky campsite','camping']){
    const flags=hazardsSite.filter((_,i)=>mask&(1<<i)).map(h=>h[0]);

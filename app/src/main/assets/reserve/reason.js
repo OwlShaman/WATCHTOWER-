@@ -33,8 +33,8 @@ function facts(q,opts={}){
  extra:/\b(pregnan\w*|sick|ill|nursing|strenuous|elderly|seniors?|hiking|climbing|altitude|mountains?)\b/.test(t),
  exposed:/\b(ridge|peak|summit|treeline|mountain\w*)\b/.test(t)||opts.land==='high',
  canyon:/\b(canyon|gully|ravine|wash|creek bed|low ground)\b/.test(t)||opts.land==='low',
- powerless:/\b(no (power|electricity|electric|gas)|power (is )?(out|off|failure)|blackout|outage)\b/.test(t.replace(/(?:communications?|phone|network|cell|comms) (?:outage|blackout)/g,''))||!!opts.powerless,
- noCall:/\b(no (cell|service|signal|reception|phone|coverage|bars)|cant call|without (cell|signal|phone)|off grid)\b/.test(t)||/cannot call|phone (?:is )?dead/.test(t)||!!opts.noCall,
+ powerless:/\b((?:no|without) (power|electricity|electric)|power (is )?(out|off|failure)|blackout|outage)\b/.test(t.replace(/(?:communications?|phone|network|cell|comms) (?:outage|blackout)/g,''))||!!opts.powerless,
+ noCall:/\b(no (cell|service|signal|reception|phone|coverage|bars|way to call)|cant call|without (cell|signal|phone)|off grid)\b/.test(t)||/cannot call|phone (?:is )?dead/.test(t)||!!opts.noCall,
  noHeat:/\b(no (heat source|stove|firewood|pot|fuel|fire|burner|gas to boil|way to boil)|without (a )?(stove|pot|fire|fuel)|cant boil|cannot boil|unable to boil)\b/.test(t)||!!opts.noHeat};
  let temp=t.match(/(-?\d+(?:\.\d+)?)\s*°?\s*(?:degrees?\s*)?(f|c|fahrenheit|celsius)\b/);
  if(temp){let f=+temp[1]*(temp[2].startsWith('c')?1.8:1)+(temp[2].startsWith('c')?32:0);a.hot||=f>=90;a.cold||=f<=40}
@@ -135,12 +135,12 @@ function scenario(q,opt={}){
  }
  const wellFlood=/\bwell\b/.test(t)&&/\bflood\w*/.test(t),
  flood=/flash flood|flood ?waters?|flooded|flooding|rising (water|river|creek)|(?:river|creek|stream|water) (is |keeps )?(rising|coming up)|(?:road|bridge|route|exit|street) (?:is )?under ?water|flood warning/.test(t.replace(/flooded well\b/g,'')),
- distress=/(?:cannot breathe|cant breathe|trouble breathing|difficulty (?:in )?breathing|(?:struggling|struggles|unable|hard|difficult) to breathe|(?:cant|cannot) catch (?:my|his|her|their) breath|shortness of breath|turning blue|blue (?:lips|and limp)|chest pain|seizure|swallowed poison|overdose|fainted|slurred speech|stroke symptoms|severe injury)/.test(t),
+ distress=/(?:barely breathing|breathing is labored|cannot breathe|cant breathe|trouble breathing|difficulty (?:in )?breathing|(?:struggling|struggles|unable|hard|difficult) to breathe|(?:cant|cannot) catch (?:my|his|her|their) breath|shortness of breath|turning blue|blue (?:lips|and limp)|chest pain|seizure|swallowed poison|overdose|fainted|slurred speech|stroke symptoms|severe injury)/.test(t),
  fire=/evacuat\w* order|(?:ordered|told) to evacuate|wildfire|forest fire|brush fire|(?:apartment|home|house) (is )?(burning|on fire)|building (is )?on fire|smoke alarm|smoke (?:is )?(?:in|inside|filling|fills) (?:my |our |a |the )?(?:home|house|apartment|building|room)/.test(t),
  lightning=/lightning|thunder/.test(t),
  co=/carbon monoxide|co alarm|(?:garage|indoors|basement|inside|tent).{0,35}generator|generator.{0,45}(garage|apartment|porch|tent|basement|inside|indoors)|fumes (inside|indoors)|(?:grill|charcoal|camp stove).{0,26}(?:indoors|inside|tent|garage)/.test(t),
  lost=/\blost\b(?! (power|electricity|my phone|water))|stranded|cant find (my|our) way/.test(t.replace(/\b(?:not|never|arent|isnt|no longer) (?:lost|stranded)\b/g,'')),
- noBreath=/not breathing|no pulse|isnt breathing|stopped breathing|not responding|unresponsive|passed out|unconscious|wont wake|gasping/.test(t),
+ noBreath=/no (?:1|one) is breathing|not breathing|no pulse|isnt breathing|stopped breathing|not responding|unresponsive|passed out|unconscious|wont wake|gasping/.test(t),
  coughing=/chok\w+|food stuck (in |down )?(the |his |my |her )?throat|cant cry/.test(t.replace(/\b(?:not|no|never|isnt|no longer) (?:choking|choked)\b/g,'')),
  blood=/bleed\w*|blood (wont stop|pouring|spurting)|deep cut|gash|cut (?:his|her|their|my) (?:leg|arm|hand|finger)/.test(t.replace(/\b(?:no|not|isnt|without|no 1 is|no one is|no longer) (?:any )?(?:bleeding|blood)\b/g,"")),
  puncture=/gunshot|gun shot|stabbed|bullet wound|penetrating injury/.test(t),
@@ -157,6 +157,7 @@ function scenario(q,opt={}){
  if(fire&&!/fire|burning|smoke/.test(t))add('evacuate','Evacuation order',['Follow current official evacuation directions. Do not cross floodwater or enter an unsafe building. If the route is blocked, tell emergency services where you are and what blocks the exit.'],flood?['4']:[],['scene'],true);
  else if(fire)add('fire','Fire overrides a stay-put plan',[/house|home|apartment|building|smoke alarm/.test(t)?'If the building is on fire, leave immediately by a safe exit. Stay outside and call 911.':'Follow evacuation orders promptly. Use an open route confirmed by local officials. Do not delay to collect supplies.','I cannot verify a route, a fire perimeter or current orders offline.'],[/house|home|apartment|building|smoke alarm/.test(t)?'0':'1'],[],true);
  if(lightning)add('lightning','Find lightning shelter',[f.exposed?'Leave exposed ridges and summits if you can do so safely.':'Do not rely on a tent, tree or open shelter.','If safely reachable, use a substantial enclosed building or enclosed hardtop vehicle. Stay sheltered for at least 30 minutes after the last thunder. No outdoor spot is safe during lightning.'],[],['lightning'],true);
+ if(birth&&noBreath)add('birthbreath','Birth and breathing emergency',['Call 911 immediately and report who is not breathing. A newborn just delivered needs newborn-specific help. Follow the dispatcher now.','If this is a separate person who is unresponsive and not breathing normally, start age-appropriate CPR when safe. Ask a second helper to stay with the person giving birth.'],['birth','8','child'],[],true);
  if(birth)add('delivery','Birth may be imminent',['Call 911 on speaker. Use the childbirth guide and follow the dispatcher. Newborn resuscitation requires specific instructions.'],['birth'],[],true);
  if(noBreath&&!birth){
   let age=f.infant?'child':f.young?'child':/\b(adult|man|woman|husband|wife|dad|mom)\b/.test(t)?'adult':'unknown';
@@ -227,7 +228,7 @@ function verifyScenario(r){
  if(r.cards.some(c=>tierOf(c.id)<=1)&&!r.urgent)return false;
  if(/flash flood|rising water|water is rising|flooded road/.test(txt)&&!has('flood'))return false;
  if(/co alarm|carbon monoxide/.test(txt)&&!has('safe'))return false;
- if(/not breathing|isnt breathing|stopped breathing|unresponsive/.test(txt)&&!has('unresponsive')&&!has('delivery'))return false;
+ if(/no 1 is breathing|not breathing|isnt breathing|stopped breathing|unresponsive/.test(txt)&&!has('unresponsive')&&!has('birthbreath'))return false;
  if(/bleeding badly|severe bleeding|wont stop bleeding/.test(txt)&&!has('bleed')&&!has('delivery'))return false;
  if(has('poison')&&has('source'))return false;
  if(r.f.risk.unsafe&&(has('lost')||has('source')))return false;

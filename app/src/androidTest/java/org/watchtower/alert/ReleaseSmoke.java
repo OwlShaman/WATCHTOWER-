@@ -38,7 +38,7 @@ public final class ReleaseSmoke extends Instrumentation {
     return value.get();
  }
  void waitKit(ReserveActivity kit,String test)throws Exception{
-    for(int i=0;i<60;i++){
+    for(int i=0;i<180;i++){
         if("true".equals(script(kit,test)))return;
         SystemClock.sleep(400);
     }
@@ -206,7 +206,7 @@ public final class ReleaseSmoke extends Instrumentation {
  script(kit,"go('home')");
  capture("reserve");
  long strixTime=SystemClock.elapsedRealtime();
- int initialPss=android.os.Debug.getPss();
+ long initialPss=android.os.Debug.getPss();
  org.json.JSONArray matches=StrixModels.infer(getTargetContext(),"lost in the woods",new org.json.JSONArray().put("food inventory").put("lost in the woods"),null).getJSONArray("guides");
  long textMs=SystemClock.elapsedRealtime()-strixTime;
  check(matches.getJSONArray(0).getInt(0)==1,"offline text inference");

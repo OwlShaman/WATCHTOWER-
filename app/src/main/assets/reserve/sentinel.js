@@ -49,7 +49,7 @@ const categoriesStrix=[
  ['radiological','Radiological hazard',/nuclear|radioactive|radiation (?:alert|emergency|leak)|fallout/],
  ['biological','Public health emergency',/biological (?:attack|hazard|event|emergency|exposure)|outbreak|epidemic|pandemic|infectious disease/],
  ['chemical','Chemical exposure',/(?:chlorine|ammonia|chemical) (?:release|attack|emergency|exposure|spill|leak|cloud|plume|burn)|toxic (?:gas|plume|cloud|spill)|hazmat/],
- ['grid','Infrastructure failure',/lost (?:power|electricity)|grid (?:failure|collapse|down|is down)|infrastructure (?:collapse|failure)|power (?:outage|failure|is out)|blackout|no electricity|no power/],
+ ['grid','Infrastructure failure',/lost (?:power|electricity)|grid (?:failure|collapse|down|is down)|infrastructure (?:collapse|failure)|power (?:outage|failure|is out)|blackout|no electricity|no power|without (?:electricity|power)/],
  ['comms','Communications failure',/(?:comms|communications?|cell|phone|internet|network) (?:blackout|outage|down|is down|failure|collapse)|no (?:service|signal|reception|bars|phone|cell)/],
  ['scarcity','Supply disruption',/supply chain|economic (?:collapse|crisis)|shortages?|stores (?:are )?empty|no food|food (?:crisis|scarcity)|out of food/],
  ['wild','Wilderness',/\blost\b(?! (power|electricity))|wilderness|backcountry|stranded|hiking|trailhead/],
@@ -57,22 +57,24 @@ const categoriesStrix=[
  ['displaced','Displacement',/displaced|displacement|humanitarian|refugee|evacuation center|evacuation centre|no home|homeless|temporary shelter/]
 ];
 function classify(t){
- const a=new Set(categoriesStrix.filter(([k,h,re])=>re.test(t)).map(x=>x[0]));
+ const a=new Set(categoriesStrix.filter(([k,h,re])=>re.test(k==='grid'?t.replace(/(?:communications?|phone|network|cell|comms|internet) (?:outage|blackout)/g,''):t)).map(x=>x[0]));
+ if(/bank (?:is )?eroding|tree[s]? (?:are )?falling|falling trees|rockfall|unstable slope/.test(t))a.add('unstable');
  const violence=['invasion','unrest'].some(k=>a.has(k));
- const blocked=/blocked|impassable|washed out|bridge (?:out|collapsed)|roads? closed|closed road|no (?:fuel|transport|car|vehicle|gasoline)|out of (?:fuel|gas)|stranded without/.test(t);
+ const blocked=/blocked|impassable|washed out|bridge (?:out|collapsed)|roads? closed|closed road|no (?:fuel|transport|car|vehicle|gasoline|gas in (?:the |our |my )?car)|out of (?:fuel|gas)|stranded without/.test(t);
  const dependent=/wheelchair|elderly|senior|disabled|disability|limited mobility|cannot walk|cant walk|oxygen concentrator|dialysis|insulin|medical (?:device|condition)|ventilator/.test(t);
  const split=/separated|missing child|cant find (?:my|our) (?:child|son|daughter|family)|lost (?:my|our) (?:child|son|daughter)/.test(t);
  const badNav=/gps.{0,20}(wrong|inaccurate|stale|unreliable|drifting|broken|not working)|(?:bad|no|unreliable|inaccurate|wrong|stale) gps|(?:old|outdated|stale) maps?|map.{0,15}(old|outdated|stale)/.test(t);
- return {a,violence,blocked,dependent,split,badNav,unsafe:violence||a.has('chemical')||a.has('radiological')||/landslide|tsunami|earthquake|tornado|avalanche/.test(t)}
+ return {a,violence,blocked,dependent,split,badNav,unsafe:a.has('unstable')||violence||a.has('chemical')||a.has('radiological')||/landslide|tsunami|earthquake|tornado|avalanche/.test(t)}
 }
 const extraRules={
- violence:0,chemical:0,quake:0,storm:0,incident:0,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
+ violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
  route:3,conflict:3,split:4,care:4,political:4,illness:4,displaced:4,exposure:4,nav:4,supply:5,network:5,grid:5
 };
 for(let [id,n] of Object.entries(extraRules)){tiers[n][1].push(id);guardIDs.add(id)}
 function extendPlan(f,add,ids,guides){
  const t=f.text,{a,violence,dependent,split,blocked,badNav}=f.risk;
  const guide=(id,g=id,critical=true)=>{let b=books.find(z=>z.id===g);add(id,b.label,[b.urgent,b.steps[0]],[g],[],critical)};
+ if(a.has('unstable'))add('incident','Unstable ground or overhead hazards',['Avoid a failing bank, falling trees and the path of debris. Move away if a clear exit exists. Request help if blocked.'],['slide','camp'],[],true);
  if(violence)guide('violence','conflict');
  if(a.has('political'))add('political','Verify instructions before travel',['Avoid gatherings and confrontation. Check the time and source of instructions. Confirm independently when messages conflict. A political event alone does not establish that a particular route is safe or unsafe.'],['conflict','radio']);
  if(a.has('chemical'))guide('chemical');
@@ -87,9 +89,9 @@ function extendPlan(f,add,ids,guides){
  if(/(?:in|medical|signs of|going into) shock\b/.test(t))guide('shock');
  if(/dehydrat|very little urine/.test(t))add('dry','Possible dehydration',['Get urgent help for confusion, fainting, inability to drink or severe symptoms. Do not force fluids. Never give drinks to someone with impaired alertness, suspected heat stroke or major injury.'],['dry'],[],true);
  if(/\b(injured|hurt badly|badly hurt|wounded)\b/.test(t)&&!/(?:not|no one is|no 1 is) injured/.test(t)&&!['bleed','trauma','bone','crush','brain'].some(k=>ids.has(k)))add('injury','Assess the injury from safety',['Check response, normal breathing and major bleeding now. Call for emergency help for serious injury or any change in alertness. I cannot determine severity from this description.'],['7','march','medical'],[],true);
- if(/multiple casualties|mass casualty|several injured|triage|march assessment/.test(t))guide('medical','march');
+ if(/\d+ casualties|multiple casualties|mass casualty|several injured|triage|march assessment/.test(t))guide('medical','march');
  if(ids.has('bleed'))['tq','pack','march'].forEach(g=>guides.add(g));
- if(f.powerless&&/oxygen concentrator|ventilator|medical device|life support|dialysis/.test(t))add('device','Power-dependent care',['If essential equipment is failing or backup is uncertain, seek emergency assistance now. Tell responders what device is needed. Follow the device-specific backup plan.'],['outage','access'],[],true);
+ if((f.powerless||/failing|stopped working|battery (?:is )?dead/.test(t))&&/oxygen concentrator|ventilator|medical device|life support|dialysis/.test(t))add('device','Power-dependent care',['If essential equipment is failing or backup is uncertain, seek emergency assistance now. Tell responders what device is needed. Follow the device-specific backup plan.'],['outage','access'],[],true);
  if(blocked&&(a.size||/evacuat|road|route|drive|vehicle|transport|bridge|highway/.test(t)))add('route','Travel constraint',['Do not rely on a blocked route or unavailable vehicle. Request accessible pickup and identify a verified alternative. If trapped, tell rescuers your location and what prevents movement.'],['access']);
  if(badNav)add('nav','Navigation data in doubt',['Do not rely on the indicated position or a route line. Cross-check a known landmark and a current map. Report uncertainty to responders.'],['17']);
  if(split)add('split','Family separation',['Report a missing child immediately to emergency services. Keep the rest of the group with a trusted caregiver. Do not reenter danger to search. Use a previously agreed contact or reunification service.'],['family','access']);

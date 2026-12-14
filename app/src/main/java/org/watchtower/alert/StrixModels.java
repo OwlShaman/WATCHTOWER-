@@ -87,7 +87,7 @@ final class StrixModels {
         }
         OrtEnvironment env=OrtEnvironment.getEnvironment();
         try(var asset=c.getAssets().openFd("strix.onnx");
-            var stream=asset.createInputStream();
+            var stream=new FileInputStream(asset.getFileDescriptor());
             var opts=new OrtSession.SessionOptions()){
             opts.setIntraOpNumThreads(2);opts.setInterOpNumThreads(1);
             ByteBuffer graph=stream.getChannel().map(FileChannel.MapMode.READ_ONLY,asset.getStartOffset(),asset.getLength());

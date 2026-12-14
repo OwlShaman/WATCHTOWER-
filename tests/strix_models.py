@@ -11,7 +11,7 @@ def prepare(fetch, assets):
         if sha and digest!=sha:raise ValueError('Digest mismatch')
         return data
     (assets/'strix.onnx').write_bytes(get(BASE+'onnx/model_quantized.onnx','10921310ddef06557ec1598d1260470a0a4db53f70ffe0deb60b946dcad6d27a'))
-    tokenizer=json.loads(get(BASE+'tokenizer.json',None))
+    tokenizer=json.loads(get(BASE+'tokenizer.json','6d9109cc838977f3ca94a379eec36aecc7c807e1785cd729660ca2fc0171fb35'))
     model=tokenizer['model']
     vocab=model['vocab']
     rules=model['merges']
