@@ -173,7 +173,11 @@ function decideScenario(q,opt,h){
  const st=f.incident=incidentState(opt.turns?.length?opt.turns:[{text:q}],opt);
  if(st.connection==='restored'&&opt.turns?.length>1&&!opt.turns.at(-1).conditions?.noCall)f.noCall=false;
  if(st.power==='restored'&&opt.turns?.length>1)f.powerless=false;
- f.disputes=reconcileConditions(f,opt);f.risk=classify(t);if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');if(st.power==='restored')f.risk.a.delete('grid');else f.powerless||=f.risk.a.has('grid');
+ // Interpret loss of possessions separately from loss of orientation.
+ const navigation=t.replace(/\blost (?:some|all|a few|\d+(?:\.\d+)?|(?:our |my |his |her |the )?(?:power|phone|water|supplies|electricity|signal|reception|service|connection|contact|consciousness|balance|footing|backpack|bottles?|gallons?))\b/g,'');
+ f.disputes=reconcileConditions(f,opt);f.risk=classify(t);
+ if(!/\blost\b|wilderness|backcountry|stranded|hiking|trailhead/.test(navigation))f.risk.a.delete('wild');
+ if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');if(st.power==='restored')f.risk.a.delete('grid');else f.powerless||=f.risk.a.has('grid');
  if(h){
    st.household=h;
    if(h.violence){f.risk.a.add('unrest');f.risk.violence=f.risk.unsafe=true}
@@ -192,12 +196,12 @@ function decideScenario(q,opt,h){
     g.forEach(v=>guides.add(v));s.forEach(v=>citations.add(v))
  }
  const wellFlood=/\bwell\b/.test(t)&&/\bflood\w*/.test(t),
- flood=st.crossing||/(?:basement|cellar|road|street|route|underpass).{0,38}(?:to flood|underwater|taking on water)|water (?:is )?(?:pouring|rushing|coming) into (?:the |our )?(?:basement|cellar)/.test(t)||/flash flood|flood ?waters?|flooded|flooding|rising (water|river|creek)|(?:river|creek|stream|water) (is |keeps )?(rising|coming up)|(?:road|bridge|route|exit|street) (?:is )?under ?water|flood warning/.test(t.replace(/flooded well\b/g,'')),
+ flood=st.inundation||st.crossing||/(?:basement|cellar|road|street|route|underpass).{0,38}(?:to flood|underwater|taking on water)|water (?:is )?(?:pouring|rushing|coming) into (?:the |our )?(?:basement|cellar)/.test(t)||/flash flood|flood ?waters?|flooded|flooding|rising (water|river|creek)|(?:river|creek|stream|water) (is |keeps )?(rising|coming up)|(?:road|bridge|route|exit|street) (?:is )?under ?water|flood warning/.test(t.replace(/flooded well\b/g,'')),
  distress=/(?:barely breathing|breathing is labored|cannot breathe|cant breathe|trouble breathing|difficulty (?:in )?breathing|(?:struggling|struggles|unable|hard|difficult) to breathe|(?:cant|cannot) catch (?:my|his|her|their) breath|shortness of breath|turning blue|blue (?:lips|and limp)|chest pain|seizure|swallowed poison|overdose|fainted|slurred speech|stroke symptoms|severe injury)/.test(t),
  fire=st.indoorFire||/evacuat\w* order|(?:ordered|told) to evacuate|wildfire|forest fire|brush fire|(?:apartment|home|house) (is )?(burning|on fire)|building (is )?on fire|smoke alarm|smoke (?:is )?(?:in|inside|filling|fills) (?:my |our |a |the )?(?:home|house|apartment|building|room)/.test(t),
  lightning=/lightning|thunder/.test(t),
  co=/co detector|carbon monoxide|co alarm|(?:garage|indoors|basement|inside|tent).{0,35}generator|generator.{0,45}(garage|apartment|porch|tent|basement|inside|indoors)|fumes (inside|indoors)|(?:grill|charcoal|camp stove).{0,26}(?:indoors|inside|tent|garage)/.test(t),
- lost=/\blost\b(?! (power|electricity|my phone|water))|stranded|cant find (my|our) way/.test(t.replace(/\b(?:not|never|arent|isnt|no longer) (?:lost|stranded)\b/g,'')),
+ lost=/\blost\b(?! (power|electricity|my phone|water))|stranded|cant find (my|our) way/.test(navigation.replace(/\b(?:not|never|arent|isnt|no longer) (?:lost|stranded)\b/g,'')),
  noBreath=st.breath,
  coughing=/chok\w+|food stuck (in |down )?(the |his |my |her )?throat|cant cry/.test(t.replace(/\b(?:not|no|never|isnt|no longer) (?:choking|choked)\b/g,'')),
  blood=/bleed\w*|blood (wont stop|pouring|spurting)|deep cut|gash|cut (?:his|her|their|my) (?:leg|arm|hand|finger)/.test(t.replace(/\b(?:no|not|isnt|without|no 1 is|no one is|no longer) (?:any )?(?:bleeding|blood)\b/g,"")),
@@ -205,9 +209,10 @@ function decideScenario(q,opt,h){
  birth=/birth|baby (is )?coming|in labo[u]?r|contractions/.test(t)&&!/birth date|birthday/.test(t),
  heat=(f.hot&&(/confus|dizz|faint|disorient|unconscious|weak|vomit|stagger|delirious|slurring/.test(t)||possibleCollapse(t)))||/heat ?stroke|heat exhaustion/.test(t),
  cold=(f.cold&&/shiver|wet|confus|slur|drows|unconscious|numb|soaked|stranded|lost/.test(t))||/hypothermia/.test(t),
- contam=st.unsafeWater||wellFlood||/(?:gasoline|diesel|chemical|pesticide|toxic|industrial|fuel (?:spill|leak|in|contamination)|oil spill|radioactive|sewage|saltwater|ocean water|smells? (?:like|of) (?:gas|fuel|oil)|flood ?water)/.test(t)&&/water|well|drink|purif|boil|filter|river|creek/.test(t),
+ contam=st.unsafeWater||wellFlood||/(?:gasoline|diesel|chemical|pesticide|toxic|industrial|fuel (?:spill|leak|in|contamination)|oil spill|radioactive|sewage|saltwater|ocean water|smells? (?:like|of) (?:gas|fuel|oil)|flood ?water)/.test(t)&&/\b(?:water|wells?|drink\w*|purif\w*|boil\w*|filter\w*|river|creek|floodwater)\b/.test(t),
  treatment=/\b(boil\w*|purif\w*|disinfect\w*|filter\w*|drinkable|untreated|unsafe|safe to drink|clean water from|safe water from)\b/.test(t)&&/water|drink|well|river|pond|lake|stream|creek/.test(t)||/(?:drink|water from).{0,16}(?:river|pond|lake|creek|stream)/.test(t);
  
+ if(contam&&st.household)st.household.water=false;
  if(distress&&!coughing&&!noBreath&&!birth)add('unclear','Possible medical emergency',['Call 911 immediately. Report responsiveness and breathing. Follow the dispatcher. I cannot diagnose these symptoms offline.','If the person becomes unresponsive and is not breathing normally or only gasping, begin CPR when safe. Follow the dispatcher.'],['7'],['breathing'],true);
  if(st.electric) add('electric','Avoid electrical contact',[safetyFacts.electric[3]],[],['rule_electric'],true);
  if(co)add('safe','Possible carbon monoxide exposure',[st.outside?'Remain outside in fresh air. Call 911 and wait for clearance.':'If an alarm sounds or exhaust exposure is possible, get everyone into fresh air now. Call 911 from outside and stay out until cleared.','Never use a generator inside, even with open doors. Run it outdoors at least 20 ft from the home, exhaust facing away from openings.'],['generator'],[],true);
@@ -236,7 +241,7 @@ function decideScenario(q,opt,h){
  if(/\b(burns?|scalded|burned|burnt)\b/.test(t)&&!/burn ban|controlled burn|burn pile|sunburn/.test(t)&&!fire)add('burn','Check the type of burn',['Stop exposure if safe. Call 911 for serious burns, electrical injuries or breathing trouble. Use the cooling steps only for thermal burns.'],['10'],[],true);
  if(/nuclear (?:blast|explosion|fallout)|radiation emergency|radioactive fallout/.test(t))add('nuclear','Radiation emergency',['If safe, go inside a sturdy building, away from outside walls and windows. Follow emergency broadcasts. Do not remain inside a burning or unsafe building.'],['radiation'],[],true);
  if(wellFlood)add('poison','Keep flooded well water out of your supply',['Use sealed drinking water or another confirmed safe source. Do not drink from the affected well or rely on boiling.','Contact the local health department for inspection, treatment and testing before using the well again.'],[],['well','boil'],true);
- else if(contam)add('poison','Do not count this water as safe',['Boiling or ordinary filtering cannot establish safety for fuel, toxic chemicals, radioactive material or other hazardous contamination. Do not use a suspect source.','Use an intact sealed supply or a source confirmed safe by local authorities. I cannot test the water.'],[],['boil'],true);
+ else if(contam)add('poison','Do not count this water as safe',['Boiling or ordinary filtering cannot establish safety for fuel, toxic chemicals, radioactive material or other hazardous contamination. Do not use a suspect source.','Use an intact sealed supply or a source confirmed safe by local authorities. I cannot test the water.'],[],['boil'],st.exposure.possible);
  incidentActions(st,f,add,ids);
  extendPlan(f,add,ids,guides);
  if(urgent&&/stay inside|stay indoors|stay in (?:the |our )?(?:house|building|garage)|keep driving|cross (?:the )?(?:water|river)|ignore (?:the )?(?:warning|evacuation|danger)|do not call|dont call|skip (?:the )?(?:911|emergency)|drive (?:across|through)|stay (?:here|put)|remain (?:in place|here)/.test(t))add('traffic','Conflicting directions',['I cannot validate the proposed shortcut. Follow current emergency instructions. Do not ignore immediate danger to follow a generic plan.'],['7']);
@@ -426,7 +431,7 @@ function connect(cards,f,lost){
  if(has('chemical')&&has('nuclear'))notes.push('I cannot resolve the direction of a release or the safest building. Use current instructions for both hazards, avoiding exposed or damaged areas.');
  if(scene.length&&aid.length)notes.push('Help from a safe position. Have someone else call for rescue while you give care if possible.');
  if(scene.length&&lost&&!f.risk.violence)notes.push('Staying put only applies in a safe location. Reassess where rescuers can reach you after leaving danger.');
- if(scene.length>1&&!f.risk.violence)notes.push('Consider every hazard together. Exclude unsafe buildings and flooded routes. If no safe path is clear, signal for rescue and report what blocks you.');
+ if(scene.length>1&&!f.risk.violence&&has('flood'))notes.push('Consider every hazard together. Exclude unsafe buildings and flooded routes. If no safe path is clear, signal for rescue and report what blocks you.');
  if(has('flood')&&f.canyon)notes.push('Low channels can fill quickly. A saved route across the wash may be unusable.');
  if(has('poison')&&(f.powerless||f.noHeat))notes.push('Restoring heat would not make this source safe. Exclude it from usable inventory.');
  if(f.powerless&&aid.length)notes.push('Tell responders about the outage and any medical equipment that has lost power.');

@@ -81,7 +81,7 @@ function impactEvidence(clause,prior){
  const height=/\b(?:cliffs?(?:side)?|ledge|bluff|ravine|embankment|roof(?:top)?|ladder|balcony|scaffold\w*|waterfall|tree|platform|bridge|precipice|(?:flight of )?(?:stairs|steps)|steep (?:slope|bank|hill)|height|drop(?: off)?|storeys?|stories|ridge|window|bunk|edge|deck|loft|escarpment|overhang|retaining wall)\b/;
  const distance=/\b(?:fell|fallen|dropped|tumbled|plunged|drop (?:was|of)|fall was) (?:about |roughly |at least |over |around )?\d+(?:\.\d+)?\s*(?:ft|feet|foot|meters?|metres?|m)\b/;
  const actor=/\b(?:i|we|he|she|they|someone|hiker|companion|climber|man|woman|child|patient|friend|mom|dad|son|daughter|brother|sister|person|guy|toddler|baby|kid)\b/;
- const thing=/\b(?:rocks?|stone|phone|bottle|pack|backpack|bag|wire|cable|line|branch|power pole|tree|equipment|camera|it|keys|water|signal|network|power|alarm|snow|rain|temperature|price|gear|drone|hat|shoe|ball) (?:just |has |had |also |nearly )*$/;
+ const thing=/\b(?:jugs?|tanks?|jars?|containers?|cans?|buckets?|coolers?|barrels?|bins?|boxes|crates?|rocks?|stone|phone|bottle|pack|backpack|bag|wire|cable|line|branch|power pole|tree|equipment|camera|it|keys|water|signal|network|power|alarm|snow|rain|temperature|price|gear|drone|hat|shoe|ball) (?:just |has |had |also |nearly )*$/;
  let fall=false,elevated=false,typo=false;
  const motions=/\b(?:fell|fallen|(?:took|had) (?:a |1 )?(?:bad |hard |nasty )?(?:fall|tumble|spill|drop)|plunged|tumbled|toppled|went over|went down hard|plummeted|was pushed|slipped|slid|tripped|went down|pitched|rolled down|dropped|lost my footing|went off|(?:fall|drop|spill) (?=from|off|down)|feel|fel|fll)\b/g;
  for(const match of motion.matchAll(motions)){
@@ -191,7 +191,7 @@ function updateSupply(r,s,i){
    r.invalidated=i;r.stock=null;
  }
  const explicit=/\b(?:remeasured|measured|recounted|verified|confirmed)\b/.test(s)&&!/havent|not |didnt|unmeasured|unconfirmed/.test(s);
- const total=/\b(?:total|combined|altogether|entire (?:family|group)|between us|for (?:all|everyone)|together|whole (?:group|household))\b/.test(s);
+ const total=/\b(?:total|combined|altogether|entire (?:family|group)|between us|for (?:all|everyone)|together|(?:whole|entire) (?:group|household|crew|team|party|camp|family))\b/.test(s);
  const each=/\b(?:per person|each person|per head|apiece|per adult)\b/.test(s);
  for(const m of s.replace(/\b(?:usable|measured|safe) (?=(?:us )?(?:gallons?|gals?)\b)/g,'').matchAll(/\b(\d+(?:\.\d+)?)\s*(?:us\s*)?(?:gallons?|gals?)\b(?:\s*(?:per|a|1|each|every|\/)\s*day|\s+daily)?/g)){
    if(/day|daily/.test(m[0])){
@@ -208,13 +208,63 @@ function updateSupply(r,s,i){
  }
  if(/imperial|litres?|liters?|\d\s*(?:to|-|or)\s*\d|[-/]\s*\d|bottles?|ounces?|approx|about \d|roughly|half (?:a |of )?|per person/.test(s))r.ambiguous=true;
 }
+// Normalize facts once per observation. Evidence remains bound to the
+// affected object or place, with turn provenance and reported authority.
+function situationFacts(text,turn,prior){
+ const facts=[];
+ const emit=(kind,subject,value,source='report')=>facts.push({turn,kind,subject,value,source});
+ const parts=text.split(/[!?;]|\.(?!\d)|\b(?:but|however)\b/);
+ let route=prior.lastRoute;
+ let notice=prior.lastNotice;
+ if(/\b(?:alert|warning|bulletin|notice)\b/.test(text))notice=true;
+ if(notice&&/\b(?:didnt|did not|wasnt able to|wouldnt|wont|couldnt|could not|failed to|cant|cannot) (?:open|read|load|hear|see|understand|make out|display|download)\b/.test(text))emit('unknown','notice',true);
+ for(const p of parts){
+   const source=/\b(?:county|police|dispatch|sheriff|authorities|officials?|transportation department)\b/.test(p)?'authority':'report';
+   const uncertain=/\b(?:unsure|might|maybe|yesterday|old|earlier|rumou?r|not sure|could be)\b/.test(p);
+   const asset=p.match(/\b(?:road|route|bridge|tunnel|pass|highway|underpass)\b/)?.[0]||(/\bit(?:s| is| was)\b/.test(p)?route:null);
+   if(asset){
+     route=asset;
+     const shut=/\b(?:closed|blocked|impassable|shut|not open|washed out)\b/.test(p);
+     const open=/\b(?:open|reopened|passable|cleared)\b/.test(p)&&!shut;
+     if(shut||open)emit('access',asset,shut?'closed':'open',uncertain?'uncertain':source)
+   }
+   if(/\b(?:river|stream|creek|floodwaters?|water)\b.{0,28}\b(?:in|inside|entering|into|filled|reached|filling|through)\b.{0,24}\b(?:garage|basement|cellar|lobby|first floor|ground floor|hallway|living room|apartment|kitchen)\b/.test(p)&&
+      !/\b(?:no|not|bottled|drinking|stored|storing|jug|pipe|bottle|bucket|gallons?|tanks?)\b/.test(p))
+     emit('inundation','building',true);
+   if(!uncertain&&!/\b(?:if|not|havent|cant|couldnt|trying|plan to|hope to|want to)\b/.test(p)&&
+     /\b(?:we all|the (?:whole|entire) (?:family|group)|everybody|everyone|all of us|all \d+ of us) (?:made it |got |moved |are |is |safely |now |all |went )*(?:outside|outdoors|out\b|into fresh air)\b/.test(p))emit('occupancy','group','outside');
+   if(/\b(?:warning|alert|order|message|notice|bulletin)\b/.test(p)&&/\b(?:didnt|did not|wont|wouldnt|failed to|couldnt|could not|cant|cannot) (?:open|read|load|hear|see|understand|make out|display|download)\b/.test(p))emit('unknown','notice',true);
+   if(/\b(?:cut off|unavailable|interrupted|outage|knocked out|without|down)\b/.test(p)){
+     const services=['electricity','power','water','gas','telephone','phone','cell','internet'].filter(k=>new RegExp('\\b'+k+'s?\\b').test(p));
+     if(services.length>=2)emit('utilities','services',services)
+   }
+ }
+ return {facts,route,notice}
+}
 function incidentState(rows,opt){
  const st={people:Object.create(null),resources:{},environment:{...opt},instructions:[],hazards:new Set(),events:[],unknown:[],mixedPeople:false};
  delete st.environment.turns;
+ st.observations=[];st.access=new Map();
  for(const [i,row] of rows.entries()){
    const t=humanWords(row.text);
    const e={turn:i,replyTo:row.replyTo,time:row.time??null,text:t,conditions:row.conditions||{}};
    st.events.push(e);
+   const observed=situationFacts(t,i,st);
+   st.lastRoute=observed.route;st.lastNotice=observed.notice;
+   for(const fact of observed.facts){
+     st.observations.push(fact);
+     const {kind,subject,value,source}=fact;
+     if(kind==='access'){
+       const earlier=st.access.get(subject);
+       const conflict=earlier&&earlier.value!==value;
+       // An informal reopening never clears a closure.
+       st.access.set(subject,{value,source,blocked:value==='closed'||Boolean(earlier?.blocked&&source!=='authority'),conflict:!!conflict||!!earlier?.conflict});
+     }
+     if(kind==='inundation')st.inundation=true;
+     if(kind==='occupancy')st.outside=true;
+     if(kind==='unknown')st.missingNotice=true;
+     if(kind==='utilities')st.utilities=value
+   }
    reducePatients(st,t,i);
    updateSupply(st.resources,t,i);
    const official=/\b(?:dispatch|county|city|officials?|authorities|utility|department|management|fire crew|police|agency|local government)\b/.test(t);
@@ -295,7 +345,7 @@ function incidentState(rows,opt){
     (/earthquake|aftershock|\bquake\b|tremor/.test(e.text)||e.topics?.includes('earthquake'))&&
     /crack|tilt|masonry|falling debris|unsafe (?:stairs|exit)|leaning|caved in|collapsed/.test(e.text));
  st.unsafeWater=st.waterBan||/\b(?:kerosene|solvent|paint thinner|petrol|antifreeze|motor oil|heating oil|benzene|hydraulic fluid)\b/.test(t)&&/water|boil|tank|drink|well/.test(t);
- st.alert=/\b(?:siren\w*|warning|emergency alert|evacuation message|alert)\b/.test(t)&&/miss|unclear|no word|unknown|dont know|wont load|cant|unreadable|not sure|says alert|what (?:it|does)|what.*for|unsure/.test(t);
+ st.alert=st.missingNotice||/\b(?:siren\w*|warning|emergency alert|evacuation message|alert)\b/.test(t)&&/miss|unclear|no word|unknown|dont know|wont load|cant|unreadable|not sure|says alert|what (?:it|does)|what.*for|unsure/.test(t);
  if(st.connection==='restored')st.environment.noCall=false;
  if(st.power==='restored')st.environment.powerless=false;
  return st
@@ -361,6 +411,19 @@ function incidentActions(st,f,add,ids){
    say('release','Chemical release and shelter decision',instructions);
  }
  if(st.zoneUncertain&&(st.instructions.some(r=>/evacuat|shelter|zone|ward|section|boundary|street/.test(r.text))))say('zone','Confirm the affected area');
+ for(const [asset,info] of st.access){
+   if(info.conflict||info.blocked&&info.source==='authority'){
+     add('accessReport','Check the route',[(info.conflict?'The reports disagree. ':'')+'Treat the '+asset+' as unavailable until the responsible agency confirms it is open for your location. Do not go there to check. Verify the segment and time of the latest official update.'],[],['rule_zone']);
+     break
+   }
+ }
+ if(st.utilities&&!ids.size){
+   const needs=[];
+   if(st.utilities.includes('water'))needs.push('Check sealed drinking water and local water advisories.');
+   if(st.utilities.some(k=>['electricity','power','gas'].includes(k)))needs.push('Check backup power for essential equipment. Keep generators outdoors, away from openings.');
+   if(st.utilities.some(k=>['phone','telephone','cell','internet'].includes(k)))needs.push('Agree on a contact and check a battery radio for official updates.');
+   if(needs.length)add('servicesPlan','Prepare for interrupted services',[...needs,'Which services are affected now and does anyone depend on powered medical care?'],[],['familyPlan','water','scene'])
+ }
  if(st.alert&&!ids.size)say('warning','Alert type unknown');
  impactActions(st,f,say);
  if(st.exposure.possible){
@@ -502,6 +565,8 @@ function receiveIntent(ticket,output){
 function reconcilePlan(st,cards,ids){
  const by=id=>cards.find(c=>c.id===id);
  const lead=[];
+ const urgent=Object.entries(st.people).filter(([name,p])=>name!=='unidentified'&&p.status==='urgent').map(([name])=>name);
+ if(urgent.length&&ids.has('unresponsive'))lead.push('Tell 911 who needs immediate help ('+urgent.join(', ')+'). Check each person separately.');
  if(ids.has('safe')&&ids.has('outside')&&st.breath){
    lead.push('Stay outside. Tell 911 where the person is and that they may need immediate help. Never go back inside to reach them. Give care only if you can do so in a safe place.');
  }

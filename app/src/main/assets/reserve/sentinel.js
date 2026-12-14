@@ -109,7 +109,7 @@ function classify(t){
  return {a,violence,blocked,dependent,split,badNav,unsafe:a.has('siteRisk')||a.has('unstable')||violence||a.has('chemical')||a.has('radiological')||/landslide|tsunami|earthquake|tornado|avalanche/.test(t)}
 }
 const extraRules={
- facility:0,violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
+ servicesPlan:4,accessReport:3,facility:3,violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
  route:3,conflict:3,split:4,care:4,political:4,illness:4,displaced:4,exposureWeather:4,nav:4,supply:5,network:5,grid:5
 };
 for(let [id,n] of Object.entries(extraRules)){tiers[n][1].push(id);guardIDs.add(id)}
@@ -119,7 +119,7 @@ function extendPlan(f,add,ids,guides){
  const guide=(id,g=id,critical=true)=>{let b=books.find(z=>z.id===g);add(id,b.label,[b.urgent,b.steps[0]],[g],[],critical)};
  if(a.has('siteRisk'))add('incident','Site hazard recorded',['Suspend the proposed layout. Confirm the hazard and any accessible exit from a safe position.'],['camp','slide'],[],true);
  if(a.has('unstable'))add('incident','Unstable ground or overhead hazards',['Avoid a failing bank, falling trees and the path of debris. Move away if a clear exit exists. Request help if blocked.'],['slide','camp'],[],true);
- if(f.incident.household?.facility&&!violence)add('facility','Local services disrupted',['Check official updates before relying on a damaged or inaccessible facility.'],[],['emergencyCall'],true);
+ if(f.incident.household?.facility&&!violence)add('facility','Local services disrupted',['Check official updates before relying on the affected '+f.incident.household.facility+'.'],[],['emergencyCall'],/under attack|on fire|attacked/.test(t));
  if(violence)add('violence','Immediate civilian protection',['Avoid confrontation. Leave only by a safe path away from danger. If no safe exit is available, seek protection. Contact 911 when safe.'],[],['civilianExit'],true);
  if(a.has('political'))add('political','Verify instructions before travel',['Avoid gatherings and confrontation. Check the time and source of instructions. Confirm independently when messages conflict. A political event alone does not establish that a particular route is safe or unsafe.'],['conflict','radio']);
  if(a.has('chemical')||f.incident.chemical){
@@ -144,7 +144,7 @@ function extendPlan(f,add,ids,guides){
  if(badNav)add('nav','Navigation data in doubt',['Do not rely on the indicated position or a route line. Cross-check a known landmark and a current map. Report uncertainty to responders.'],['17']);
  if(split)add('split','Family separation',['Report a missing child immediately to emergency services. Keep the rest of the group with a trusted caregiver. Do not reenter danger to search. Use a previously agreed contact or reunification service.'],['family','access']);
  if(a.has('displaced'))guide('displaced','access',false);
- if((dependent||f.infant||f.infantInGroup||f.young)&&(a.size||ids.size)&&!ids.has('displaced')&&!ids.has('device')&&!/water (?:storage|for)|gallons?|liters?|boil|filter/.test(t))
+ if(!f.incident.household?.aloneNow&&(dependent||f.infant||f.infantInGroup||f.young)&&(a.size||ids.size)&&!ids.has('displaced')&&!ids.has('device')&&!/water (?:storage|for)|gallons?|liters?|boil|filter/.test(t))
   add('care','Dependents and access',['Keep each child with a caregiver. Account for mobility, medications, feeding and power needs. Confirm assistance and an accessible destination before planned movement.'],['access','family']);
  if(/no (?:safe |drinking )?water|out of water/.test(t)&&(ids.size||a.has('wild')))add('supply','No confirmed safe water',['Seek a verified safe supply and urgent assistance. Do not rely on untested sources. Never give fluids to someone with impaired alertness.'],['dry','waterstore']);
  if(a.has('scarcity'))add('supply','Count usable supplies',['Check intact safe water, ready-to-eat food, essential medicines and power separately. Set aside a reserve and compare daily use with reliable replenishment. Do not count an unconfirmed delivery.'],['waterstore','coldfood']);

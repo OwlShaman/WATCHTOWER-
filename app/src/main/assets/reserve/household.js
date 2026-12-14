@@ -51,6 +51,13 @@ function familyState(events){
     if(Object.hasOwn(map,reply))s=map[reply][Number(yes)].toLowerCase()
   }
   if(reply==='adults'&&/^\d+[.! ]*$/.test(s))s=parseInt(s,10)+' adults';
+  // Household membership may persist while presence at this scene changes.
+  const alone=/\b(?:im|i am) (?:here |now |actually |all )*(?:alone|by myself|on my own)\b(?! (?:with|except))/.test(s)&&!/\b(?:if|not|was|thought|might|maybe)\b/.test(s);
+  const joined=/\b(?:with me now|now with me|joined me|back with me|arrived here|we are now together)\b/.test(s);
+  if(alone||joined){
+    h.aloneNow=alone;h.together=undefined;h.adults=undefined;
+    h.history.push({turn,key:'aloneNow',value:alone})
+  }
   const replace=/correction|actually|now|update|only|instead|just (?:arrived|left)|i meant|recounted|confirmed/.test(s);
   function set(k,v){
     if(v===undefined)return;
@@ -114,7 +121,7 @@ function familyState(events){
      const m=loc.match(subject);
      const desc=m?loc.slice(m.index+m[0].length).trim():loc.trim();
      const here=desc.replace(/^(?:(?:are|is|am|still|now|all|just|already|currently|safely|sheltering|together|safe|remaining|waiting|stuck|trapped|standing|sitting|back|staying|taking shelter|ducked|ran|moved|got|went) )+/,'');
-     if(/^(?:inside|indoors|at home)\b/.test(here)&&!/^inside (?:our|my|the) (?:car|truck|van)/.test(here)||
+     if(/^(?:inside|indoors|home|at home)\b/.test(here)&&!/^inside (?:our|my|the) (?:car|truck|van)/.test(here)||
        m&&/^(?:in|into) (?:our|my|the|a|an) (?:house|apartment|building|home|shop|store|office|school|mall|restaurant|hotel|bedroom|room|library|church|clinic)\b/.test(here))set('place','inside');
      if(/^(?:outdoors|outside|on foot|on the sidewalk)\b/.test(here)&&!/^outside (?:our|the|my) (?:street|building|window)/.test(here))set('place','outside')
    }
@@ -168,6 +175,10 @@ function familyState(events){
   }
  }
  if(h.insideDanger)h.threats.add('inside');
+ if(h.aloneNow&&h.together!==false){
+   h.homeRoster={total:h.total,kids:h.kids,ages:h.ages,baby:h.baby};
+   h.total=1;h.adults=1;h.kids=0;h.ages=[];h.hasKids=false;h.baby=false;h.uncertain.clear()
+ }
  if(h.shooting)h.threats.add('shooting');
  if(h.violence)h.threats.add('violence');
  if(h.wantsExit)h.objectives.add('evacuate');
@@ -195,7 +206,7 @@ function householdPlan(r){
  const kids=h.uncertain.size?'the children':h.kids?(h.kids===1?'1 child':h.kids+' children'):'the children';
  const ageText=h.ages.length>1?(h.range?ageWords(h.ages[0])+' to '+ageWords(h.ages.at(-1)):h.ages.map(ageWords).join(', ')):h.ages.length?ageWords(h.ages[0]):'';
  const baby=h.ages[0]<12?'the '+h.ages[0]+'-month-old':'the baby';
- const contact=r.urgent||hostile||missing||h.facility;
+ const contact=r.urgent||hostile||missing;
  const actions=[],questions=[],used=new Set(),refsToAdd=new Set(['familyPlan']);
  const use=(id,line)=>{if(line)actions.push({id,line});used.add(id)};
  let opening='';
@@ -233,6 +244,7 @@ function householdPlan(r){
  }
  // Keep independent safety constraints. Never let the family summary bury
  // a blocked exit, contamination, urgent medical action or other hazard.
+ if(h.aloneNow&&h.homeRoster?.kids)use('remoteFamily','You report being alone now. Confirm the children are safe with their caregiver by phone when safe. Do not cross danger to reunite.');
  if(escaped&&smoke){
    refsToAdd.add('afterEscape');
    used.add('trapped');
@@ -240,7 +252,7 @@ function householdPlan(r){
    if(!h.access&&h.vehicle!==false)used.add('route')
  }
  for(const c of r.cards){
-   if(tierOf(c.id)>1||used.has(c.id))continue;
+   if((tierOf(c.id)>1&&c.id!=='poison')||used.has(c.id))continue;
    if(c.id==='fire'&&hostile&&!smoke&&/evacuat/.test(r.f.text)&&!/wildfire|brush fire|forest fire/.test(r.f.text)){used.add(c.id);continue}
    if(c.id==='fire'&&has('trapped')){used.add('fire');continue}
    use(c.id,c.lines.join(' '))
@@ -249,6 +261,7 @@ function householdPlan(r){
  if(missing)use('split','Someone is unaccounted for. Tell emergency services who is missing, their age and last known location. Keep the others together. Do not go into danger to search.');
  if(h.together===true)used.add('split');
  if(contact){
+   if(h.facility)used.add('facility');
    refsToAdd.add('emergencyCall');
    const channel=h.calls===false||r.f.noCall;
    const affected=h.facility?'Avoid the affected '+h.facility+'. '+(/police|precinct/.test(h.facility)&&!h.answered?'Dispatch may still work. ':''):'';
@@ -265,7 +278,7 @@ function householdPlan(r){
    use('nocall',affected+call);used.add('network')
  }
  if(h.uncertain.size)questions.push('The household counts conflict. How many people, children and available adults are with you right now?');
- if(young&&(missing||escaped==='partial')){
+ if(young&&!contact&&has('poison')){used.add('care')}else if(young&&(missing||escaped==='partial')){
    use('care','Keep children who are with you supervised. Tell responders about '+kids+(ageText?' ('+ageText+')':'')+' and who may need help.');
  }else if(young){
    let line=h.together?'Stay together. ':'Count everyone now. ';
@@ -275,11 +288,13 @@ function householdPlan(r){
    if(h.adults===1)line+='As the only available adult, keep the children together while you '+coordinate+'. Do not send a child for help.';
    else if(h.adults>=2)line+='Have one adult supervise '+(toddler?baby:'the children')+' while another checks the headcount'+(connected?' and updates dispatch.':canCall&&contact?' and calls for help.':'.');
    else line+=(toddler?'An adult should carry '+baby+'. ':'')+'If another adult is there, ask them to '+coordinate+' while you supervise.';
+   if(toddler&&h.adults===1&&(air||smoke))line+=' Tell responders about '+baby+'.';
    if(h.ages.at(-1)>=48&&toddler)line+=' Ask the older child to stay beside you.'+(h.adults?' An adult should carry the baby.':'');
    if((!hostile||escape)&&h.total&&!h.uncertain.size)line='Account for '+group+'. '+line;
    use('care',line)
- }else if(h.total&&!h.uncertain.size)use('headcount','Account for '+group+' and check for injuries before any move.');
- if(toddler&&!missing&&escaped!=='partial'&&!['unresponsive','birthbreath','airway','exposure','unclear','shock'].some(has)){
+ }else if(!h.aloneNow&&h.total&&!h.uncertain.size)use('headcount','Account for '+group+' and check for injuries before any move.');
+ if(toddler&&(air||smoke)&&!missing&&h.feeding==='breast'&&!['unresponsive','birthbreath','airway','exposure','unclear','shock'].some(has)){refsToAdd.add('feedingPlan');use('feeding','Prioritize immediate safety. Resume breastfeeding once you and '+baby+' are safe.')}
+ if(toddler&&!air&&!smoke&&!missing&&escaped!=='partial'&&!['unresponsive','birthbreath','airway','exposure','unclear','shock'].some(has)){
    refsToAdd.add('feedingPlan');
    let need='For '+baby+', '+(h.carrier?'Use your infant carrier as directed if movement is necessary. ':h.carrier===false?'Plan who can safely carry the baby. ':'');
    if(h.noFeed)need+='Tell responders you need infant formula now. Do not improvise a substitute.';
@@ -299,7 +314,7 @@ function householdPlan(r){
    if(lines.length)use('route',lines.join(' '));else used.add('route')
  }else if(h.vehicle&&hostile)use('route','A vehicle does not make the street safe. Use it only if departure is necessary and the route is confirmed safe.');
  if(h.blocked===false)used.add('route');
- if(young&&(r.f.powerless||st.power==='restored'))use('powerState',r.f.powerless?'With power out, check any essential medical equipment and backup power. Use a flashlight, not an open flame.':'Power is reported back. Confirm essential equipment works.');
+ if(young&&!air&&(r.f.powerless||st.power==='restored'))use('powerState',r.f.powerless?'With power out, check any essential medical equipment and backup power. Use a flashlight, not an open flame.':'Power is reported back. Confirm essential equipment works.');
  if(h.water===false&&(!toddler||h.feeding==='breast'))use('waterState','Keep suspect water out of drinking and food preparation. Ask for a safe supply for the group.');
  else if(h.water===true&&!st.waterBan)use('waterState','Keep your sealed drinking water accessible. Check how much is left before relying on it.');
  if(st.resources.stock&&st.resources.rate&&!has('poison')&&!has('advisory')){
@@ -307,15 +322,16 @@ function householdPlan(r){
    if(supply?.mode==='coverage')use('waterEstimate',supply.volume+' usable US gallons at '+supply.rate+' gallons per day for the whole group cover '+supply.days+' full days. Recheck after a loss.')
  }else if(st.resources.invalidated!=null&&st.resources.rate)use('waterEstimate','Discard the earlier water estimate. Measure what remains before recalculating.');
  if(!h.uncertain.size){
+   if(st.outside&&air)questions.push('Is anyone outside ill or having trouble breathing?');
    if(escaped==='partial'&&!missing)questions.push('Is everyone outside and accounted for?');
    if(missing)questions.push('Who is missing and where were they last seen?');
    if(h.unhurt===false&&!has('unresponsive')&&!has('birthbreath')&&!has('airway')&&!has('bleed'))questions.push('What injury can you see, and is the person awake and breathing normally?');
    if(hostile&&!h.place&&!escape&&!h.insideSafe)questions.push('Are you inside a building right now?');
-   else if(escape&&h.place!=='outside'&&!exits)questions.push('Is there an exit clear of the immediate hazards?');
-   if(young&&h.together==null&&!missing)questions.push('Are '+(h.kids===1?'you and the child':h.kids?'all '+kids:'all the children')+' accounted for?');
+   else if(escape&&!st.outside&&h.place!=='outside'&&!exits)questions.push('Is there an exit clear of the immediate hazards?');
+   if(contact&&young&&h.together==null&&!missing)questions.push('Are '+(h.kids===1?'you and the child':h.kids?'all '+kids:'all the children')+' accounted for?');
    if(hostile&&h.place==='inside'&&!escape&&!h.insideSafe)questions.push('Has the danger reached your building?');
-   if(h.unhurt==null&&!has('injury')&&!has('unresponsive')&&!has('bleed'))questions.push('Is anyone hurt or having trouble breathing?');
-   if(young&&h.adults==null)questions.push('How many adults are available to help with the children?');
+   if(contact&&h.unhurt==null&&!has('injury')&&!has('unresponsive')&&!has('bleed'))questions.push('Is anyone hurt or having trouble breathing?');
+   if(contact&&young&&h.adults==null)questions.push('How many adults are available to help with the children?');
    if(contact&&!h.answered&&h.calls==null)questions.push('Can you safely reach 911 by voice or text?');
    if(toddler&&h.feeding&&h.feeding!=='breast'&&h.water===false&&h.ready==null)questions.push('Do you have sealed ready-to-feed formula available?');
    if(toddler&&!h.feeding)questions.push('How is the baby fed, and do you have what you need for the next feed?');
