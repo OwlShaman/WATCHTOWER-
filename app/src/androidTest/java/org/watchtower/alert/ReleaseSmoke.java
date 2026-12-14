@@ -205,6 +205,17 @@ public final class ReleaseSmoke extends Instrumentation {
  check("true".equals(script(kit,"scenario('my son is struggling to breathe').urgent && solveWater(parseWater('2 adults and a newborn need water for 5 days')).goal===15")),"STRIX offline edge cases");
  script(kit,"go('home')");
  capture("reserve");
+ long strixTime=SystemClock.elapsedRealtime();
+ org.json.JSONArray matches=StrixModels.match(getTargetContext(),"lost in the woods",new org.json.JSONArray().put("food inventory").put("lost in the woods"));
+ check(matches.getJSONArray(0).getInt(0)==1,"offline text inference");
+ try(java.io.InputStream is=getContext().getAssets().open("sample.jpg")){
+    android.graphics.Bitmap sample=android.graphics.BitmapFactory.decodeStream(is);
+    org.json.JSONArray objects=StrixModels.classify(getTargetContext(),sample);
+    check(objects.length()>0,"offline image inference");
+    System.out.println("STRIX MODELS "+objects);
+    android.util.Log.i("PreviewFeeds","STRIX MODELS "+objects+" combined ms "+(SystemClock.elapsedRealtime()-strixTime)+" PSS KiB "+android.os.Debug.getPss());
+    sample.recycle();
+ }
  check("true".equals(script(kit,"state.people[0].count=4;state.days=90;go('stores');totals().waterGap===360 && recipes.length>=185")),"Reserve water math");
  capture("kitchen");
  script(kit,"go('garden');actions.newBed();document.querySelector('#planted').value=plus(today(),-46);actions.saveBed();actions.plant(0);actions.picked();");

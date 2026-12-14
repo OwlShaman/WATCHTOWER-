@@ -96,3 +96,5 @@ except Exception as exc:
 # Offline county roads, forest boundaries and service listings.
 from field_maps import bundle
 bundle()
+from strix_models import prepare
+prepare(fetch, assets)
