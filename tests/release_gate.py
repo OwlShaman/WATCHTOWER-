@@ -7,12 +7,14 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'validation'/'field'))
+from attestation import audit,clinical_signature
 KEY = ROOT / 'review/independent.pem'
 CATEGORIES = ('critical', 'resources', 'compound', 'conflicts', 'priorities', 'medical', 'context', 'vision')
 
 def candidate():
     files = [ROOT / name for name in ('build.gradle', 'app/build.gradle', 'settings.gradle', 'gradle.properties')]
-    for folder in ('app/src', 'tests', '.github/workflows'):
+    for folder in ('app/src', 'tests', '.github/workflows', 'validation/field'):
         files.extend(p for p in (ROOT / folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts)
     manifest = [[str(p.relative_to(ROOT)), hashlib.sha256(p.read_bytes()).hexdigest()] for p in sorted(files)]
     return hashlib.sha256(json.dumps(manifest, separators=(',', ':')).encode()).hexdigest()
@@ -60,7 +62,10 @@ def release():
     report = Path(os.environ['STRIX_REVIEW']).resolve()
     data = report.read_bytes()
     subprocess.run(['openssl','dgst','-sha256','-verify',str(KEY),'-signature',str(report)+'.sig'],input=data,check=True)
-    check(json.loads(data),digest)
+    report_data=json.loads(data)
+    check(report_data,digest)
+    audit(report_data)
+    clinical_signature(ROOT,report,data)
     if candidate()!=digest:
         sys.exit('STRIX RELEASE BLOCKED. Candidate changed during review check.')
     print('Independent STRIX review verified for',digest)

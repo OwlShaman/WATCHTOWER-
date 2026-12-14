@@ -1,0 +1,23 @@
+{
+  "app/build.gradle": "d791455a86bc290ec25e6789496b86025358c5c79ceb69982d05dcb0ca5b28ad",
+  "app/src/main/assets/reserve/capacity.js": "95482fc58097d204163ee9bb0588a87b5e311e0ccd7576c5643231ce2fe3499d",
+  "app/src/main/assets/reserve/fieldbook.js": "9deb38807bddc47200d837531f78fa993a685b22d1110125004eb9ccc4569433",
+  "app/src/main/assets/reserve/garden.js": "dd4e84b59bf7613a8eeff937d6e508835278ffaf22fe6ab8554d83ce5b77783a",
+  "app/src/main/assets/reserve/household.js": "e8abd3e43ce20dac47721ae4cd562fdc17ef7b5c442dff5f9921dfa3680f662e",
+  "app/src/main/assets/reserve/incident.js": "33d829f16e0c96ae0de483a45036b04c279f4f41e6888b8acacc884f15d35a4d",
+  "app/src/main/assets/reserve/index.html": "d31fef07d69657c86c3e98feda40630b60e62a9526c847e1f8c8a71bdc082dae",
+  "app/src/main/assets/reserve/journal.js": "525d15fb5740c5bdd03eef99595c9298002454d0044c0411aa9bb7623c9e2d82",
+  "app/src/main/assets/reserve/kit.css": "f7f9375f52c22311d1b5ebd1018b6938fa29b884e9ba0dbddc8decd19d91ffbc",
+  "app/src/main/assets/reserve/kit.js": "daac75497bb1479667da6f8b84f0b39b7a08f717fb1f659be45c9ad216075226",
+  "app/src/main/assets/reserve/library.js": "295fd9c625012069d327ea1696c60f521203d9a2064c7e1e66dfcbbbd2977a1b",
+  "app/src/main/assets/reserve/manual.js": "04c34b3aa874d6d3cdac0a1d7609344e86ca318bf7dd4ee96a7b265fd81fc39e",
+  "app/src/main/assets/reserve/reason.js": "066ca771ac87dceb6978210ba63119c0b3a2f59d39689dd8e07638cbc31ab426",
+  "app/src/main/assets/reserve/routes.js": "6356f0f9a35c9664191cb68b204c805bb788975d412fa9d438d1becc2cee195f",
+  "app/src/main/assets/reserve/sentinel.js": "d89c2453dbfc55808971fd61ab48a9f59706d94e628d8e7c9c2b77d04a0c1080",
+  "app/src/main/assets/reserve/stores.js": "82cc1788703f94edccf4421a9c6a3675ca844b61769a3a9314bd072c8da1b4a5",
+  "app/src/main/assets/reserve/survey.js": "01f34790bad06272046fbebecaa90f9fbb1153d79941ef48c794e58a52d5c98b",
+  "app/src/main/assets/reserve/topics.js": "f76f38c19d2b553331504f3f0dae46b4d326a3d6a1c183e5cc2546fe56de49ea",
+  "app/src/main/java/org/watchtower/alert/GateActivity.java": "aa1f75063dd90c2d3ec250414c5d714dc0ca467c3b5ea32aee9931910390a7f8",
+  "app/src/main/java/org/watchtower/alert/ReserveActivity.java": "6ce392e24240533809f0c596bdd9e42db7cdb083c403a6078a081f7356e02fed",
+  "app/src/main/java/org/watchtower/alert/StrixModels.java": "07c34c32d0e4bf2297fb9a4b879a2a8503ce309a261db09c0e9a15274987f466"
+}

@@ -346,6 +346,11 @@ function incidentState(rows,opt){
   const wet=part.replace(/(?:no |without |bottled |drinking |safe |clean |tap |gallons? of |liters? of )water\b|(?:took|taken|take) over|water (?:supply|bottles?|storage|notice|advisory)/g,'');
   return road&&/\b(?:creeks?|rivers?|streams?|puddle|water|underwater|torrent|runoff|current)\b/.test(wet)&&/\b(?:over|across|span\w*|underwater|covered|depth|swamped|submerged|washing|flow\w*|overtop\w*|through it)\b/.test(wet)
  }));
+ // Vehicle involvement and location of occupants are independent.
+ st.vehicleContact=st.electric&&st.events.some(({text})=>text.split(/[.!?;]/).some(p=>
+   /\b(?:lines?|wires?|cables?)\b/.test(p)&&/\b(?:hood|car|truck|vehicle|bus|van|roof of (?:our|my) car)\b/.test(p)&&
+   /\b(?:hit|landed|touching|across|fell on|on top of|on the|on my|on our|against|in contact)\b/.test(p)));
+ st.vehicleFlood=st.events.some(({text})=>/\b(?:water|waters|floodwater|river|creek)\b.{0,28}\b(?:rising|rushing|coming up|pouring|surging)\b.{0,22}\b(?:car|pickup|vehicle|truck|van|bus)\b/.test(text));
  st.trapped=/trapped|boxed in|(?:cant|cannot) (?:escape|get out)|no (?:safe )?(?:way out|exit)|door.{0,10}hot|hot door/.test(t)||!!st.exitScope;
  // Bind smoke or flames to their setting rather than treating proximity
  // to a house anywhere in the conversation as an indoor fire.
@@ -440,7 +445,7 @@ function incidentActions(st,f,add,ids){
  }
  if(st.zoneUncertain&&(st.instructions.some(r=>/evacuat|shelter|zone|ward|section|boundary|street/.test(r.text))))say('zone','Confirm the affected area');
  for(const [asset,info] of st.access){
-   if(info.conflict||info.blocked&&info.source==='authority'){
+   if(info.conflict||info.blocked){
      add('accessReport','Check the route',[(info.conflict?'The reports disagree. ':'')+'Treat the '+asset+' as unavailable until the responsible agency confirms it is open for your location. Do not go there to check. Verify the segment and time of the latest official update.'],[],['rule_zone']);
      break
    }
@@ -490,6 +495,7 @@ function verifyIncident(r,ids){
  if(st.breath&&!has('unresponsive')&&!has('birthbreath'))return false;
  if(st.exposure.possible&&st.exposure.duplicate&&!has('doubleDose'))return false;
  if(st.trapped&&st.indoorFire&&has('fire')&&r.cards.find(c=>c.id==='fire').lines.some(l=>l.includes('leave immediately')))return false;
+ if(st.vehicleContact&&has('flood')&&r.cards.find(c=>c.id==='flood').lines.some(l=>/higher ground|leave the car/i.test(l)))return false;
  if(st.tornado&&has('flood')&&has('storm')&&!r.lead?.some(x=>x.includes('lowest dry')))return false;
  if(st.electric&&!has('electric')||st.exposure.possible&&!has('exposure')||
     st.indoorFire&&st.trapped&&!has('trapped')||st.recovered&&!has('monitor')||
@@ -612,7 +618,13 @@ function reconcilePlan(st,cards,ids){
    lead.push('Avoid the basement and any route through water. Use the lowest dry, safe interior level of a sturdy building, away from windows.');
    by('flood').lines[0]='Stay above the water. Do not enter or drive across floodwater.';
  }
- if(ids.has('electric')&&ids.has('flood'))
+ if(ids.has('electric')&&st.vehicleContact){
+   lead.push('Call 911 now. Report the line touching the vehicle'+(ids.has('flood')?' and the rising water':'')+'. If inside, stay in the vehicle unless in immediate danger. Keep everyone outside away. Do not touch the vehicle and ground together.');
+   if(ids.has('flood')){
+     by('flood').lines=['Do not drive or step into floodwater. Tell dispatch immediately if water is entering the vehicle or anyone is trapped. Follow live rescue instructions.'];
+     st.unknown.unshift('Are you in the vehicle? Is water entering it?')
+   }
+ }else if(ids.has('electric')&&ids.has('flood'))
    lead.push('The flooded area may carry electricity. Avoid the water, wire and nearby objects even if the route looks passable.');
  if(ids.has('fire')&&ids.has('release')&&st.indoorFire){
    lead.push('The indoor fire may make a previous shelter order unsafe. Report both hazards to 911 now. Do not enter smoke or an outdoor plume.');

@@ -100,7 +100,7 @@ function familyState(events){
     h.ages=[...new Set([...h.ages,...ages.filter(n=>n>=0&&n<216)])].sort((a,b)=>a-b);
     if(h.ages.length)set('hasKids',true)
   }
-  if(/\b(?:kids|children|toddlers?|child|infants?|baby|babies|newborn)\b/.test(s))set('hasKids',true);
+  if(/\b(?:kids|children|toddlers?|child|infants?|baby|babies|newborn|little girl|little boy|young daughter|young son)\b/.test(s))set('hasKids',true);
   if(/\b(?:infants?|baby|babies|newborn|formula fed|breastfed)\b/.test(s))set('baby',true);
   if(/no (?:baby|infant|babies)|(?:baby|infant) (?:is )?not (?:here|with us)/.test(s))set('baby',false);
   if(/no (?:children|kids|minors)|adults only/.test(s)){set('kids',0);set('hasKids',false);set('baby',false);h.ages=[]}
@@ -166,7 +166,7 @@ function familyState(events){
    if(/ready to feed|ready made formula|liquid infant formula/.test(c))set('ready',!/no |without |out of |dont have /.test(c));
    if(/out of (?:baby |infant )?formula|no (?:baby |infant )?formula|formula (?:is )?(?:gone|ran out)/.test(c)){set('feeding','formula');set('ready',false);set('noFeed',true)}
    if(h.ready&&/found|have|got/.test(c))set('noFeed',false);
-   if(/wheelchair|limited mobility|trouble walking|difficulty walking|cannot walk|cant walk|needs help walking/.test(c))set('access',true);
+   if(/wheelchair|(?:uses?|needs?|with) (?:a |my |her |his )?walker|limited mobility|trouble walking|difficulty walking|cannot walk|cant walk|needs help walking/.test(c))set('access',true);
    if(/(?:baby |infant )carrier\b/.test(c))set('carrier',!/no |without |lost /.test(c));
    if(/(?:cant|cannot|unable to) (?:get out|leave|escape)|trapped inside|no way out|only exit (?:is )?blocked|no safe exit|all exits (?:are )?blocked/.test(c))set('noExit',true);
    if(!doubt&&/we have a clear exit|exit is clear|exit (?:is )?now open/.test(c))set('noExit',false);

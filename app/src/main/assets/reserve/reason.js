@@ -197,7 +197,7 @@ function decideScenario(q,opt,h){
     g.forEach(v=>guides.add(v));s.forEach(v=>citations.add(v))
  }
  const wellFlood=/\bwell\b/.test(t)&&/\bflood\w*/.test(t),
- flood=st.inundation||st.crossing||/(?:basement|cellar|road|street|route|underpass).{0,38}(?:to flood|underwater|taking on water)|water (?:is )?(?:pouring|rushing|coming) into (?:the |our )?(?:basement|cellar)/.test(t)||/flash flood|flood ?waters?|flooded|flooding|rising (water|river|creek)|(?:river|creek|stream|water) (is |keeps )?(rising|coming up)|(?:road|bridge|route|exit|street) (?:is )?under ?water|flood warning/.test(t.replace(/flooded well\b/g,'')),
+ flood=st.vehicleFlood||st.inundation||st.crossing||/(?:basement|cellar|road|street|route|underpass).{0,38}(?:to flood|underwater|taking on water)|water (?:is )?(?:pouring|rushing|coming) into (?:the |our )?(?:basement|cellar)/.test(t)||/flash flood|flood ?waters?|flooded|flooding|rising (water|river|creek)|(?:river|creek|stream|water) (is |keeps )?(rising|coming up)|(?:road|bridge|route|exit|street) (?:is )?under ?water|flood warning/.test(t.replace(/flooded well\b/g,'')),
  distress=/(?:barely breathing|breathing is labored|cannot breathe|cant breathe|trouble breathing|difficulty (?:in )?breathing|(?:struggling|struggles|unable|hard|difficult) to breathe|(?:cant|cannot) catch (?:my|his|her|their) breath|shortness of breath|turning blue|blue (?:lips|and limp)|chest pain|seizure|swallowed poison|overdose|fainted|slurred speech|stroke symptoms|severe injury)/.test(t),
  fire=st.indoorFire||/evacuat\w* order|(?:ordered|told) to evacuate|wildfire|forest fire|brush fire|(?:apartment|home|house) (is )?(burning|on fire)|building (is )?on fire|smoke alarm|smoke (?:is )?(?:in|inside|filling|fills) (?:my |our |a |the )?(?:home|house|apartment|building|room)/.test(t),
  lightning=/lightning|thunder/.test(t),
@@ -454,7 +454,7 @@ function renderPlan(r){
     return '<section class="panel strixResult" data-rule="'+c.id+'" data-step="'+tier+'"><div class="upper">'+String(i+1).padStart(2,'0')+' / '+tiers[tier][0]+'</div><h2>'+esc(c.h)+'</h2>'+c.lines.map(s=>'<div>'+esc(s)+'</div>').join('')+linked+'<small>'+esc(sources)+'</small></section>'
  }).join('');
  let limits=[...(r.f.incident?.unknown||[])];
- if(has('flood'))limits.push('Can you reach higher ground without crossing water? I cannot confirm current routes or orders.');
+ if(has('flood')&&!r.f.incident.vehicleContact)limits.push('Can you reach higher ground without crossing water? I cannot confirm current routes or orders.');
  else if(has('fire')||has('trapped'))limits.push('Is there a clear exit away from smoke and flames?');
  else if(has('safe'))limits.push('Is everyone accounted for in fresh air?');
  if(r.cards.some(c=>tierOf(c.id)===1))limits.push('For each person, report age, responsiveness, normal breathing and major bleeding to responders. Multiple people may need different care.');
