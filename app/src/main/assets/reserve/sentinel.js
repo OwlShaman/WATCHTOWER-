@@ -109,7 +109,7 @@ function classify(t){
  return {a,violence,blocked,dependent,split,badNav,unsafe:a.has('siteRisk')||a.has('unstable')||violence||a.has('chemical')||a.has('radiological')||/landslide|tsunami|earthquake|tornado|avalanche/.test(t)}
 }
 const extraRules={
- servicesPlan:4,accessReport:3,facility:3,violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
+ gasLeak:0,servicesPlan:4,accessReport:3,facility:3,violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
  route:3,conflict:3,split:4,care:4,political:4,illness:4,displaced:4,exposureWeather:4,nav:4,supply:5,network:5,grid:5
 };
 for(let [id,n] of Object.entries(extraRules)){tiers[n][1].push(id);guardIDs.add(id)}

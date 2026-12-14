@@ -178,6 +178,7 @@ function decideScenario(q,opt,h){
  f.disputes=reconcileConditions(f,opt);f.risk=classify(t);
  if(!/\blost\b|wilderness|backcountry|stranded|hiking|trailhead/.test(navigation))f.risk.a.delete('wild');
  if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');if(st.power==='restored')f.risk.a.delete('grid');else f.powerless||=f.risk.a.has('grid');
+ if(st.gas)f.risk.unsafe=true;
  if(h){
    st.household=h;
    if(h.violence){f.risk.a.add('unrest');f.risk.violence=f.risk.unsafe=true}
@@ -444,7 +445,7 @@ function connect(cards,f,lost){
 }
 function renderPlan(r){
  const has=id=>r.cards.some(c=>c.id===id);
- let alert=r.urgent?'<div class="callout triage"><b>US emergency · Call 911 from safety.</b> '+(has('nocall')&&!has('violence')?'No signal reported. Signal for rescue or ask someone nearby to get help if safe. ':'')+'STRIX cannot send help. Medical review pending.</div>':'';
+ let alert=has('gasLeak')?'<div class="callout triage">Possible gas leak. Leave the area before using a phone. Call 911 from well away.</div>':r.urgent?'<div class="callout triage"><b>US emergency · Call 911 from safety.</b> '+(has('nocall')&&!has('violence')?'No signal reported. Signal for rescue or ask someone nearby to get help if safe. ':'')+'STRIX cannot send help. Medical review pending.</div>':'';
  let first=true;
  const plan=r.cards.map((c,i)=>{
     const tier=tierOf(c.id),sources=c.refs.map(k=>refs[k][0]).join(' · ');

@@ -76,7 +76,7 @@ function familyState(events){
   // Counts after a reported attack are casualties, not household members.
   const group=s.replace(/\b(?:shot|hit|injured|killed|wounded|shooting|attacked|found|saw|hurt|rescuing) (?:at )?\d+ (?:people|persons|kids|children|adults)\b|\b\d+ (?:people|persons|kids|children|adults) (?:(?:were|are|have|been|got|being) )*(?:shot|hit|injured|killed|wounded|missing|hurt)\b/g,' ');
   count('total',group.match(/\b(?:family|household|group|party|team) (?:of |has |is |size )?(\d+)\b/)||group.match(/\b(\d+) (?:of us|people|persons|in (?:our|my) (?:family|group)|total people)\b/)||s.match(/\b(?:we are|were|there are|all) (\d+) (?:here|together|in total|total|inside|outside|at home)\b/));
-  count('kids',group.match(/\b(\d+) (?:young |small |little |school age )?(?:children|kids|child|minors|toddlers?)\b/));
+  count('kids',group.match(/\b(\d+) (?:young |small |little |school age )?(?:children|kids|child|minors|toddlers?|boys|girls|daughters|sons)\b/));
   count('adults',group.match(/\b(\d+) (?:able |available )?(?:adults?|caregivers?|grown ups?)\b/));
   if(/\b(?:our|my|with the) twins\b/.test(group)&&h.kids==null){set('kids',2);set('hasKids',true)}
   if(/only (?:adult|caregiver|parent)|just me (?:and|with)|alone with (?:my|the) (?:kids|children)|no other adult/.test(s))set('adults',1);
@@ -196,11 +196,11 @@ function ageWords(n){
 // requesting rescue. Then allocate care and communications to that choice.
 function householdPlan(r){
  const st=r.f.incident,h=st.household,ids=new Set(r.cards.map(c=>c.id)),has=k=>ids.has(k);
- if(!h||!(has('violence')||h.facility||h.total||h.kids||h.ages.length||h.baby||h.adults||h.hasKids&&h.history.length>1))return null;
+ if(!h||!(h.access||has('gasLeak')||has('violence')||h.facility||h.total||h.kids||h.ages.length||h.baby||h.adults||h.hasKids&&h.history.length>1))return null;
  const hostile=has('violence'),street=hostile&&h.street,order=st.order&&!st.orderConflict&&!st.zoneUncertain?st.order:null;
- const smoke=st.indoorFire,escaped=(smoke||has('safe')||h.insideDanger)&&h.escaped,air=has('safe'),escape=smoke||air||h.insideDanger||order==='evacuate';
+ const smoke=st.indoorFire,escaped=(smoke||has('safe')||h.insideDanger)&&h.escaped,air=has('safe')||has('gasLeak'),escape=smoke||air||h.insideDanger||order==='evacuate';
  const blocked=h.blocked??r.f.risk.blocked;
- const exits=has('trapped')||h.noExit;
+ const exits=has('trapped')&&st.exitScope!=='partial'||h.noExit;
  const toddler=h.baby,young=h.hasKids||toddler,missing=h.together===false||h.together==null&&has('split');
  const group=h.uncertain.size?'your group':h.total===2?'both of you':h.total===1?'yourself':h.total?'all '+h.total+' of you':'everyone';
  const kids=h.uncertain.size?'the children':h.kids?(h.kids===1?'1 child':h.kids+' children'):'the children';
@@ -254,13 +254,15 @@ function householdPlan(r){
  for(const c of r.cards){
    if((tierOf(c.id)>1&&c.id!=='poison')||used.has(c.id))continue;
    if(c.id==='fire'&&hostile&&!smoke&&/evacuat/.test(r.f.text)&&!/wildfire|brush fire|forest fire/.test(r.f.text)){used.add(c.id);continue}
-   if(c.id==='fire'&&has('trapped')){used.add('fire');continue}
+   if(c.id==='fire'&&has('trapped')){use('fire',c.lines[0]);continue}
    use(c.id,c.lines.join(' '))
  }
  if(h.unhurt===false&&!has('injury')&&!has('unresponsive')&&!has('bleed'))use('injuryCheck','Tell 911 about the injury. Check responsiveness, normal breathing and severe bleeding now if safe. Follow dispatcher instructions.');
  if(missing)use('split','Someone is unaccounted for. Tell emergency services who is missing, their age and last known location. Keep the others together. Do not go into danger to search.');
  if(h.together===true)used.add('split');
- if(contact){
+ if(st.exitScope==='partial'&&smoke&&!escaped)use('unverifiedExit','One exit is affected. Use another only if it is clear of all hazards. If none is safe, tell rescuers your room and floor.');
+ if(h.access&&!young)use('care','Report mobility needs and request accessible help. Do not rely on stairs or routes you cannot use.');
+ if(contact&&!has('gasLeak')){
    if(h.facility)used.add('facility');
    refsToAdd.add('emergencyCall');
    const channel=h.calls===false||r.f.noCall;
@@ -278,7 +280,7 @@ function householdPlan(r){
    use('nocall',affected+call);used.add('network')
  }
  if(h.uncertain.size)questions.push('The household counts conflict. How many people, children and available adults are with you right now?');
- if(young&&!contact&&has('poison')){used.add('care')}else if(young&&(missing||escaped==='partial')){
+ if(young&&has('gasLeak')){use('care','Keep '+kids+' with an adult. Do not delay leaving for supplies.')}else if(young&&!contact&&has('poison')){used.add('care')}else if(young&&(missing||escaped==='partial')){
    use('care','Keep children who are with you supervised. Tell responders about '+kids+(ageText?' ('+ageText+')':'')+' and who may need help.');
  }else if(young){
    let line=h.together?'Stay together. ':'Count everyone now. ';
@@ -309,8 +311,8 @@ function householdPlan(r){
    const lines=[];
    if(blocked&&!escaped&&!has('trapped'))lines.push('Do not use the reported blocked route.');
    if(h.vehicle===false)lines.push('Do not count on driving.');
-   if(h.access)lines.push('Tell dispatch about mobility needs and request accessible assistance.');
-   else if(!has('trapped'))lines.push('If you must leave and have no safe transport, request pickup at a location confirmed safe by responders.');
+   if(h.access&&young)lines.push('Tell dispatch about mobility needs and request accessible assistance.');
+   else if(!h.access&&!has('trapped'))lines.push('If you must leave and have no safe transport, request pickup at a location confirmed safe by responders.');
    if(lines.length)use('route',lines.join(' '));else used.add('route')
  }else if(h.vehicle&&hostile)use('route','A vehicle does not make the street safe. Use it only if departure is necessary and the route is confirmed safe.');
  if(h.blocked===false)used.add('route');
@@ -347,7 +349,8 @@ function householdPlan(r){
 }
 function renderHousehold(r,p){
  const result=['<section class="familyReply">'];
- if(r.urgent)result.push('<div class="callout triage">'+(r.f.incident.household.answered?'Update dispatch with any changes.':'US emergency · Contact 911 when safe.')+' STRIX cannot send help.</div>');
+ if(p.used.has('gasLeak'))result.push('<div class="callout triage">Possible gas leak. Leave the area before using a phone. Call 911 from well away.</div>');
+ else if(r.urgent)result.push('<div class="callout triage">'+(r.f.incident.household.answered?'Update dispatch with any changes.':'US emergency · Contact 911 when safe.')+' STRIX cannot send help.</div>');
  for(const line of r.lead||[])result.push('<strong>'+esc(line)+'</strong>');
  if(p.opening)result.push('<p class="firstMove" data-rule="violence">'+esc(p.opening)+'</p>');
  result.push('<ol>');

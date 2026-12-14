@@ -219,6 +219,25 @@ function situationFacts(text,turn,prior){
  if(/\b(?:alert|warning|bulletin|notice)\b/.test(text))notice=true;
  if(notice&&/\b(?:didnt|did not|wasnt able to|wouldnt|wont|couldnt|could not|failed to|cant|cannot) (?:open|read|load|hear|see|understand|make out|display|download)\b/.test(text))emit('unknown','notice',true);
  for(const p of parts){
+   // Require plausible gas cues near a utility, an appliance or a
+   // distinctive odor. An unrelated hiss alone cannot identify a leak.
+   const clean=p.replace(/\b(?:no|not a|not|without) (?:gas leak|smell of gas|hissing|gas smell|rotten egg smell)\b/g,'');
+   const utility=/\b(?:propane|gas line|gas pipe|gas meter|stove|oven|range top|furnace|gas heater|boiler|gas main)\b/.test(clean);
+   const odor=/\b(?:smell\w*|odou?r|reeks?|stench)\b/.test(clean);
+   if(/\b(?:gas (?:is )?(?:leak\w*|escaping)|leak\w* (?:of )?(?:natural gas|propane)|(?:smell\w*|odou?r) (?:like |of )?(?:natural )?(?:gas|propane)|(?:gas|propane) smell)\b/.test(clean)||
+     utility&&/\b(?:hiss\w*|leak\w*|roaring)\b/.test(clean)||odor&&/rotten eggs?|sulph?ur/.test(clean)&&!/\b(?:drain|tap water|well water|drinking water|hot spring)\b/.test(clean))
+     emit('hazard','gas',true);
+   const authority=/\b(?:utility|water department|authorities|county|city|notice|warning|officials?|advisory|order)\b/.test(p);
+   const applies=/\b(?:water|faucets?|tap|supply|well)\b/.test(p)||prior.resources.water&&authority;
+   if(applies&&/\b(?:do not|dont|must not|mustnt|should not|never|not to|avoid|stop|forbids?) (?:any )?(?:us(?:e|ing)|drink(?:ing)?|consum(?:e|ing))\b/.test(p))
+      emit('restriction','water',true,authority?'authority':'report');
+   const egress=/\b(?:stair\w*|exits?|hallway|corridor|way out|doors?)\b/;
+   const barrier=/\b(?:blocked|smoky|smoke|flames|impassable|inaccessible|burning|too hot|full of fumes)\b/;
+   if(egress.test(p)&&barrier.test(p)&&!/\b(?:no smoke|not blocked|clear of smoke|smoke alarm|smoke detector)\b/.test(p)){
+     const total=/\b(?:only|all|both|no other)\b/.test(p);
+     const scope=/\b(?:back|front|side|rear|east|west|north|south|1|one)\b/.test(p);
+     emit('barrier','exit',total?'all':scope?'partial':'unknown')
+   }
    const source=/\b(?:county|police|dispatch|sheriff|authorities|officials?|transportation department)\b/.test(p)?'authority':'report';
    const uncertain=/\b(?:unsure|might|maybe|yesterday|old|earlier|rumou?r|not sure|could be)\b/.test(p);
    const asset=p.match(/\b(?:road|route|bridge|tunnel|pass|highway|underpass)\b/)?.[0]||(/\bit(?:s| is| was)\b/.test(p)?route:null);
@@ -260,6 +279,9 @@ function incidentState(rows,opt){
        // An informal reopening never clears a closure.
        st.access.set(subject,{value,source,blocked:value==='closed'||Boolean(earlier?.blocked&&source!=='authority'),conflict:!!conflict||!!earlier?.conflict});
      }
+     if(kind==='hazard'&&subject==='gas')st.gas=true;
+     if(kind==='restriction')st.waterBan=true;
+     if(kind==='barrier')st.exitScope=value;
      if(kind==='inundation')st.inundation=true;
      if(kind==='occupancy')st.outside=true;
      if(kind==='unknown')st.missingNotice=true;
@@ -324,7 +346,7 @@ function incidentState(rows,opt){
   const wet=part.replace(/(?:no |without |bottled |drinking |safe |clean |tap |gallons? of |liters? of )water\b|(?:took|taken|take) over|water (?:supply|bottles?|storage|notice|advisory)/g,'');
   return road&&/\b(?:creeks?|rivers?|streams?|puddle|water|underwater|torrent|runoff|current)\b/.test(wet)&&/\b(?:over|across|span\w*|underwater|covered|depth|swamped|submerged|washing|flow\w*|overtop\w*|through it)\b/.test(wet)
  }));
- st.trapped=/trapped|boxed in|cant (?:escape|get out)|no (?:safe )?(?:way out|exit)|only (?:exit|way out)|exit.{0,16}block|door.{0,10}hot|hot door|smoke.{0,25}(?:stair|hall|corridor|exit)/.test(t);
+ st.trapped=/trapped|boxed in|(?:cant|cannot) (?:escape|get out)|no (?:safe )?(?:way out|exit)|door.{0,10}hot|hot door/.test(t)||!!st.exitScope;
  // Bind smoke or flames to their setting rather than treating proximity
  // to a house anywhere in the conversation as an indoor fire.
  st.indoorFire=st.events.some(({text})=>text.split(/[.!?;]/).some(part=>{
@@ -353,6 +375,7 @@ function incidentState(rows,opt){
 
 // Reference-backed constraints. Each rule carries a named source, a priority
 // and an action. Free text and classifier output cannot supply action text.
+refs.gasLeak=['PHMSA • Gas emergencies','Leave the suspected leak area. Avoid ignition sources. Contact emergency services from well away.','https://primis.phmsa.dot.gov/stakeholder-comms/emergencyresponse/'];
 const safetyFacts={
  fallRisk:[1,'American Red Cross • Head, neck and spinal injury','https://www.redcross.org/take-a-class/resources/learn-first-aid/head-neck-spinal-injury',
  'Call 911 now. Give your location or nearest landmark and describe the fall. A head or spine injury is possible. Stay still in the position found unless immediate danger, CPR or control of severe bleeding requires movement.'],
@@ -395,6 +418,11 @@ function incidentActions(st,f,add,ids){
    add(id,label,[safetyFacts[id][3],...extra],[],['rule_'+id],urgent)
  };
  const t=f.text;
+ if(st.gas)add('gasLeak','Possible gas leak',[
+    st.outside?'Stay outside and well away. Keep others away and do not reenter.':
+     'Leave the affected area now by a safe path. Do not use a phone, switches, flames or appliances in the area. Do not look for the leak.',
+    'From well away, call 911 and the gas utility. Stay out until responders say it is safe.'
+ ],[],['gasLeak'],true);
  if(st.electric)say('electric','Avoid electrical contact');
  if(st.damage)say('quakeDamage','Damage after shaking');
  if(st.indoorFire&&st.trapped)say('trapped','Escape route compromised',
@@ -445,7 +473,7 @@ function incidentActions(st,f,add,ids){
    const relevant={medical_help:['fallRisk','fallCheck','limb','unresponsive','unclear','exposure','monitor','bleed','airway','injury'],electricity:['electric','grid','device','power'],fire:['fire','evacuate'],earthquake:['quake','quakeDamage'],floods:['flood']};
    for(const k of fresh)if(!(k==='electricity'&&st.power)&&relevant[k]&&!relevant[k].some(id=>ids.has(id)))st.unknown.push(topicPrompts[k]);
  }
- if(st.electric||st.exposure.possible||st.unsafeWater)f.risk.unsafe=true;
+ if(st.gas||st.electric||st.exposure.possible||st.unsafeWater)f.risk.unsafe=true;
 }
 function verifyIncident(r,ids){
  const st=r.f.incident;
@@ -457,6 +485,7 @@ function verifyIncident(r,ids){
    if(a.urgent&&!r.urgent||a.limb&&!has('limb')||(a.elevated||a.fall&&(a.spine||a.immobile))&&!has('fallRisk'))return false;
    if(a.limb&&a.sites.some(s=>lowerSite.test(s))&&!r.cards.find(c=>c.id==='limb').lines.some(s=>s.includes('Keep weight off')))return false;
  }
+ if(st.gas&&!has('gasLeak'))return false;
  if(has('safe')&&st.outside&&!has('outside'))return false;
  if(st.breath&&!has('unresponsive')&&!has('birthbreath'))return false;
  if(st.exposure.possible&&st.exposure.duplicate&&!has('doubleDose'))return false;
@@ -497,6 +526,15 @@ function supplyDecision(st,t){
  return null
 }
 function uncertainty(st,t){
+ const now=st.current;
+ if(/\b(?:open|available|operating|accepting people|still running)\b/.test(now)&&/\b(?:shelter|center|centre|clinic|hospital|store|school|service|pharmacy|station|fuel|bus)\b/.test(now))
+   return 'I cannot verify live availability offline. Check the facility or current local emergency notices before traveling. Which location and latest confirmed update do you have?';
+ if(/\b(?:campsite|camping|campsites|set up camp|pitch a tent)\b/.test(now)&&/\b(?:safe|safety|enough information|where|risk|suitable)\b/.test(now))
+   return 'I cannot clear a location from a description alone. Is it in a drainage or below unstable ground or damaged trees? What weather alerts and safe exits do you have?';
+ if(/\b(?:venue|building|site|place)\b/.test(now)&&/\b(?:safe|risk|safety)\b/.test(now))
+   return 'I cannot verify that location offline. What hazard have you observed, and what does the latest local notice say?';
+ if(/\b(?:photo|photos|photograph\w*|portrait|film)\b/.test(now)&&/\b(?:pack|trip|picnic)\b/.test(now))
+   return 'How many people, how long outdoors, what weather and what access to water will you have?';
  if(st.resources.water)return '';
  if(/\b(?:trailhead|hike|reach|miles?|before dark|nightfall)\b/.test(t)&&/enough|make it|how long|bar left|battery|bars left/.test(t))
   return 'What supply or battery level are you describing? I need the route distance, terrain, pace and daylight remaining. I cannot verify arrival or a safe route.';
