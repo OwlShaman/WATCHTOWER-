@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),cry
 const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
 const cases=JSON.parse(fs.readFileSync(0,'utf8')),scope={console,document:{querySelector(){return {}},addEventListener(){}},window:{addEventListener(){}},location:{},assert,localStorage:{getItem(){return null}},cases};
 function suite(){
- let tally={},failed=0;
+ let tally={},failed=0;const coldLost=[];
  const eq=(a,b)=>assert.equal(a,b),near=(a,b)=>assert(Math.abs(a-b)<.000001,String(a)+' vs '+b);
  for(let c of cases)try{
    let r=scenario(c.q);
@@ -20,7 +20,7 @@ function suite(){
      if(c.kind==='hazard'){
        let ids=r.cards.map(x=>x.id);for(let i of c.need)assert(ids.includes(i),i+' missing in '+ids);
        for(let i of c.avoid)assert(!ids.includes(i));
-       if(c.q.includes('lost, no immediate danger')&&c.q.includes('and -'))assert(ids.includes('hypothermia')&&ids.includes('lost'));
+       if(c.q.includes('lost, no immediate danger')&&c.q.includes('and -')){assert(ids.includes('hypothermia')&&ids.includes('lost'));coldLost.push(c.q)}
        if(c.q.includes('child not breathing'))assert(r.guides.includes('child'));
        if(c.q.includes('baby choking'))assert(r.guides.includes('baby'));
        if(c.q.includes('no stove')||c.q.includes('no fuel'))assert(!r.guides.includes('19'));
@@ -42,6 +42,8 @@ function suite(){
  eq(scenario('Can I boil water in my kitchen with no fuel?').guides.includes('19'),false);
  console.log('Offline scenarios',cases.length,'inputs',new Set(cases.map(c=>c.q+' '+(c.start||''))).size,'distinct',JSON.stringify(tally),'failures',failed);
  assert.equal(failed,0);
+ assert.equal(coldLost.length,82);
+ console.log('STRIX cold and lost regression',coldLost.length,'passed, distinct prompts',new Set(coldLost).size);
 }
 vm.runInNewContext(code+'\n('+suite.toString()+')()',scope);
 

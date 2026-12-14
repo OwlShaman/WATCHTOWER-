@@ -126,7 +126,7 @@ const guardIDs=new Set(['safe','evacuate','poison','unresponsive','flood','fire'
 function scenario(q,opt={}){
  if(q.length>1800)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
  const f=facts(q,opt),t=f.text;
- f.risk=classify(t);f.noCall||=f.risk.a.has('comms');f.powerless||=f.risk.a.has('grid');
+ f.disputes=reconcileConditions(f,opt);f.risk=classify(t);f.noCall||=f.risk.a.has('comms');f.powerless||=f.risk.a.has('grid');
  let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
  function add(id,h,lines,g=[],s=[],emergency=false){
     if(ids.has(id))return;
@@ -182,7 +182,7 @@ function scenario(q,opt={}){
    if(extremes)add('lost','Make yourself findable',['Prioritize immediate care and protection from exposure. Only remain where you are if it is safe. Mark your position and do not wander looking for a route.',f.noCall?'Use a visible marker, flashlight or whistle to signal for help.':'Share your last known position and condition with rescuers if possible.',...(f.hot&&!heat?['Seek shade, reduce exertion and watch for confusion or fainting. Those signs require emergency help.']:[])],['17'],f.hot?['lost','heat']:['lost']);
    else add('lost','Stay findable unless in danger',['Stop wandering and assess immediate hazards. If it is safe to stay, shelter where rescuers can find you.',f.noCall?'Signal with a whistle, flashlight or a visible marker. This app cannot summon help by itself.':'Tell rescuers your location, last known position and condition if possible.'],['17','15'],['lost']);
  }
- if(treatment&&!contam&&!urgent&&!f.risk.unsafe){
+ if(treatment&&!contam&&!urgent&&!f.risk.unsafe&&!f.altConflict){
    let warnings=['The source and contamination type matter. If fuel, chemicals, radioactive contamination or a do-not-use order are possible, do not use the water. Boiling does not fix those hazards.'];
    if(f.noHeat||f.powerless)warnings.push('Without safe heating equipment, use sealed drinking water or a source confirmed safe. Cloth removes sediment only. I cannot validate a filter or treatment product without its specifications.');
    else{
@@ -231,6 +231,8 @@ function verifyScenario(r){
  if(/no 1 is breathing|not breathing|isnt breathing|stopped breathing|unresponsive/.test(txt)&&!has('unresponsive')&&!has('birthbreath'))return false;
  if(/bleeding badly|severe bleeding|wont stop bleeding/.test(txt)&&!has('bleed')&&!has('delivery'))return false;
  if(has('poison')&&has('source'))return false;
+ if(r.f.altConflict&&(has('source')||g('19')))return false;
+ if(r.f.disputes?.length&&!has('conflict'))return false;
  if(r.f.risk.unsafe&&(has('lost')||has('source')))return false;
  if(r.f.risk.violence&&!has('violence')||r.f.risk.a.has('chemical')&&!has('chemical')||r.f.risk.a.has('radiological')&&!has('nuclear'))return false;
  if(has('lost')&&['nuclear','evacuate','safe','flood','fire','lightning'].some(has))return false;
@@ -289,7 +291,7 @@ function waterUI(p,f){
  }
 }
 function askLocal(s){
- let r=scenario(s,context),box=$('#guideResults');
+ let r=scenario(s,mergedConditions()),box=$('#guideResults');
  if(r.mode==='lookup')return false;
  if(r.mode==='water'){
    let v=totals(),p=parseWater(s,today(),state.confirmed?{...v,days:state.days}:null);
@@ -311,7 +313,7 @@ function askLocal(s){
 }
 actions.context=()=>{
  const opt=(k,text)=>'<label class="row nowrap"><input id="f'+k+'" type="checkbox" '+(context[k]?'checked':'')+'>'+text+'</label>';
- modal('Scenario details','<p class="small">For this question. Conditions are entered by you. No live sensors or network lookup.</p><div class="two">'+select('Conditions','climate',[['','Unknown'],['hot','Hot'],['cold','Cold']],context.climate)+select('Terrain','land',[['','Unknown'],['high','Mountain / ridge'],['low','Low channel']],context.land)+'</div>'+field('Elevation in feet, if known','elev',context.elev??'','number')+opt('pets','Pets to supply')+opt('infant','An infant is present')+opt('noCall','No signal')+opt('noHeat','No safe way to boil')+opt('powerless','Power is out')+btn('useContext','Apply to question','primary')+btn('clearContext','Remove conditions'))
+ modal('Scenario details','<p class="small">Conditions are saved only when you keep this note. Remove older notes to clear their conditions. No live sensors or network lookup.</p><div class="two">'+select('Conditions','climate',[['','Unknown'],['hot','Hot'],['cold','Cold']],context.climate)+select('Terrain','land',[['','Unknown'],['high','Mountain / ridge'],['low','Low channel']],context.land)+'</div>'+field('Elevation in feet, if known','elev',context.elev??'','number')+opt('pets','Pets to supply')+opt('infant','An infant is present')+opt('noCall','No signal')+opt('noHeat','No safe way to boil')+opt('powerless','Power is out')+btn('useContext','Apply to question','primary')+btn('clearContext','Remove conditions'))
 };
 actions.useContext=()=>{context={climate:get('climate'),land:get('land'),elev:get('elev')?amount('elev',-1500,30000):null};for(let k of ['pets','infant','noHeat','noCall','powerless'])context[k]=$('#f'+k).checked;closeBox();draw();if(currentQuery)actions.best()};
 actions.clearContext=()=>{context={};closeBox();draw()};

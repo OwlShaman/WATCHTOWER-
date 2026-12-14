@@ -56,6 +56,15 @@ function verify(){
     const got=response.cards.map(c=>c.id);for(const id of must)assert(got.includes(id),text+' '+id);
     for(const id of exclude)assert(!got.includes(id),text+' '+id);
  }
+ let kept=mergedConditions([{conditions:{climate:'cold',noCall:true,land:'low',elev:7200}}],{});
+ let cold=scenario('lost in the woods',kept);
+ for(const id of ['hypothermia','lost','nocall'])assert(cold.cards.some(c=>c.id===id));
+ let contradictory=scenario('boil river water at 2000 ft?',mergedConditions([{conditions:{elev:7200}}],{}));
+ assert(contradictory.cards.some(c=>c.id==='conflict'));assert(!contradictory.cards.some(c=>c.id==='source'));
+ assert.equal(terrainQuestions([{name:'a forest with tall trees',score:.12}],[]).length,0);
+ assert.equal(terrainQuestions([{name:'a forest with tall trees',score:.4}],[]).length,1);
+ assert.equal(terrainQuestions([{name:'a forest with tall trees',score:.4}],['tree']).length,0);
+ assert(scenario('lost, site hazard marked').cards.every(c=>c.id!=='lost'));
  let plans=0;
  for(let mask=0;mask<128;mask++)for(const notes of ['ordinary overnight stay','a wildfire','military invasion','chemical release','flood warning','thunder and lightning','rocky campsite','camping']){
    const flags=hazardsSite.filter((_,i)=>mask&(1<<i)).map(h=>h[0]);

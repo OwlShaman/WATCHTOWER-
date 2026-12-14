@@ -1,6 +1,6 @@
 # WATCHTOWER-
 
-## 0.9.0 • STRIX for Android
+## 0.9.1 • STRIX for Android
 
 See [STRIX.md](STRIX.md) for device models, continuing sessions, 13 calculators and test status. The independent release gate remains closed. Use the Android workflow asset generation before building. tests/bundle_earth.py includes the pinned model downloads.
 

@@ -226,6 +226,8 @@ public final class ReleaseSmoke extends Instrumentation {
     waitKit(kit,"!!document.querySelector('.surveyMap')");
     capture("layout");
     check("true".equals(script(kit,"document.querySelector('#site_tree').checked=true;actions.siteCheck();!document.querySelector('.surveyMap')")),"Suppress layout on tree hazard");
+    script(kit,"go('read','camp');back()");
+    waitKit(kit,"document.querySelector('#site_tree').checked && get('siteGroup')==='4' && !document.querySelector('.surveyMap')");
     script(kit,"go('read','camp')");
     capture("shelter");
     script(kit,"go('resources');document.querySelector('#metric').value='battery';actions.metric();[1000,80,90,10,60,2].forEach((n,i)=>document.querySelector('#m'+i).value=n);actions.compute()");
@@ -235,6 +237,11 @@ public final class ReleaseSmoke extends Instrumentation {
     waitKit(kit,"!!document.querySelector('#similar .item')");
     script(kit,"currentQuery='Lost in freezing weather and injured';actions.pin();currentQuery='I am dehydrated, no signal';draw();actions.best()");
     waitKit(kit,"['lost','hypothermia','injury','dry','nocall'].every(k=>!!document.querySelector('[data-rule='+k+']'))");
+    script(kit,"sessionChange([]);context={climate:'cold',noCall:true};currentQuery='Lost in the forest';actions.pin();window.beforeRestart=true;location.reload()");
+    waitKit(kit,"typeof window.beforeRestart==='undefined' && typeof loadKept==='function' && observations.length===1 && observations[0].conditions.noCall===true && !context.noCall");
+    script(kit,"go('ask');actions.best()");
+    waitKit(kit,"['lost','hypothermia','nocall'].every(k=>!!document.querySelector('[data-rule='+k+']'))");
+    capture("retained");
     script(kit,"sessionChange([]);go('home')");
     System.out.println("STRIX MODELS "+objects);
     android.util.Log.i("PreviewFeeds","STRIX MODELS "+objects+" combined ms "+(SystemClock.elapsedRealtime()-strixTime)+" PSS KiB "+android.os.Debug.getPss());

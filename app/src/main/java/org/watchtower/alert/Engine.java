@@ -27,7 +27,7 @@ final class Engine {
         String read(int hops) throws Exception {
             URL u=new URL(address); if(!u.getProtocol().equals("https")) throw new IOException("HTTPS required");
             javax.net.ssl.HttpsURLConnection c=(javax.net.ssl.HttpsURLConnection)u.openConnection();
-            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.9.0 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("User-Agent","WATCHTOWER-Android/0.9.1 (prototype)");c.setRequestProperty("Accept","application/json, application/geo+json, */*");
             try { int code=c.getResponseCode();
                 if((code==301||code==302||code==307||code==308)&&hops<2&&"www.ungeneva.org".equals(u.getHost())){
                     String target=c.getHeaderField("Location");

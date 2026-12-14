@@ -1,20 +1,64 @@
 // Retain user observations, not prior advice or model guesses. Review and remove outdated details.
 const sessionKey='watchtower.strix.observations.v1';
 let observations=[],snapshot=null,askSequence=0;
-try{const a=JSON.parse(localStorage.getItem(sessionKey)||'[]');if(Array.isArray(a)&&a.every(v=>typeof v.text==='string'&&Number.isFinite(v.time)))observations=a}catch(_){}
+const keptFlags={noCall:'No signal',noHeat:'No safe heat source',powerless:'Power out',infant:'Infant present',pets:'Pets'};
+function cleanConditions(raw){
+ const c={};
+ for(const k of Object.keys(keptFlags))if(raw?.[k]===true)c[k]=true;
+ if(['hot','cold'].includes(raw?.climate))c.climate=raw.climate;
+ if(['high','low'].includes(raw?.land))c.land=raw.land;
+ if(Number.isFinite(raw?.elev)&&raw.elev>=-1500&&raw.elev<=30000)c.elev=raw.elev;
+ return c
+}
+function conditionLabels(c={}){
+ return [...Object.keys(keptFlags).filter(k=>c[k]).map(k=>keptFlags[k]),
+  c.climate==='hot'?'Hot':c.climate==='cold'?'Cold':'',c.land==='low'?'Low channel':c.land==='high'?'High terrain':'',
+  c.elev!=null?num(c.elev)+' ft':''].filter(Boolean).join(' · ')
+}
+function loadKept(){
+ let rows=JSON.parse(localStorage.getItem(sessionKey)||'[]');
+ if(!Array.isArray(rows)||!rows.every(r=>typeof r?.text==='string'&&Number.isFinite(r.time)))throw Error('Invalid session');
+ return rows.map(r=>({text:r.text,time:r.time,conditions:cleanConditions(r.conditions)}))
+}
+try{observations=loadKept()}catch(_){failed=true}
+function mergedConditions(rows=observations,query=context){
+ const all=[...rows.map(r=>r.conditions),query].map(cleanConditions);
+ const values=k=>[...new Set(all.map(c=>c[k]).filter(v=>v!=null))];
+ const climates=values('climate'),lands=values('land'),elevations=values('elev');
+ const out={climate:climates[0],land:lands[0],elev:elevations[0],climates,lands,elevations};
+ for(const k of Object.keys(keptFlags))out[k]=all.some(c=>c[k]);
+ return out
+}
+function reconcileConditions(f,opt){
+ const disputes=[];
+ if(opt.climates?.includes('cold'))f.cold=true;
+ if(opt.climates?.includes('hot'))f.hot=true;
+ if(opt.lands?.includes('high'))f.exposed=true;
+ if(opt.lands?.includes('low'))f.canyon=true;
+ const heights=new Set(opt.elevations||[]);
+ if(opt.elev!=null)heights.add(opt.elev);
+ for(const m of f.text.matchAll(/(-?\d+(?:\.\d+)?)\s*(ft|feet|foot|meters?|metres?|m)\b/g))heights.add(+m[1]*(m[2][0]==='m'?1/.3048:1));
+ if(heights.size>1){f.elev=null;f.altConflict=true;disputes.push('Different elevations supplied. Confirm the current elevation before using a timed treatment.')}
+ if(f.hot&&f.cold)disputes.push('Both hot and cold conditions are recorded.');
+ if(opt.lands?.length>1)disputes.push('A ridge and a low channel are both selected.');
+ if(f.noCall&&/signal (?:is )?(?:back|restored)|can call now|phone works now/.test(f.text))disputes.push('The current phone connection is unclear.');
+ if(f.powerless&&/power (?:is )?(?:back|restored)|electricity (?:is )?back/.test(f.text))disputes.push('Both loss and restoration of power are recorded.');
+ if(f.noHeat&&/can boil now|stove works now/.test(f.text))disputes.push('Cooking equipment availability has changed.');
+ return disputes
+}
 function joined(q,rows=observations){return [...rows.map(v=>v.text),q].filter(Boolean).join('. ')}
-function sessionChange(next){
+function sessionChange(next,keepDraft=false){
  if(joined('',next).length>1200)throw Error('Keep the active situation under 1,200 characters. Remove resolved observations first.');
  if(next.length)localStorage.setItem(sessionKey,JSON.stringify(next));else localStorage.removeItem(sessionKey);
- observations=next;currentQuery='';askSequence++;topic='';go('ask')
+ observations=next;if(!keepDraft){currentQuery='';context={}}askSequence++;topic='';go('ask')
 }
-actions.pin=()=>{if(!currentQuery)throw Error('Describe a situation first.');sessionChange([...observations,{text:currentQuery,time:Date.now()}]);$('#guideResults').scrollIntoView({block:'start'})};
-actions.resolve=i=>sessionChange(observations.filter((_,j)=>j!==Number(i)));
-actions.endSession=()=>{if(confirm('Delete all saved STRIX observations, clear this question and discard the current photo?')){context={};snapshot=null;discardPhoto();sessionChange([])}};
+actions.pin=()=>{if(!currentQuery)throw Error('Describe a situation first.');sessionChange([...observations,{text:currentQuery,time:Date.now(),conditions:cleanConditions(context)}]);$('#guideResults').scrollIntoView({block:'start'})};
+actions.resolve=i=>sessionChange(observations.filter((_,j)=>j!==Number(i)),true);
+actions.endSession=()=>{if(confirm('Delete all saved STRIX observations, clear this question and discard the current photo?')){context={};snapshot=null;siteDraft=null;discardPhoto();sessionChange([])}};
 function sessionUI(){
  return '<div class="chipbar">'+btn('pin','Keep in session','tiny')+btn('semantic',frameData?'Photo + text':'Related guides','tiny')+(frameData?btn('detach','Remove photo','tiny'):'')+btn('endSession','Delete session','tiny')+'</div>'+
- '<small>Only kept observations persist locally. Remove resolved conditions. Clear resets the question only. Anyone with app access can read saved notes.</small>'+
- (observations.length?'<section class="panel"><h2>Active observations</h2>'+observations.map((r,i)=>'<div class="rule">'+esc(r.text)+'<small>'+esc(new Date(r.time).toLocaleString())+' · Reconfirm before use</small>'+btn('resolve','Remove','tiny',i)+'</div>').join('')+'</section>':'')+'<div id="similar"></div>'
+ '<small>Kept notes include selected conditions. Clear resets the draft. Remove old observations when conditions change. Anyone with app access can read saved notes.</small>'+
+ (observations.length?'<section class="panel"><h2>Active observations</h2>'+observations.map((r,i)=>'<div class="rule">'+esc(r.text)+(conditionLabels(r.conditions)?'<small class="mint">'+esc(conditionLabels(r.conditions))+'</small>':'')+'<small>'+esc(new Date(r.time).toLocaleString())+' · Reconfirm before use</small>'+btn('resolve','Remove','tiny',i)+'</div>').join('')+'</section>':'')+'<div id="similar"></div>'
 }
 function strixMenu(){
  return '<div class="chipbar">'+link('survey','Photo & site','tiny')+link('resources','Resources','tiny')+btn('sensors','Local conditions','tiny')+'</div>'
@@ -59,12 +103,13 @@ const categoriesStrix=[
 function classify(t){
  const a=new Set(categoriesStrix.filter(([k,h,re])=>re.test(k==='grid'?t.replace(/(?:communications?|phone|network|cell|comms|internet) (?:outage|blackout)/g,''):t)).map(x=>x[0]));
  if(/bank (?:is )?eroding|tree[s]? (?:are )?falling|falling trees|rockfall|unstable slope/.test(t))a.add('unstable');
+ if(/site hazard marked|damaged limbs|leaning trees|cracking slope|damaged walls|exit or accessibility problem|channel, flood marks/.test(t))a.add('siteRisk');
  const violence=['invasion','unrest'].some(k=>a.has(k));
  const blocked=/blocked|impassable|washed out|bridge (?:out|collapsed)|roads? closed|closed road|no (?:fuel|transport|car|vehicle|gasoline|gas in (?:the |our |my )?car)|out of (?:fuel|gas)|stranded without/.test(t);
  const dependent=/wheelchair|elderly|senior|disabled|disability|limited mobility|cannot walk|cant walk|oxygen concentrator|dialysis|insulin|medical (?:device|condition)|ventilator/.test(t);
  const split=/separated|missing child|cant find (?:my|our) (?:child|son|daughter|family)|lost (?:my|our) (?:child|son|daughter)/.test(t);
  const badNav=/gps.{0,20}(wrong|inaccurate|stale|unreliable|drifting|broken|not working)|(?:bad|no|unreliable|inaccurate|wrong|stale) gps|(?:old|outdated|stale) maps?|map.{0,15}(old|outdated|stale)/.test(t);
- return {a,violence,blocked,dependent,split,badNav,unsafe:a.has('unstable')||violence||a.has('chemical')||a.has('radiological')||/landslide|tsunami|earthquake|tornado|avalanche/.test(t)}
+ return {a,violence,blocked,dependent,split,badNav,unsafe:a.has('siteRisk')||a.has('unstable')||violence||a.has('chemical')||a.has('radiological')||/landslide|tsunami|earthquake|tornado|avalanche/.test(t)}
 }
 const extraRules={
  violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
@@ -72,8 +117,10 @@ const extraRules={
 };
 for(let [id,n] of Object.entries(extraRules)){tiers[n][1].push(id);guardIDs.add(id)}
 function extendPlan(f,add,ids,guides){
+ if(f.disputes?.length)add('conflict','Check changed conditions',[...f.disputes,'Remove outdated notes or correct Conditions. Keep active hazards in view.'],['radio']);
  const t=f.text,{a,violence,dependent,split,blocked,badNav}=f.risk;
  const guide=(id,g=id,critical=true)=>{let b=books.find(z=>z.id===g);add(id,b.label,[b.urgent,b.steps[0]],[g],[],critical)};
+ if(a.has('siteRisk'))add('incident','Site hazard recorded',['Suspend the proposed layout. Confirm the hazard and any accessible exit from a safe position.'],['camp','slide'],[],true);
  if(a.has('unstable'))add('incident','Unstable ground or overhead hazards',['Avoid a failing bank, falling trees and the path of debris. Move away if a clear exit exists. Request help if blocked.'],['slide','camp'],[],true);
  if(violence)guide('violence','conflict');
  if(a.has('political'))add('political','Verify instructions before travel',['Avoid gatherings and confrontation. Check the time and source of instructions. Confirm independently when messages conflict. A political event alone does not establish that a particular route is safe or unsafe.'],['conflict','radio']);

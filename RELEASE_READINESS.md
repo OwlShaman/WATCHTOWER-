@@ -36,7 +36,7 @@ Black satellite screenshots, repetitive diagrams, ambiguous location setup and P
 - Recheck after losing network access, after airplane mode, and after service recovery. Test large text, touch targets and scrolling on a physical device.
 - Measure memory, map redraw rate, data use and battery consumption with a dense set of agency observations. Device and sustained alert checks remain open.
 
-## STRIX 0.9.0 Android preview
+## STRIX 0.9.1 Android preview
 
 Release is blocked. No independent reviewer key or signed holdout results are enrolled. A passing continuous integration run produces a debug build only.
 
