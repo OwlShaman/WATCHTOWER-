@@ -346,6 +346,32 @@ function verifyScenario(r){
  if(r.urgent&&r.f.noCall&&!has('nocall'))return false;
  return verifyIncident(r,ids)&&!r.cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)
 }
+const medicalNotice='General information only. STRIX cannot diagnose or replace professional medical advice. Follow emergency dispatcher instructions.';
+function careReferences(r){
+ // Cite the actions selected for this turn. Never search the prompt for
+ // medical words or cite an unrelated search result as supporting evidence.
+ const keys=new Set();
+ let care=false;
+ for(const c of r.cards){
+   const firstAid=tierOf(c.id)===1||['exposure','doubleDose','fallCheck','limb','device','illness','dry','injury'].includes(c.id)||
+     c.refs.some(k=>books.some(b=>b.category==='First aid'&&k==='guide'+b.id));
+   if(!firstAid)continue;
+   care=true;
+   for(const k of c.refs)keys.add(k)
+ }
+ if(r.household?.refs.includes('feedingPlan')){care=true;keys.add('feedingPlan')}
+ if(!care)return '';
+ if(r.f.incident?.fieldAccess&&r.citations.includes('lost'))keys.add('lost');
+ const urls=new Set(),links=[];
+ for(const key of keys){
+   const [title,,url]=refs[key]||[];
+   if(!title||!/^https:\/\//.test(url)||urls.has(url))continue;
+   links.push(source(title,url));urls.add(url)
+ }
+ return '<aside class="careSources"><strong>Medical information</strong><p>'+esc(medicalNotice)+'</p>'+
+    (links.length?'<small>References for this reply · Links open online</small>'+links.join(''):'<small>No specific reference available for this reply. Check with a clinician.</small>')+
+    '<small>Offline summary by STRIX. This reply has not been clinically reviewed.</small></aside>'
+}
 function citations(keys){
  return '<details><summary>Sources & assumptions • offline</summary><div class="stack">'+[...new Set(keys)].filter(k=>refs[k]).map(k=>{let [name,line,url]=refs[k];return '<div class="rule"><h3>'+esc(name)+'</h3><p>'+esc(line)+'</p>'+source('Original online',url)+'</div>'}).join('')+'<small>Offline reference notes • December 2026. A source link needs a connection. These summaries and calculations run locally.</small></div></details>'
 }
@@ -409,10 +435,10 @@ function askLocal(s){
  if(r.mode==='safety'){
    if(r.household){
       pendingKey=r.f.incident.unknown.some(x=>!Object.values(topicPrompts).includes(x))?'':r.household.pending;
-      box.innerHTML=renderHousehold(r,r.household)+citations([...r.household.refs,...r.citations,...r.guides.map(k=>'guide'+k)]);
+      box.innerHTML=renderHousehold(r,r.household)+careReferences(r)+citations([...r.household.refs,...r.citations,...r.guides.map(k=>'guide'+k)]);
       return true
    }
-   box.innerHTML=renderPlan(r)+
+   box.innerHTML=renderPlan(r)+careReferences(r)+
     r.guides.map(k=>{let b=books.find(v=>v.id===k);return row('ask',b.label,b.agency+' • open steps','guide',k)}).join('')+
     citations([...r.citations,...r.guides.map(k=>'guide'+k)]);return true
  }
@@ -481,7 +507,7 @@ function displayActions(r){
 }
 function renderPlan(r){
  const has=id=>r.cards.some(c=>c.id===id);
- let alert=has('gasLeak')?'<div class="callout triage">Possible gas leak. Leave the area before using a phone. Call 911 from well away.</div>':r.urgent?'<div class="callout triage"><b>US emergency · Call 911 from safety.</b> '+(has('nocall')&&!has('violence')?'No signal reported. Signal for rescue or ask someone nearby to get help if safe. ':'')+'STRIX cannot send help. Medical review pending.</div>':'';
+ let alert=has('gasLeak')?'<div class="callout triage">Possible gas leak. Leave the area before using a phone. Call 911 from well away.</div>':r.urgent?'<div class="callout triage"><b>US emergency · Call 911 from safety.</b> '+(has('nocall')&&!has('violence')?'No signal reported. Signal for rescue or ask someone nearby to get help if safe. ':'')+'STRIX cannot send help.</div>':'';
  let first=true;
  const plan=displayActions(r).map((c,i)=>{
     const tier=tierOf(c.id),sources=c.refs.map(k=>refs[k][0]).join(' · ');

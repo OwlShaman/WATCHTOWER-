@@ -57,3 +57,8 @@ header button[hidden]{display:none!important}
 .chatMeta{text-align:center;color:var(--dim);font-size:11px;line-height:16px;padding-top:4px;max-height:38px;overflow:auto}
 @media(max-width:790px){.chatShell{--dock:65px}.composer{left:0}}
 @media(max-height:540px) and (max-width:790px){body:has(.chatShell) aside{display:none}.chatShell{--dock:0px}.chatMeta{display:none}.composer{padding-top:3px}.chatInput #query{max-height:76px}.chatShell #guideResults{scroll-margin-top:62px}}
+
+.careSources{margin:12px 0;padding:14px 16px;border:1px solid var(--line);border-radius:16px;overflow-wrap:anywhere}
+.careSources p{margin:6px 0 10px;font-size:.94rem}
+.careSources small{display:block;line-height:1.45}
+.careSources a{display:flex;align-items:center;min-height:44px;font-size:.92rem;text-decoration:underline;text-underline-offset:3px;padding:5px 0}
