@@ -33,6 +33,24 @@ function incidentChecks(){
  must(ask('She is no longer unresponsive and breathing normally.'),'monitor');
  must(ask(down,'Is he awake and breathing normally?'),'unresponsive');
  must(ask(down,'Someone says he is awake and breathing normally.'),'unresponsive');
+
+ // Ambiguous recovery reports must not supersede a critical observation.
+ for(const uncertain of [
+   'He seems awake and breathing normally.',
+   'He appears awake and breathing normally.',
+   'Looks like he is awake and breathing normally.',
+   'He is probably awake and breathing normally.',
+   'I think he is awake and breathing normally.',
+   'I am not sure he is awake and breathing normally.'
+ ]){
+   const r=ask(initial,down,uncertain);
+   must(r,'exposure','unresponsive');
+   assert(!ids(r).includes('monitor'),uncertain);
+   const confirmed=ask(initial,down,uncertain,back);
+   must(confirmed,'exposure','monitor');
+   assert(!ids(confirmed).includes('unresponsive'),uncertain);
+ }
+
  must(ask('Mom is unresponsive.','A neighbor says she is awake and breathing normally.'),'unresponsive');
  must(ask(down,'He is no longer unresponsive.'),'unresponsive');
  must(ask('There is a smoky smell in the apartment.'),'fire');
