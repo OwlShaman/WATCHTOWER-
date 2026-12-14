@@ -49,6 +49,12 @@ function verify(){
    assert(plan.lines.some(l=>l.includes('potable')));assert.equal(plan.stop,!!(mask&79)||/wildfire|invasion|chemical|flood|lightning/.test(notes),notes+mask);plans++;
  }
  console.log('STRIX site rules',plans,'0 failed. Synthetic flags, not photos.');
+ for(const id of ['camp','repairs','polaris','hitches','slide','waste','mealsafe','outage'])assert(fieldFigure(id).includes('<svg'));
+ assert(books.length>=56);assert.equal(books.length,new Set(books.map(b=>b.id)).size);
+ for(const b of books){assert(refs['guide'+b.id]);assert(b.steps.length>=2&&/^https:/.test(b.url),b.label)}
+ const hazard=sitePlan({notes:'calm',people:2,days:2,flags:[],pins:[{k:'hazard'}],gear:'tarp'});
+ assert(!arrangement(hazard,2,2,'tarp').includes('<svg'));
+ assert(arrangement({stop:false},2,2,'tarp').includes('Tarp candidate'));
  const r=scenario('lost, injured, dehydrated and shivering in freezing temperatures');
  for(let id of ['lost','injury','dry','hypothermia'])assert(r.cards.some(c=>c.id===id));
 }

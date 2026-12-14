@@ -12,22 +12,26 @@ actions.pin=()=>{if(!currentQuery)throw Error('Describe a situation first.');ses
 actions.resolve=i=>sessionChange(observations.filter((_,j)=>j!==Number(i)));
 actions.endSession=()=>{if(confirm('Delete all saved STRIX observations, clear this question and discard the current photo?')){context={};snapshot=null;discardPhoto();sessionChange([])}};
 function sessionUI(){
- return '<div class="chipbar">'+btn('pin','Keep in session','tiny')+btn('semantic','Related guides','tiny')+btn('endSession','Delete session','tiny')+'</div>'+
+ return '<div class="chipbar">'+btn('pin','Keep in session','tiny')+btn('semantic',frameData?'Photo + text':'Related guides','tiny')+(frameData?btn('detach','Remove photo','tiny'):'')+btn('endSession','Delete session','tiny')+'</div>'+
  '<small>Only kept observations persist locally. Remove resolved conditions. Clear resets the question only. Anyone with app access can read saved notes.</small>'+
  (observations.length?'<section class="panel"><h2>Active observations</h2>'+observations.map((r,i)=>'<div class="rule">'+esc(r.text)+'<small>'+esc(new Date(r.time).toLocaleString())+' · Reconfirm before use</small>'+btn('resolve','Remove','tiny',i)+'</div>').join('')+'</section>':'')+'<div id="similar"></div>'
 }
 function strixMenu(){
  return '<div class="chipbar">'+link('survey','Photo & site','tiny')+link('resources','Resources','tiny')+btn('sensors','Local conditions','tiny')+'</div>'
 }
+function guideTexts(){return books.map(b=>b.label+' '+(b.keys||''))}
 actions.semantic=()=>{
  const q=joined(currentQuery);if(!q||q.length>1800)throw Error('Enter a short question or trim your observations.');
  $('#similar').textContent='Matching saved references on device…';
- prompt('kit:related',JSON.stringify({ticket:++askSequence,q,docs:books.map(b=>b.label+' • '+b.keys)}))
+ prompt('kit:related',JSON.stringify({ticket:++askSequence,q,docs:guideTexts(),...(frameData?{data:frameData}:{})}))
 };
-function relatedResult(ticket,list){
+function relatedResult(ticket,output){
+ const list=output?.guides;
  if(ticket!==askSequence||!$('#similar'))return;
- $('#similar').innerHTML='<section class="panel"><h2>Possible matches</h2><small>Local language model · Compare titles before opening. These suggestions cannot change the action plan.</small>'+((list||[]).filter(a=>a[1]>.18&&books[a[0]]).map(a=>{let b=books[a[0]];return row('ask',b.label,b.agency,'guide',b.id)}).join('')||'<p>No reliable match. Use the categories below.</p>')+'</section>'
+ const hints=output?.labels?.filter(l=>l.score>=.20).slice(0,3).map(l=>esc(l.name)).join(' / ');
+ $('#similar').innerHTML='<section class="panel"><h2>Possible matches</h2><small>'+(frameData?'Photo + text':'Text')+' · TinyCLIP · Compare titles before opening. These suggestions cannot change the action plan.</small>'+(frameData?'<p>Unverified photo suggestions · '+(hints||'No clear match')+'</p>':'')+((list||[]).filter(a=>a[1]>.18&&books[a[0]]).map(a=>{let b=books[a[0]];return row('ask',b.label,b.agency,'guide',b.id)}).join('')||'<p>No reliable match. Use the categories below.</p>')+'</section>'
 }
+actions.detach=()=>{askSequence++;discardPhoto();draw()};
 actions.sensors=()=>launch('snapshot');
 function displaySnapshot(d){
  snapshot=d;
@@ -44,11 +48,11 @@ const categoriesStrix=[
  ['natural','Natural disaster',/flood|wildfire|earthquake|aftershock|hurricane|tornado|tsunami|landslide|mudslide|avalanche/],
  ['radiological','Radiological hazard',/nuclear|radioactive|radiation (?:alert|emergency|leak)|fallout/],
  ['biological','Public health emergency',/biological (?:attack|hazard|event|emergency|exposure)|outbreak|epidemic|pandemic|infectious disease/],
- ['chemical','Chemical exposure',/chemical (?:release|attack|emergency|exposure|spill|leak|cloud|plume|burn)|toxic (?:gas|plume|cloud|spill)|hazmat/],
- ['grid','Infrastructure failure',/grid (?:failure|collapse|down|is down)|infrastructure (?:collapse|failure)|power (?:outage|failure|is out)|blackout|no electricity|no power/],
+ ['chemical','Chemical exposure',/(?:chlorine|ammonia|chemical) (?:release|attack|emergency|exposure|spill|leak|cloud|plume|burn)|toxic (?:gas|plume|cloud|spill)|hazmat/],
+ ['grid','Infrastructure failure',/lost (?:power|electricity)|grid (?:failure|collapse|down|is down)|infrastructure (?:collapse|failure)|power (?:outage|failure|is out)|blackout|no electricity|no power/],
  ['comms','Communications failure',/(?:comms|communications?|cell|phone|internet|network) (?:blackout|outage|down|is down|failure|collapse)|no (?:service|signal|reception|bars|phone|cell)/],
  ['scarcity','Supply disruption',/supply chain|economic (?:collapse|crisis)|shortages?|stores (?:are )?empty|no food|food (?:crisis|scarcity)|out of food/],
- ['wild','Wilderness',/\blost\b|wilderness|backcountry|stranded|hiking|trailhead/],
+ ['wild','Wilderness',/\blost\b(?! (power|electricity))|wilderness|backcountry|stranded|hiking|trailhead/],
  ['exposure','Extreme exposure',/hypothermia|freezing|blizzard|winter|heat ?wave|heat stroke|extreme (?:weather|heat|cold)|frostbite|lightning|severe weather/],
  ['displaced','Displacement',/displaced|displacement|humanitarian|refugee|evacuation center|evacuation centre|no home|homeless|temporary shelter/]
 ];
@@ -92,10 +96,11 @@ function extendPlan(f,add,ids,guides){
  if(a.has('displaced'))guide('displaced','access',false);
  if((dependent||f.infant||f.infantInGroup||f.young)&&(a.size||ids.size)&&!ids.has('displaced')&&!ids.has('device')&&!/water (?:storage|for)|gallons?|liters?|boil|filter/.test(t))
   add('care','Dependents and access',['Keep each child with a caregiver. Account for mobility, medications, feeding and power needs. Confirm assistance and an accessible destination before planned movement.'],['access','family']);
+ if(/no (?:safe |drinking )?water|out of water/.test(t)&&(ids.size||a.has('wild')))add('supply','No confirmed safe water',['Seek a verified safe supply and urgent assistance. Do not rely on untested sources. Never give fluids to someone with impaired alertness.'],['dry','waterstore']);
  if(a.has('scarcity'))add('supply','Count usable supplies',['Check intact safe water, ready-to-eat food, essential medicines and power separately. Set aside a reserve and compare daily use with reliable replenishment. Do not count an unconfirmed delivery.'],['waterstore','coldfood']);
  if(f.powerless&&!ids.has('power')&&!/boil|filter/.test(t)&&(ids.size||a.has('grid')&&!/water|food|boil|filter|cook|gallons?/.test(t))&&!ids.has('source')&&!ids.has('safe'))guide('grid','outage',false);
- if(f.noCall&&ids.size===0&&!/water|food|calories|shelf|garden|boil|filter|lost|stranded/.test(t))add('network','Communication outage',['Check emergency calling if possible. Use a battery radio for official updates. Agree on a safe check-in time and contact. Offline drafts do not confirm delivery.'],['radio','family']);
- if(a.has('exposure')&&!ids.has('heat')&&!ids.has('hypothermia')&&!ids.has('lightning')&&!/water|food|gallons?|boil|filter/.test(t))add('exposure','Check for exposure',[f.cold?'Seek dry layers and insulation from the ground where safe. Check for shivering, confusion and poor coordination.':'Confirm temperature, rain, wind and access to safe shelter. Watch for confusion or collapse and seek emergency help.'],f.cold?['12']:['13']);
+ if(f.noCall&&![...ids].some(k=>tierOf(k)<2)&&!/water|food|calories|shelf|garden|boil|filter|lost|stranded/.test(t))add('network','Communication outage',['Check emergency calling if possible. Use a battery radio for official updates. Agree on a safe check-in time and contact. Offline drafts do not confirm delivery.'],['radio','family']);
+ if(a.has('exposure')&&!ids.has('unclear')&&!ids.has('heat')&&!ids.has('hypothermia')&&!ids.has('lightning')&&!/water|food|gallons?|boil|filter/.test(t))add('exposure','Check for exposure',[f.cold?'Seek dry layers and insulation from the ground where safe. Check for shivering, confusion and poor coordination.':'Confirm temperature, rain, wind and access to safe shelter. Watch for confusion or collapse and seek emergency help.'],f.cold?['12']:['13']);
  if((/shelter in place|stay put/.test(t)&&/evacuat|leave now/.test(t))||(/no signal/.test(t)&&/signal restored|signal is back/.test(t))||(/road (?:is )?open/.test(t)&&blocked))add('conflict','Conflicting observations',['Confirm which report is current. Remove obsolete notes. Do not treat a reported reopening as clearance to enter danger.'],['radio']);
 }
 refs.disaster=['FEMA • Hazard information sheets','Different hazards require different shelter and evacuation actions. Use current local instructions.','https://www.ready.gov/sites/default/files/2025-02/fema_full-suite-hazard-info-sheets.pdf'];

@@ -46,16 +46,16 @@ public final class ReserveActivity extends GateActivity {
         String call=(photo?"imageResult(":"relatedResult(")+n+",";
         if(!busy.compareAndSet(false,true)){browser.evaluateJavascript(call+"null)",null);notice("Model busy. Try again.");return;}
         inference.execute(()->{
-            JSONArray answer=null;
+            JSONObject answer=null;
             try{
-                if(photo){
+                if(request.has("data")){
                     byte[] bytes=Base64.decode(request.getString("data"),Base64.NO_WRAP);
                     BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
                     BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
                     if(opts.outWidth!=224||opts.outHeight!=224)throw new IllegalArgumentException();
                     Bitmap b=BitmapFactory.decodeByteArray(bytes,0,bytes.length);
-                    try{answer=StrixModels.classify(getApplicationContext(),b);}finally{if(b!=null)b.recycle();}
-                }else answer=StrixModels.match(getApplicationContext(),request.getString("q"),request.getJSONArray("docs"));
+                    try{answer=StrixModels.infer(getApplicationContext(),request.optString("q"),request.getJSONArray("docs"),b);}finally{if(b!=null)b.recycle();}
+                }else answer=StrixModels.infer(getApplicationContext(),request.getString("q"),request.getJSONArray("docs"),null);
             }catch(Exception|LinkageError e){/* keep local manual and rule-based answers usable */}
             finally{busy.set(false);}
             String js=call+(answer==null?"null":answer.toString())+")";

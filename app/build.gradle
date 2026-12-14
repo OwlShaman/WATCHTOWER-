@@ -26,8 +26,5 @@ tasks.matching { it.name in ['preReleaseBuild','packageRelease','assembleRelease
     dependsOn 'verifyStrixRelease'
 }
 
-android { androidResources { noCompress += 'tflite' } }
-dependencies {
-    implementation 'com.google.mediapipe:tasks-text:0.10.21'
-    implementation 'org.tensorflow:tensorflow-lite-task-vision:0.4.4'
-}
+android { androidResources { noCompress += 'onnx' } }
+dependencies { implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.21.0' }
