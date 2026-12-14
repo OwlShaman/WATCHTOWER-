@@ -93,8 +93,36 @@ final class Engine {
             catch(java.util.concurrent.ExecutionException|java.util.concurrent.TimeoutException ignored){}
         }
     }
+    // A monitoring-point change invalidates local warnings, not worldwide agency observations.
+    // Project a safe snapshot immediately for display and for the next poll.
+    static JSONObject stateForPoint(JSONObject cached,String point){
+        if(point.equals(cached.optString("point")))return cached;
+        try{
+            JSONObject next=new JSONObject(cached.toString());
+            next.put("point",point);
+            next.remove("NWS local alerts");
+            JSONObject quake=next.optJSONObject("USGS global earthquakes");
+            if(quake!=null){
+                JSONArray before=quake.optJSONArray("items"),keep=new JSONArray();
+                String[] xy=point.split(",");
+                double lat=Double.parseDouble(xy[0]),lon=Double.parseDouble(xy[1]);
+                if(before!=null)for(int i=0;i<before.length();i++){
+                    JSONObject event=before.optJSONObject(i);if(event==null)continue;
+                    double a=event.optDouble("lat"),b=event.optDouble("lon"),m=event.optDouble("magnitude");
+                    if(!Double.isFinite(a)||!Double.isFinite(b)||!Double.isFinite(m)||Math.abs(a)>90||Math.abs(b)>180)continue;
+                    double km=Rules.km(lat,lon,a,b);
+                    if(km>250&&m<5)continue;
+                    event.put("notify",km<=250&&m>=4.5);
+                    keep.put(event);
+                }
+                quake.put("items",keep);
+            }
+            return next;
+        }catch(Exception invalid){return new JSONObject();}
+    }
     static synchronized void agencyPoll(Context c)throws Exception{
-        JSONObject state=load(c,"state");state.remove(NewsIntel.SOURCE);state.remove("World news / GDELT");String point=point(c);if(!point.equals(state.optString("point"))){state=new JSONObject().put("point",point);}
+        JSONObject cached=load(c,"state");String point=point(c);boolean changed=!point.equals(cached.optString("point"));JSONObject state=stateForPoint(cached,point);state.remove(NewsIntel.SOURCE);state.remove("World news / GDELT");
+        if(changed){prefs(c).edit().remove("attempt:NWS local alerts:"+point).remove("attempt:USGS global earthquakes:"+point).apply();save(c,"state",state);}
         if(Thread.currentThread().isInterrupted()||!NetMode.online(c))return;if(NetMode.limited(c)){if(!prefs(c).getBoolean("satellite_opt",false))return;LIMIT.set(262144);try{source(c,state,"NWS local alerts",()->nws(point));}finally{LIMIT.remove();}return;}source(c,state,"NWS local alerts",()->nws(point));source(c,state,"USGS global earthquakes",()->quake(point));source(c,state,"NASA global natural events",Engine::nasa);source(c,state,"NOAA space weather",Engine::solar); weather(c,point); source(c,state,Bulletins.WHO,Bulletins::outbreaks);source(c,state,Bulletins.CPSC,Bulletins::recalls); source(c,state,"GDACS global disaster advisories",GdacsGeo::fetch);source(c,state,"CDC travel health notices",()->AgencyFeeds.rss("https://wwwnc.cdc.gov/travel/rss/notices.xml","CDC travel health notice"));source(c,state,"CISA cyber advisories",AgencyFeeds::cyber);source(c,state,"State Department travel security",()->AgencyFeeds.rss("https://travel.state.gov/_res/rss/TAsTWs.xml","State Department travel advisory"));
     }
     static void weather(Context c,String point)throws JSONException {if(Thread.currentThread().isInterrupted()||!NetMode.bulk(c))return;long now=System.currentTimeMillis();String weatherKey="attempt:weather:"+point;if(!WatchPolicy.due(now,prefs(c).getLong(weatherKey,0),300000L))return;prefs(c).edit().putLong(weatherKey,now).apply();
