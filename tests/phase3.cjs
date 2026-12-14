@@ -103,6 +103,19 @@ function incidentChecks(){
  for(const [id,entry] of Object.entries(safetyFacts)){
     assert.equal(tierOf(id),entry[0]);assert(/^https:\/\/www\.(cdc\.gov|cpsc\.gov|weather\.gov|poison\.org|redcross\.org|readyforwildfire\.org|usfa\.fema\.gov)\//.test(entry[2]));
  }
+
+ assert(photoCampQuestion('What would be the ideal camp setup based on this image?'));
+ assert(photoCampQuestion('Where should I pitch my tent?'));
+ assert(!photoCampQuestion('How much water is in my inventory?'));
+ const woodland=photoCampAdvice([{name:'a forest with tall trees',score:.35}]);
+ assert(woodland.lines.some(s=>s.includes('dense brush')));
+ assert(woodland.lines.some(s=>s.includes('hanging branches')));
+ const river=photoCampAdvice([{name:'a lake or river',score:.35}]);
+ assert(river.lines.some(s=>s.includes('high-water marks')));
+ assert(!photoCampAdvice([{name:'a forest with tall trees',score:.12}]).lines.some(s=>s.includes('dense brush')));
+ assert(photoCampAdvice([]).lines.some(s=>s.includes('does not provide a reliable terrain match')));
+ assert(renderPhotoCamp('camp setup',{mode:'safety',urgent:true}).includes('Camp recommendations are suspended'));
+ assert(!renderPhotoCamp('camp setup',{mode:'safety',urgent:true}).includes('choose a dry level sleeping area'));
  console.log('STRIX incident checks passed, '+Object.keys(safetyFacts).length+' reference-backed rules')
 }
 vm.runInNewContext(code+'\n('+incidentChecks.toString()+')()', {assert,console,document:{querySelector(){return {}},addEventListener(){}},window:{addEventListener(){}},location:{},localStorage:{getItem(){return null}}});
