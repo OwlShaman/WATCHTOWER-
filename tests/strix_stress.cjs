@@ -56,6 +56,25 @@ function stress(){
  for(const q of ['Can I boil diesel contaminated water with no fuel?','Can I filter fuel spill water at 9000 ft?']){
    const r=scenario(q);assert.equal(r.cards[0].id,'poison');assert(!r.guides.includes('19'));
  }
+ // Handwritten regressions discovered by probing the first candidate.
+ for(const q of ['my son is struggling to breathe','she can’t catch her breath','my child is having trouble breathing','a baby is blue and limp']){
+   let r=scenario(q);assert(r.urgent&&r.cards[0].id==='unclear'&&r.cards[0].lines[0].includes('911'),q)
+ }
+ for(const q of ['Can I purify well water after a flood?', 'can i drink the water from a flooded well']){
+   let r=scenario(q);assert(r.cards.some(c=>c.id==='poison')&&r.citations.includes('well')&&!r.guides.includes('19'),q)
+ }
+ assert.equal(scenario('the river is rising and the exit is blocked').cards[0].id,'flood');
+ assert.equal(scenario('We are trapped by rising flood waters').cards[0].id,'flood');
+ assert.equal(scenario('There is smoke filling my apartment, no power').cards[0].id,'fire');
+ assert.equal(scenario('My son is breathing, not choking').mode,'unknown');
+ assert.equal(scenario('there is a wildfire but no one is bleeding').cards.length,1);
+ assert.equal(scenario('I have no water.').mode,'unknown');
+ assert.equal(scenario('No power water for 4 people for 90 days').mode,'water');
+ assert.equal(scenario('I am not lost or hurt, how much water for 4 people for 90 days?').mode,'water');
+ assert.equal(solveWater(parseWater('How much water for five adults and a newborn for 5 days')).goal,30);
+ assert.equal(solveWater(parseWater('2 adults + 2 kids + a newborn need water for 90 days')).goal,450);
+ const evac=scenario('we have been told to evacuate, the road is under water');
+ assert.equal(evac.cards.map(c=>c.id).join(','),'flood,evacuate');
  const clash=scenario('heat stroke, wet and shivering in freezing wind');
  assert.equal(clash.cards[0].id,'unclear');
  const wet=scenario('lost in a canyon, water is rising, wildfire, lightning, bleeding badly, no service');

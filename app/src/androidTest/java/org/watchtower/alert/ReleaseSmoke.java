@@ -12,7 +12,7 @@ public final class ReleaseSmoke extends Instrumentation {
  void check(boolean condition,String name){if(!condition)throw new AssertionError(name);}
  void ui(Runnable r){AtomicReference<Throwable> error=new AtomicReference<>();runOnMainSync(()->{try{r.run();}catch(Throwable t){error.set(t);}});if(error.get()!=null)throw new AssertionError(error.get());waitForIdleSync();}
  Activity visibleScreen;
- Activity launch(Class<? extends Activity> cls){Intent i=new Intent(getTargetContext(),cls);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);Activity a=startActivitySync(i);waitForIdleSync();visibleScreen=a;return a;}
+ Activity launch(Class<? extends Activity> cls){Intent i=new Intent(getTargetContext(),cls);if(cls==ReserveActivity.class)i.putExtra("strix",true);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);Activity a=startActivitySync(i);waitForIdleSync();visibleScreen=a;return a;}
  View find(View v,String label){if(v instanceof TextView&&label.contentEquals(((TextView)v).getText()))return v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){View hit=find(g.getChildAt(i),label);if(hit!=null)return hit;}}return null;}
  void click(View v,String label){View hit=find(v,label);check(hit!=null,"Missing control: "+label);check(hit.performClick(),"Click failed: "+label);}
  void capture(String name)throws Exception{waitForIdleSync();SystemClock.sleep(420);AtomicReference<android.graphics.Bitmap> frame=new AtomicReference<>();
@@ -201,7 +201,9 @@ public final class ReleaseSmoke extends Instrumentation {
  ui(()->weatherFeeds.fires(main.air));capture("fire-edge");
  ui(()->{main.show("History");check(!main.air.playing,"Stop playback off map");});
  ReserveActivity kit=(ReserveActivity)launch(ReserveActivity.class);
- waitKit(kit,"typeof totals==='function' && !!document.querySelector('main h1')");
+ waitKit(kit,"typeof totals==='function' && !!document.querySelector('.strix svg')");
+ check("true".equals(script(kit,"scenario('my son is struggling to breathe').urgent && solveWater(parseWater('2 adults and a newborn need water for 5 days')).goal===15")),"STRIX offline edge cases");
+ script(kit,"go('home')");
  capture("reserve");
  check("true".equals(script(kit,"state.people[0].count=4;state.days=90;go('stores');totals().waterGap===360 && recipes.length>=185")),"Reserve water math");
  capture("kitchen");

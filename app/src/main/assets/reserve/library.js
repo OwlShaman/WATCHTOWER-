@@ -71,7 +71,7 @@ function guideList(){
  if(currentQuery&&askLocal(currentQuery))return;
 
  let result=searchGuides(currentQuery).filter(b=>!topic||b.category===topic),first=result[0];
- $('#guideResults').innerHTML=(currentQuery&&first?'<section class="panel"><div class="upper">Closest guide • confirm the situation</div><h2>'+esc(first.label)+'</h2><p>'+esc(first.urgent)+'</p>'+btn('guide','Open steps','primary',first.id)+'</section>':'')+'<div class="grid">'+result.slice(currentQuery?1:0).map(b=>row(b.category===firstAid?'aid':'ask',b.label,b.agency,'guide',b.id)).join('')+'</div>'+(!result.length?'<p>No guide matched. Try a short phrase or browse the categories. For emergencies call 911.</p>':'')
+ $('#guideResults').innerHTML=(currentQuery&&first?'<section class="panel"><div class="upper">Possible match • confirm before opening</div><h2>'+esc(first.label)+'</h2><p>These are search results. I could not verify an action plan from this description.</p>'+btn('guide','Open steps','primary',first.id)+'</section>':'')+'<div class="grid">'+result.slice(currentQuery?1:0).map(b=>row(b.category===firstAid?'aid':'ask',b.label,b.agency,'guide',b.id)).join('')+'</div>'+(!result.length?'<p>No guide matched. Try a short phrase or browse the categories. For emergencies call 911.</p>':'')
 }
 const firstAid='First aid';
 views.ask=()=>{
