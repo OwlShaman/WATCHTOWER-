@@ -100,7 +100,7 @@ function chatUI(){
  return '<div class="chatShell">'+(active?history+'<div class="yourTurn">'+esc(recent)+'</div>'+
     '<div class="replyLabel"><i></i>STRIX <span>· Offline</span></div>':intro)+
     '<div class="stack" id="guideResults" aria-live="polite"></div><div id="similar"></div>'+tools+
-    '<div class="composer"><div class="chatInput"><button type="button" data-act="context" class="conditions" aria-label="Change conditions">'+(conditionLabels(context)?'●':'+')+'</button>'+
+    '<div class="composer"><div class="row" style="flex-wrap:wrap;gap:8px">'+(native?btn('open','Camera','tiny','sitephoto'):'')+'<label for="askPhotoFile" style="cursor:pointer">Attach photo</label><input id="askPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Attach photo to STRIX">'+(siteImage?btn('detach','Remove photo','tiny'):'')+'</div>'+(siteImage?'<canvas id="askPhotoPreview" aria-label="Attached photo" style="max-width:100%;max-height:160px;object-fit:contain;border-radius:8px"></canvas><small>Photo stays in this chat on your device.</small>':'')+'<div class="chatInput"><button type="button" data-act="context" class="conditions" aria-label="Change conditions">'+(conditionLabels(context)?'●':'+')+'</button>'+
     '<textarea id="query" rows="1" maxlength="2000" enterkeyhint="send" aria-label="Message STRIX" placeholder="'+(active?'Reply or tell me what changed…':'Message STRIX…')+'">'+esc(draft)+'</textarea>'+
     '<button type="button" class="send" data-act="best" aria-label="Send message"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'+
     '<div class="chatMeta">'+(conditionLabels(context)?esc(conditionLabels(context)):observations.length?'Includes saved observations':'Offline · New messages stay in this session')+'</div></div></div>'
@@ -109,10 +109,24 @@ function showAnswer(){
  pendingKey='';
  if(!currentQuery&&!chatRows().length){$('#guideResults').innerHTML='';return}
  guideList();
+ const q=currentQuery||chatRows().at(-1)?.text||'';
+ if(frameData&&photoCampQuestion(q)){
+   const prior=chatRows(),turns=[...prior,...(currentQuery?[currentNote()]:[])];
+   const r=scenario(joined(currentQuery,prior),{...mergedConditions(prior,context),turns});
+   const panel=renderPhotoCamp(q,r);
+   if(r.mode==='safety')$('#guideResults').innerHTML+=panel;
+   else $('#guideResults').innerHTML=panel;
+ }else if(frameData){
+   const matches=(imageLabels||[]).filter(l=>Number.isFinite(l.score)&&l.score>=.20).slice(0,2);
+   $('#guideResults').innerHTML+='<section class="panel"><h3>Photo context</h3><p>'+esc(loadingImage?'Analyzing photo on device…':matches.length?'Possible scene matches: '+matches.map(l=>l.name).join(' / '):'No reliable visual match available.')+'</p><small>The offline model matches broad scene categories; it cannot identify arbitrary objects or answer every visual question.</small></section>';
+ }
  lastQuestion=$('#guideResults').querySelector?.('.nextAsk p,#clarify')?.textContent||''
 }
 views.ask=()=>{
  main.innerHTML=chatUI();
+ const photo=$('#askPhotoFile');
+ if(photo)photo.onchange=e=>{const file=e.target.files?.[0];if(file)fetchImageData(file)};
+ drawAskPhoto();
  const q=$('#query');
  q.oninput=()=>{
    draft=q.value;askSequence++;$('#similar').innerHTML='';
