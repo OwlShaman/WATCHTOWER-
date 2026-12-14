@@ -41,9 +41,9 @@ function inferTopics(text){
    .filter(x=>x.margin>=0).sort((a,b)=>b.margin-a.margin)
 }
 const clinicalEntity=/\b(mother|father|mom|mum|dad|grandma|grandpa|uncle|aunt|son|daughter|wife|husband|partner|neighbor|coworker|roommate|brother|sister|toddler|boy|girl|baby|infant|kid|child|friend|adult|patient|person)\b/g;
-const dangerBreath=/\b(?:not (?:responding|breathing)|no (?:one|1) is breathing|no pulse|isnt breathing|stopped breathing|unresponsive|passed out|unconscious|gasping|wont (?:respond|come (?:a?round|to)|wake(?: up)?)|(?:cant|cannot|unable to|couldnt) (?:get (?:him|her|them) to (?:wake|respond)|(?:wake|rouse)\b)|(?:chest|chest wall) (?:is )?(?:barely|hardly|not) mov|(?:only|just) (?:snorting|gulps? (?:of )?air|snorts?|gasping)|out cold|not waking|wont budge when shaken)/;
+const dangerBreath=/\b(?:(?:not|isnt|arent|no longer) (?:responding|responsive|breathing|waking)|no response|doesnt (?:wake|respond)|refuses? to wake|no (?:one|1) is breathing|no pulse|isnt breathing|stopped breathing|unresponsive|passed out|unconscious|gasps?\b|gasping|wont (?:respond|come (?:a?round|to)|wake(?: up)?)|(?:cant|cannot|unable to|couldnt) (?:get (?:him|her|them) to (?:wake|respond)|(?:wake|rouse)\b)|(?:chest|chest wall) (?:is )?(?:barely|hardly|not) mov|(?:only|just) (?:snorting|gulps? (?:of )?air|snorts?|gasping)|out cold|not waking|wont budge when shaken)/;
 const awake=/\b(?:awake|alert|responsive|conscious|talking|responding|came to|woke up|back to normal)\b/;
-const normalAir=/\b(?:breathing (?:is )?(?:back to )?normal(?:ly)?|breathes normally|normal breathing)\b/;
+const normalAir=/\b(?:breathing (?:is )?(?:back to )?(?:normal(?:ly)?|fine|regularly)|breathes (?:normally|regularly)|normal breathing)\b/;
 function ingestRisk(text){
  const s=text.replace(/\b(?:no 1|nobody|never|didnt|did not|hasnt|not) (?:has )?(?:swallow\w*|drank|took|ingest\w*|ate|sip\w*)\b/g,'');
  const drug=/\b(?:meds?|medicines?|medication|tablets?|capsules?|pills?|prescription|doses?|insulin|painkillers?)\b/;
@@ -58,11 +58,15 @@ function ingestRisk(text){
 function reducePatients(state,line,index){
  // A pronoun cannot silently update all casualties. Require a single antecedent.
  let last=null;
- for(const clause of line.split(/[.!?;]|\bbut\b|\band (?=(?:my |the )?(?:mom|dad|father|mother|son|daughter|sister|brother|patient|child)\b)/)){
-   const label=Array.from(clause.matchAll(clinicalEntity)).at(-1)?.[0];
+ // Preserve question marks so a question cannot certify recovery.
+ const parts=line.replace(/\?/g,'?;').split(/[.!;]|,\s*(?=(?:(?:he|she|they) (?:is |are )?)?now\b)|\bbut\b|\band (?=(?:my |the )?(?:mom|dad|father|mother|son|daughter|sister|brother|patient|child)\b)/);
+ for(const clause of parts){
+   const label=Array.from(clause.replace(/\b\w+ (?:says|thinks|reports)\b/g,'').matchAll(clinicalEntity)).at(-1)?.[0];
    if(label)last=label;
-   const s=clause.replace(/\b(?:not|never|isnt) (?:unresponsive|unconscious|gasping)\b/g,'');
-   const critical=dangerBreath.test(s);
+   const reversal=/\bno longer (?:unresponsive|unconscious)\b/.test(clause);
+   const s=clause.replace(/\bno longer (?:unresponsive|unconscious)\b/g,'awake')
+     .replace(/\b(?:not|never|isnt|no longer) (?:unresponsive|unconscious|gasping)\b/g,'');
+   const critical=dangerBreath.test(s)||reversal&&!normalAir.test(s);
    const recovered=!critical&&awake.test(s)&&normalAir.test(s)&&!/(?:not |no longer |isnt )(?:awake|alert|responsive|conscious|breathing)|yesterday|earlier|before|used to|was (?:awake|alert|talking)|if |would |might |maybe |\?/.test(s);
    const injuries=s.match(/\b(?:bleeding|fracture|unresponsive|burns?|wound|choking|head injury|chest pain|injured|dehydrated|shivering|broken (?:leg|arm)|shock)\b/g)||[];
    if(!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible)continue;
@@ -72,9 +76,16 @@ function reducePatients(state,line,index){
    if(!last&&known.length>1)state.mixedPeople=true;
    p.injuries=[...new Set([...p.injuries,...injuries])];
    if(critical)p.status='urgent';
-   else if(recovered&&p.status==='urgent'&&!state.mixedPeople)p.status='recheck';
+   else if(recovered&&(p.status==='urgent'||reversal)&&(!state.mixedPeople||label)){
+     // A second observer can contradict a report without superseding it.
+     if(/(?:says|thinks|heard|reportedly|apparently|believes|according to)/.test(clause)&&!/(?:verified|confirmed|checked myself)/.test(clause))
+       state.unknown.push('The reports disagree. Who has checked responsiveness and normal breathing in person right now?');
+     else p.status='recheck'
+   }
    if(ingestRisk(clause).possible)p.exposure=true;
-   p.history.push({turn:index,status:p.status,injuries});
+   if(/\b(?:inside|indoors)\b/.test(clause))p.location='inside';
+   else if(/\b(?:outside|outdoors)\b/.test(clause))p.location='outside';
+   p.history.push({turn:index,status:p.status,injuries,location:p.location});
  }
 }
 function updateSupply(r,s,i){
@@ -121,10 +132,23 @@ function incidentState(rows,opt){
    if(/shelter (?:in place|indoors)|stay indoors/.test(t)&&official&&!stale&&!zone)st.order='shelter';
    if(/evacuate now|ordered (?:us )?to evacuate|evacuation order/.test(t)&&official&&!stale&&!zone)st.order='evacuate';
    if(priorOrder&&priorOrder!==st.order)st.orderConflict=true;
-   if(/(?:we(?:re)?|everyone|all|everybody|both).{0,30}(?:outdoors|outside|left the (?:house|building)|got out)|now outside/.test(t))st.outside=true;
-   if(/back (?:in the house|inside)|still inside|(?:we|i) (?:am |are )?inside now/.test(t))st.outside=false;
-   if(/signal (?:is )?(?:back|restored)|can call now|phone works now|service returned/.test(t))st.connection='restored';
-   if(/no (?:signal|service|bars)|cant call|no reception/.test(t)||row.conditions?.noCall)st.connection=/signal (?:is )?(?:back|restored)/.test(t)?'conflict':'down';
+   // The caller can be outside while somebody else is still inside.
+   // Do not infer that everyone is clear from the location of one speaker.
+   for(const part of t.split(/[.!?;,]|\bbut\b/)){
+     if(/\b(?:im|i am|i got|we are|were|we got|everyone|all|everybody|both) (?:[0-9]+ |are |is |now |already |safely |still )*(?:outdoors|outside|out\b)|\b(?:we|weve|i|ive|everyone|everybody|all) (?:just |have )?(?:left the (?:house|building)|got out)|^\s*(?:now )?outside\b/.test(part))st.outside=true;
+     if(/\b(?:im|i am|we are|were|everyone|all|everybody|both) (?:now |back |still )*(?:inside|indoors|in the house)\b|^\s*(?:back |still )inside\b/.test(part))st.outside=false;
+   }
+   // A confirmed change supersedes earlier status only. Keep simultaneous
+   // conflicting observations and active condition selections unresolved.
+   const certain=!/might|maybe|if |unsure|not sure|rumou?r|\?|yesterday|thought|says|supposed/.test(t);
+   const revise=(key,up,down)=>{
+     if(down)st[key]=up?'conflict':'down';
+     else if(up&&certain)st[key]='restored'
+   };
+   revise('connection',/signal (?:is )?(?:back|restored)|can call now|phone works now|service returned/.test(t),
+      /no (?:signal|service|bars|reception|coverage)|cant call|cannot call|lost (?:service|signal)|service (?:is )?down|phone (?:is )?dead|no (?:cell|phone) service|communications blackout/.test(t)||row.conditions?.noCall);
+   revise('power',/\b(?:power|electricity) (?:is |has been |came )?(?:back|restored)\b/.test(t),
+      /\b(?:no (?:power|electricity)|power (?:is )?(?:out|off|down|outage)|lost power|grid (?:is )?down|blackout)\b/.test(t.replace(/(?:communications?|phone|network|cell|comms) blackout/g,''))||row.conditions?.powerless);
    if(/water|gallons?/.test(t)&&/\b(?:do not|dont|mustnt) (?:use|drink)\b/.test(t)||/\b(?:do not|dont) (?:use|drink)\b/.test(t)&&st.resources.water)st.waterBan=true;
  }
  const t=st.events.map(e=>e.text).join('. ');
@@ -151,16 +175,29 @@ function incidentState(rows,opt){
  const road=/\b(?:roads?|lane|underpass|driveway|crossing|street|highway|pavement|blacktop|asphalt|freeway|puddle|roadway|route|drive|car|truck|pickup|van|suv)\b/.test(t);
  st.crossing=road&&/\b(?:creeks?|rivers?|streams?|puddle|water|underwater|torrent|runoff|current)\b/.test(t)&&/over|across|span|underwater|covered|depth|swamped|submerged|washing|flow|overtop|through it/.test(t);
  st.trapped=/trapped|boxed in|cant (?:escape|get out)|no (?:safe )?(?:way out|exit)|only (?:exit|way out)|exit.{0,16}block|door.{0,10}hot|hot door|smoke.{0,25}(?:stair|hall|corridor|exit)/.test(t);
- const interior=/\b(?:rooms?|bedroom|kitchen|hall(?:way)?|corridor|stair\w*|building|duplex|flat|house|apartment|garage|home|hotel|basement|upstairs|downstairs)\b/.test(t);
- st.indoorFire=interior&&/\b(?:fire|flames?|burning|smoke)\b/.test(t.replace(/campfire|prescribed burn|wildfire smoke|smoke outside|distant smoke|fire (?:crew|department|station|drill|truck|engine|extinguisher)|no (?:fire|smoke)\b/g,''));
+ // Bind smoke or flames to their setting rather than treating proximity
+ // to a house anywhere in the conversation as an indoor fire.
+ st.indoorFire=st.events.some(({text})=>text.split(/[.!?;]/).some(part=>{
+   const interior=/\b(?:inside|indoors|rooms?|bedroom|kitchen|hall(?:way)?|corridor|stair\w*|building|duplex|flat|house|apartment|garage|home|hotel|basement|upstairs|downstairs)\b/.test(part);
+   const local=part.replace(/campfire|prescribed burn|(?:wildfire|forest fire|brush fire)(?: smoke)?|smoke outside|distant smoke|fire (?:crew|department|station|drill|truck|engine|extinguisher)|no (?:fire|smoke)\b|burning (?:trees?|forest|brush|grass|woods?|fields?)|(?:trees?|forest|brush|grass|woods?|fields?) (?:is |are )?(?:on fire|burning)/g,'');
+   return interior&&/\b(?:fire|flames?|burning|smoke|smoky|smokey)\b/.test(local)
+ }));
  st.tornado=/\b(?:tornado|twister|funnel cloud)\b/.test(t);
  st.chemical=/\b(?:chemical|ammonia|chlorine|toxic gas|hazmat|toxic cloud|hazardous material)s?\b/.test(t)&&/spill|leak|release|tanker|derail|freight|plume|chemical cloud|shelter in place/.test(t);
- st.advisory=/\b(?:advisory|notice|bulletin|warning|water department|utility text)\b/.test(t)&&/\b(?:water|tap|faucet|boil)\b/.test(t)&&!/\b(?:tornado|storm|flood|tsunami) warning\b/.test(t);
- st.afterQuake=/after (?:an? |the )?(?:earth)?quake|(?:earthquake|aftershock|quake|shaking|tremors?) (?:has |just |finally |is |have )*(?:stopped|ended|over|finished)|once the shaking stopped/.test(t);
- st.damage=st.afterQuake||/earthquake|aftershock|\bquake\b/.test(t)&&/crack|tilt|masonry|falling debris|unsafe (?:stairs|exit)|leaning/.test(t);
+ // Scope the notice to its own report. A storm warning cannot cancel a
+ // water restriction, nor make floodwater an official water advisory.
+ st.advisory=st.events.some(e=>{
+   const report=e.text.replace(/\b(?:tornado|storm|flood|tsunami) warning\b/g,'');
+   return /\b(?:advisory|notice|bulletin|warning|water department|utility text)\b/.test(report)&&/\b(?:water|tap|faucet|boil)\b/.test(report)
+ });
+ st.afterQuake=/after (?:an? |the )?(?:(?:earth)?quake|tremors?|shaking)|(?:earthquake|aftershock|quake|shaking|tremors?) (?:has |just |finally |is |have )*(?:stopped|ended|over|finished)|once the shaking stopped/.test(t);
+ st.damage=st.afterQuake||st.events.some(e=>
+    (/earthquake|aftershock|\bquake\b|tremor/.test(e.text)||e.topics?.includes('earthquake'))&&
+    /crack|tilt|masonry|falling debris|unsafe (?:stairs|exit)|leaning|caved in|collapsed/.test(e.text));
  st.unsafeWater=st.waterBan||/\b(?:kerosene|solvent|paint thinner|petrol|antifreeze|motor oil|heating oil|benzene|hydraulic fluid)\b/.test(t)&&/water|boil|tank|drink|well/.test(t);
  st.alert=/\b(?:siren\w*|warning|emergency alert|evacuation message|alert)\b/.test(t)&&/miss|unclear|no word|unknown|dont know|wont load|cant|unreadable|not sure|says alert|what (?:it|does)|what.*for|unsure/.test(t);
- if(st.events.length>1&&st.connection==='restored')st.environment.noCall=false;
+ if(st.connection==='restored')st.environment.noCall=false;
+ if(st.power==='restored')st.environment.powerless=false;
  return st
 }
 
@@ -230,11 +267,12 @@ function incidentActions(st,f,add,ids){
     'Is this a boil, do-not-drink or do-not-use notice? I cannot give a treatment time without that information.']);
  if(ids.has('safe')&&st.outside)say('outside','Remain outside');
  if(st.mixedPeople)st.unknown.push('Which person changed condition? Recheck each person separately and report the changes to responders.');
+ if(st.power==='conflict')st.unknown.push('Is power actually available at this location? Check before relying on powered equipment.');
  if(st.connection==='conflict')st.unknown.push('Can a call actually connect now? Keep an alternate way to request help.');
  if(st.events.length>1){
    const fresh=st.events.at(-1).topics||[];
-   const relevant={medical_help:['unresponsive','unclear','exposure','monitor','bleed','airway','injury'],electricity:['electric','grid','device'],fire:['fire','evacuate'],earthquake:['quake','quakeDamage'],floods:['flood']};
-   for(const k of fresh)if(relevant[k]&&!relevant[k].some(id=>ids.has(id)))st.unknown.push(topicPrompts[k]);
+   const relevant={medical_help:['unresponsive','unclear','exposure','monitor','bleed','airway','injury'],electricity:['electric','grid','device','power'],fire:['fire','evacuate'],earthquake:['quake','quakeDamage'],floods:['flood']};
+   for(const k of fresh)if(!(k==='electricity'&&st.power)&&relevant[k]&&!relevant[k].some(id=>ids.has(id)))st.unknown.push(topicPrompts[k]);
  }
  if(st.electric||st.exposure.possible||st.unsafeWater)f.risk.unsafe=true;
 }
@@ -242,6 +280,7 @@ function verifyIncident(r,ids){
  const st=r.f.incident;
  if(!st)return true;
  const has=k=>ids.has(k);
+ if(has('safe')&&st.outside&&!has('outside'))return false;
  if(st.breath&&!has('unresponsive')&&!has('birthbreath'))return false;
  if(st.exposure.possible&&st.exposure.duplicate&&!has('doubleDose'))return false;
  if(st.trapped&&st.indoorFire&&has('fire')&&r.cards.find(c=>c.id==='fire').lines.some(l=>l.includes('leave immediately')))return false;
@@ -349,6 +388,9 @@ function receiveIntent(ticket,output){
 function reconcilePlan(st,cards,ids){
  const by=id=>cards.find(c=>c.id===id);
  const lead=[];
+ if(ids.has('safe')&&ids.has('outside')&&st.breath){
+   lead.push('Stay outside. Tell 911 where the person is and that they may need immediate help. Never go back inside to reach them. Give care only if you can do so in a safe place.');
+ }
  if(ids.has('storm')&&ids.has('flood')&&st.tornado){
    lead.push('Avoid the basement and any route through water. Use the lowest dry, safe interior level of a sturdy building, away from windows.');
    by('flood').lines[0]='Stay above the water. Do not enter or drive across floodwater.';
@@ -373,6 +415,7 @@ function describeChanges(st){
    const status=p.status==='recheck'?'awake with normal breathing reported after a critical event':p.status==='urgent'?'urgent response or breathing check needed':'condition unclear';
    lines.push((who==='unidentified'?'Person, identity unclear':who)+' — '+status+(p.exposure?', possible exposure':'')+'.')
  }
+ if(st.power==='restored'&&st.events.length>1)lines.push('Power reported back. Confirm equipment is working. A damaged line remains dangerous.');
  if(st.connection==='restored'&&st.events.length>1)lines.push('Service reported back. Confirm a call connects before depending on it.');
  return lines
 }

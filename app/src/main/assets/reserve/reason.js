@@ -21,7 +21,7 @@ function endMonth(s,m){
  return new Date(Date.UTC(y,n-1+m,Math.min(d,new Date(Date.UTC(y,n+m,0)).getUTCDate()))).toISOString().slice(0,10)
 }
 function humanWords(q){
- let t=q.toLowerCase().slice(0,2000).replace(/\b(?:an?|one) (adult|parent|child|kid|baby|infant|newborn|teen|toddler|son|daughter)\b/g,'1 $1').replace(/[’']/g,'').replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').replace(/(\d)[- ](day|month|week|person|gallon)/g,'$1 $2').replace(/(\w)-(?=\w)/g,(s,c)=>/\d/.test(c)?s:c+' ');
+ let t=q.toLowerCase().slice(0,3202).replace(/\b(?:an?|one) (adult|parent|child|kid|baby|infant|newborn|teen|toddler|son|daughter)\b/g,'1 $1').replace(/[’']/g,'').replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').replace(/(\d)[- ](day|month|week|person|gallon)/g,'$1 $2').replace(/(\w)-(?=\w)/g,(s,c)=>/\d/.test(c)?s:c+' ');
  const nums='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '),tens='zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
  t=t.replace(/\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?: (?:one|two|three|four|five|six|seven|eight|nine))?\b/g,a=>{let [b,c]=a.split(' ');return tens.indexOf(b)*10+(c?nums.indexOf(c):0)});
  return t.replace(/\b[a-z]+\b/g,w=>nums.includes(w)?String(nums.indexOf(w)):w).replace(/\b(?:a|an)\s+(day|week|month|year)\b/g,'1 $1').replace(/\s+/g,' ').trim()
@@ -132,11 +132,12 @@ function possibleCollapse(text){
  return /\bcollaps(?:e[ds]?|ing)\b/.test(text.replace(other,' ').replace(reversed,' '))
 }
 function scenario(q,opt={}){
- if(q.length>1800)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
+ if(q.length>3202)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
  const f=facts(q,opt),t=f.text;
  const st=f.incident=incidentState(opt.turns?.length?opt.turns:[{text:q}],opt);
  if(st.connection==='restored'&&opt.turns?.length>1&&!opt.turns.at(-1).conditions?.noCall)f.noCall=false;
- f.disputes=reconcileConditions(f,opt);f.risk=classify(t);if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');f.powerless||=f.risk.a.has('grid');
+ if(st.power==='restored'&&opt.turns?.length>1)f.powerless=false;
+ f.disputes=reconcileConditions(f,opt);f.risk=classify(t);if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');if(st.power==='restored')f.risk.a.delete('grid');else f.powerless||=f.risk.a.has('grid');
  let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
  function add(id,h,lines,g=[],s=[],emergency=false){
     if(ids.has(id))return;
@@ -171,7 +172,7 @@ function scenario(q,opt={}){
      'Report your exact location and anyone who cannot leave without help.'],['0'],['rule_trapped'],true);
  }
  else if(fire&&!/fire|burning|smoke/.test(t))add('evacuate','Evacuation order',['Follow current official evacuation directions. Do not cross floodwater or enter an unsafe building. If the route is blocked, tell emergency services where you are and what blocks the exit.'],flood?['4']:[],['scene'],true);
- else if(fire)add('fire','Fire overrides a stay-put plan',[/house|home|apartment|building|smoke alarm/.test(t)?'If the building is on fire, leave immediately by a safe exit. Stay outside and call 911.':'Follow evacuation orders promptly. Use an open route confirmed by local officials. Do not delay to collect supplies.','I cannot verify a route, a fire perimeter or current orders offline.'],[/house|home|apartment|building|smoke alarm/.test(t)?'0':'1'],[],true);
+ else if(fire)add('fire','Fire or evacuation reported',[/smoke alarm/.test(t)?'If the building is on fire, leave immediately by a safe exit. Stay outside and call 911.':'Follow evacuation orders promptly. Use an open route confirmed by local officials. Do not delay to collect supplies.','I cannot verify a route, a fire perimeter or current orders offline.'],[/smoke alarm/.test(t)?'0':'1'],[],true);
  if(lightning)add('lightning','Find lightning shelter',[f.exposed?'Leave exposed ridges and summits if you can do so safely.':'Do not rely on a tent, tree or open shelter.','If safely reachable, use a substantial enclosed building or enclosed hardtop vehicle. Stay sheltered for at least 30 minutes after the last thunder. No outdoor spot is safe during lightning.'],[],['lightning'],true);
  if(birth&&noBreath)add('birthbreath','Birth and breathing emergency',['Call 911 immediately and report who is not breathing. A newborn just delivered needs newborn-specific help. Follow the dispatcher now.','If this is a separate person who is unresponsive and not breathing normally, start age-appropriate CPR when safe. Ask a second helper to stay with the person giving birth.'],['birth','8','child'],[],true);
  if(birth)add('delivery','Birth may be imminent',['Call 911 on speaker. Use the childbirth guide and follow the dispatcher. Newborn resuscitation requires specific instructions.'],['birth'],[],true);
@@ -191,7 +192,6 @@ function scenario(q,opt={}){
  else if(contam)add('poison','Do not count this water as safe',['Boiling or ordinary filtering cannot establish safety for fuel, toxic chemicals, radioactive material or other hazardous contamination. Do not use a suspect source.','Use an intact sealed supply or a source confirmed safe by local authorities. I cannot test the water.'],[],['boil'],true);
  incidentActions(st,f,add,ids);
  extendPlan(f,add,ids,guides);
- for(const id of ids)st.hazards.add(id);
  if(urgent&&/stay inside|stay indoors|stay in (?:the |our )?(?:house|building|garage)|keep driving|cross (?:the )?(?:water|river)|ignore (?:the )?(?:warning|evacuation|danger)|do not call|dont call|skip (?:the )?(?:911|emergency)|drive (?:across|through)|stay (?:here|put)|remain (?:in place|here)/.test(t))add('traffic','Conflicting directions',['I cannot validate the proposed shortcut. Follow current emergency instructions. Do not ignore immediate danger to follow a generic plan.'],['7']);
  if(urgent&&f.noCall&&f.risk.violence)add('nocall','Communication interrupted',['Ask for emergency assistance only when safe. Avoid drawing attention to yourself during immediate violence. STRIX has not sent a message.'],['conflict']);
  else if(urgent&&f.noCall)add('nocall','No phone connection',['Try emergency calling if possible. Ask a nearby person to summon help if safe. Signal rescuers with a whistle, light or visible marker. Do not delay immediate lifesaving actions. This app has not sent a distress call.'],[],['lost']);
@@ -214,6 +214,7 @@ function scenario(q,opt={}){
  let blocked=ids.has('poison')&&ids.has('source')||ids.has('lost')&&(flood||fire||co||lightning)||ids.has('heat')&&ids.has('hypothermia')||birth&&ids.has('unresponsive')||cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)||[...guides].some(g=>!books.some(b=>b.id===g))||[...citations].some(k=>!refs[k]);
  if(blocked)return {mode:'unknown',why:'Conflicting guidance. Get emergency help for immediate danger and verify the situation.'};
  if(cards.length){
+   for(const id of ids)st.hazards.add(id);
    cards.sort((a,b)=>tierOf(a.id)-tierOf(b.id));
    if(urgent)citations.add('scene');
    const answer={mode:'safety',lead:reconcilePlan(st,cards,ids),cards,guides:[...guides],citations:[...citations],urgent,f,notes:connect(cards,f,lost)};
@@ -223,6 +224,9 @@ function scenario(q,opt={}){
  }
 
  if(/(?:no|not|isnt|without) (?:any )?(?:bleeding|blood)\b/.test(t))return {mode:'unknown',why:'I cannot determine the injury from this description. Check responsiveness and breathing. Call 911 for serious symptoms.'};
+ if(q.length>1800)return {mode:'unknown',why:'I cannot verify a long report for estimates or search. Summarize the current situation, injuries and immediate threats first. Call 911 for emergencies.'};
+ if(st.power==='restored'&&st.events.length>1&&!/water|food|stock|supplies|gallons?/.test(t))
+   return {mode:'unknown',why:'Power reported back. Is any equipment still affected? Keep clear of damaged wires and confirm critical devices are working.'};
  const estimate=supplyDecision(st,t);
  if(estimate)return estimate;
  const missing=uncertainty(st,t);

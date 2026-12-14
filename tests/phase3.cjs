@@ -28,6 +28,25 @@ function incidentChecks(){
  must(recovered,'monitor','exposure');
  assert(!ids(recovered).includes('unresponsive'));
  must(ask(initial,down,back,'He stopped breathing again.'),'unresponsive','exposure');
+ must(ask('My kid refuses to wake and is making weird gasps.'),'unresponsive');
+ must(ask('My son was unconscious, now awake and breathing fine.'),'monitor');
+ must(ask('She is no longer unresponsive and breathing normally.'),'monitor');
+ must(ask(down,'Is he awake and breathing normally?'),'unresponsive');
+ must(ask(down,'Someone says he is awake and breathing normally.'),'unresponsive');
+ must(ask('Mom is unresponsive.','A neighbor says she is awake and breathing normally.'),'unresponsive');
+ must(ask(down,'He is no longer unresponsive.'),'unresponsive');
+ must(ask('There is a smoky smell in the apartment.'),'fire');
+ must(ask('The stairs caved in after the tremor.'),'quakeDamage');
+ const brush=ask('A wildfire is close to our house and burning trees.');
+ must(brush,'fire');assert(!brush.f.incident.indoorFire);
+ must(ask('A wildfire is close to our house.','Flames in the kitchen and the door is hot.'),'fire','trapped');
+ const outage='Power is out.', restored='Power came back.';
+ assert(!ids(ask(outage,restored)).includes('grid'));
+ must(ask(outage,restored,outage),'power');
+ must(ask(outage,'Power might be back.'),'power');
+ const wire=ask(outage,'A power line is down.',restored);
+ must(wire,'electric');assert(!wire.f.powerless);
+ must(ask('notes '.repeat(190),'location '.repeat(210)+down),'unresponsive');
  const family=ask('Mom is unresponsive.','Dad is bleeding badly.','Dad is awake and breathing normally.');
  must(family,'bleed','unresponsive');assert.equal(family.f.incident.people.mom.status,'urgent');
  must(ask('A twister is coming, the trailer is occupied.'),'mobile','storm');
@@ -44,6 +63,13 @@ function incidentChecks(){
     const r=ask(q);must(r,'advisory');assert(!ids(r).includes('source')&&!r.guides.includes('19'));
     assert(!r.cards.some(c=>/\d+ minute/.test(c.lines.join(' '))))
  }
+ const separate=ask('I am outside but my wife is still inside and not responding. CO detector is sounding.');
+ must(separate,'safe','outside','unresponsive');
+ assert.equal(separate.f.incident.people.wife.location,'inside');
+ assert(!ids(ask('CO alarm. We are still inside. A neighbor is outside.')).includes('outside'));
+ assert(!ids(ask('CO alarm. Everyone is outdoors.','I am back inside.')).includes('outside'));
+ must(ask('There is a flood warning.','Unclear notice for drinking water.'),'flood','advisory');
+ assert(!ids(ask('Flood warning. Water over the road.')).includes('advisory'));
  const stock='Our 4 people have 19 gallons of drinking water.';
  const use='We use 3 gallons per day in total.';
  assert.equal(ask(stock,use).days,6);

@@ -70,3 +70,7 @@ Run `bash tests/run.sh`. The numbered batches exercise 10,500 fixed simulations 
 The offline Android 35 emulator checks model calls, a known photograph, guide ranking, local context, calculator UI and the existing navigation checks. Timing and memory readings from an emulator are diagnostics. Before release measure cold and warm latency, peak memory, thermal throttling, battery drain, camera permissions, missing sensors, accessibility, offline restarts and privacy on actual devices. Use blind cases and independently reviewed scene photographs with adverse lighting, obscured hazards and false-positive controls. See RELEASE_READINESS.md for the signed evidence gate.
 
 *When civilization goes silent, intelligence survives.*
+
+### Mixed-context stress check
+
+Use `python3 tools/evaluate_topics.py /path/to/corpus --transfer` for an offline interface check. This reuses external test messages as background in separate sessions with two scripted follow-ups each. It exercises the retained notes and rendered action cards in a simulated UI. Only the follow-up constraints are scored. Long backgrounds over the saved-note limit are recorded as omitted. No original messages are included in the output. This is an engineering test with six scripted transitions. Do not count it as independent human assessment or a second external language sample.

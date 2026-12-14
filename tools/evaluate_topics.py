@@ -16,6 +16,9 @@ for row in rows('test'):
     k=key(row['message'])
     if not k or k in known or row['PII']!='0':continue
     known.add(k);unique.append(row)
+if sys.argv[2:]==['--transfer']:
+    result=subprocess.run(['node','tools/transfer_dialogues.cjs'],input=json.dumps([r['message'] for r in unique]),text=True)
+    sys.exit(result.returncode)
 js="""
 const fs=require('fs'),vm=require('vm');
 const dir='app/src/main/assets/reserve/';
