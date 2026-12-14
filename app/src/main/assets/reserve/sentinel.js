@@ -18,7 +18,7 @@ function conditionLabels(c={}){
 function loadKept(){
  let rows=JSON.parse(localStorage.getItem(sessionKey)||'[]');
  if(!Array.isArray(rows)||!rows.every(r=>typeof r?.text==='string'&&Number.isFinite(r.time)))throw Error('Invalid session');
- return rows.map(r=>({text:r.text,time:r.time,conditions:cleanConditions(r.conditions)}))
+ return rows.map(r=>({text:r.text,time:r.time,replyTo:typeof r.replyTo==="string"?r.replyTo:"",conditions:cleanConditions(r.conditions)}))
 }
 try{observations=loadKept()}catch(_){failed=true}
 function mergedConditions(rows=observations,query=context){
@@ -48,24 +48,19 @@ function reconcileConditions(f,opt){
 }
 function joined(q,rows=observations){return [...rows.map(v=>v.text),q].filter(Boolean).join('. ')}
 function sessionChange(next,keepDraft=false){
- if(joined('',next).length>1200)throw Error('Keep the active situation under 1,200 characters. Remove resolved observations first.');
+ if(joined('',next).length>12000)throw Error('Saved notes can hold 12,000 characters. Remove resolved observations first.');
  if(next.length)localStorage.setItem(sessionKey,JSON.stringify(next));else localStorage.removeItem(sessionKey);
- observations=next;if(!keepDraft){currentQuery='';context={}}askSequence++;topic='';go('ask')
+ observations=next;if(!keepDraft){resetChat();currentQuery='';context={}}askSequence++;topic='';go('ask')
 }
-actions.pin=()=>{if(!currentQuery)throw Error('Describe a situation first.');sessionChange([...observations,{text:currentQuery,time:Date.now(),conditions:cleanConditions(context)}]);$('#guideResults').scrollIntoView({block:'start'})};
+actions.pin=()=>{if(!currentQuery)throw Error('Describe a situation first.');sessionChange([...chatRows().map(({text,time,conditions,replyTo})=>({text,time,conditions,replyTo})),currentNote()]);$('#guideResults').scrollIntoView({block:'start'})};
 actions.resolve=i=>sessionChange(observations.filter((_,j)=>j!==Number(i)),true);
-actions.endSession=()=>{if(confirm('Delete all saved STRIX observations, clear this question and discard the current photo?')){context={};snapshot=null;siteDraft=null;discardPhoto();sessionChange([])}};
-function sessionUI(){
- return '<div class="chipbar">'+btn('pin','Keep in session','tiny')+btn('semantic',frameData?'Photo + text':'Related guides','tiny')+(frameData?btn('detach','Remove photo','tiny'):'')+btn('endSession','Delete session','tiny')+'</div>'+
- '<small>Kept notes include selected conditions. Clear resets the draft. Remove old observations when conditions change. Anyone with app access can read saved notes.</small>'+
- (observations.length?'<section class="panel"><h2>Active observations</h2>'+observations.map((r,i)=>'<div class="rule">'+esc(r.text)+(conditionLabels(r.conditions)?'<small class="mint">'+esc(conditionLabels(r.conditions))+'</small>':'')+'<small>'+esc(new Date(r.time).toLocaleString())+' · Reconfirm before use</small>'+btn('resolve','Remove','tiny',i)+'</div>').join('')+'</section>':'')+'<div id="similar"></div>'
-}
+actions.endSession=()=>{if(confirm('Start a new chat? This deletes the current chat, saved STRIX observations and the current photo.')){context={};snapshot=null;siteDraft=null;discardPhoto();sessionChange([])}};
 function strixMenu(){
  return '<div class="chipbar">'+link('survey','Photo & site','tiny')+link('resources','Resources','tiny')+btn('sensors','Local conditions','tiny')+'</div>'
 }
 function guideTexts(){return books.map(b=>b.label+' '+(b.keys||''))}
 actions.semantic=()=>{
- const q=joined(currentQuery);if(!q||q.length>1800)throw Error('Enter a short question or trim your observations.');
+ const q=joined(currentQuery,chatRows());if(!q||q.length>1800)throw Error('Enter a short question or trim your observations.');
  $('#similar').textContent='Matching saved references on device…';
  prompt('kit:related',JSON.stringify({ticket:++askSequence,q,docs:guideTexts(),...(frameData?{data:frameData}:{})}))
 };
@@ -113,7 +108,7 @@ function classify(t){
  return {a,violence,blocked,dependent,split,badNav,unsafe:a.has('siteRisk')||a.has('unstable')||violence||a.has('chemical')||a.has('radiological')||/landslide|tsunami|earthquake|tornado|avalanche/.test(t)}
 }
 const extraRules={
- violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
+ facility:0,violence:0,chemical:0,quake:0,storm:0,incident:0,birthbreath:1,blast:1,brain:1,bone:1,crush:1,shock:1,injury:1,dry:1,device:1,medical:1,
  route:3,conflict:3,split:4,care:4,political:4,illness:4,displaced:4,exposureWeather:4,nav:4,supply:5,network:5,grid:5
 };
 for(let [id,n] of Object.entries(extraRules)){tiers[n][1].push(id);guardIDs.add(id)}
@@ -123,6 +118,7 @@ function extendPlan(f,add,ids,guides){
  const guide=(id,g=id,critical=true)=>{let b=books.find(z=>z.id===g);add(id,b.label,[b.urgent,b.steps[0]],[g],[],critical)};
  if(a.has('siteRisk'))add('incident','Site hazard recorded',['Suspend the proposed layout. Confirm the hazard and any accessible exit from a safe position.'],['camp','slide'],[],true);
  if(a.has('unstable'))add('incident','Unstable ground or overhead hazards',['Avoid a failing bank, falling trees and the path of debris. Move away if a clear exit exists. Request help if blocked.'],['slide','camp'],[],true);
+ if(f.incident.household?.facility&&!violence)add('facility','Local services disrupted',['Check official updates before relying on a damaged or inaccessible facility.'],[],['emergencyCall'],true);
  if(violence)guide('violence','conflict');
  if(a.has('political'))add('political','Verify instructions before travel',['Avoid gatherings and confrontation. Check the time and source of instructions. Confirm independently when messages conflict. A political event alone does not establish that a particular route is safe or unsafe.'],['conflict','radio']);
  if(a.has('chemical')||f.incident.chemical){
@@ -154,6 +150,6 @@ function extendPlan(f,add,ids,guides){
  if(f.powerless&&!ids.has('power')&&!/boil|filter/.test(t)&&(ids.size||a.has('grid')&&!/water|food|boil|filter|cook|gallons?/.test(t))&&!ids.has('source')&&!ids.has('safe'))guide('grid','outage',false);
  if(f.noCall&&!ids.has('reach')&&![...ids].some(k=>tierOf(k)<2)&&!/water|food|calories|shelf|garden|boil|filter|lost|stranded/.test(t))add('network','Communication outage',['Check emergency calling if possible. Use a battery radio for official updates. Agree on a safe check-in time and contact. Offline drafts do not confirm delivery.'],['radio','family']);
  if(a.has('exposure')&&!ids.has('unclear')&&!ids.has('exposure')&&!ids.has('heat')&&!ids.has('hypothermia')&&!ids.has('lightning')&&!/water|food|gallons?|boil|filter/.test(t))add('exposureWeather','Check for exposure',[f.cold?'Seek dry layers and insulation from the ground where safe. Check for shivering, confusion and poor coordination.':'Confirm temperature, rain, wind and access to safe shelter. Watch for confusion or collapse and seek emergency help.'],f.cold?['12']:['13']);
- if((/shelter in place|stay put/.test(t)&&/evacuat|leave now/.test(t))||(/no signal/.test(t)&&/signal restored|signal is back/.test(t))||(/road (?:is )?open/.test(t)&&blocked))add('conflict','Conflicting observations',['Confirm which report is current. Remove obsolete notes. Do not treat a reported reopening as clearance to enter danger.'],['radio']);
+ if((/shelter in place|stay put/.test(t)&&/evacuat|leave now/.test(t))||(f.noCall&&/no signal/.test(t)&&/signal restored|signal is back/.test(t))||(/road (?:is )?open/.test(t)&&blocked))add('conflict','Conflicting observations',['Confirm which report is current. Remove obsolete notes. Do not treat a reported reopening as clearance to enter danger.'],['radio']);
 }
 refs.disaster=['FEMA • Hazard information sheets','Different hazards require different shelter and evacuation actions. Use current local instructions.','https://www.ready.gov/sites/default/files/2025-02/fema_full-suite-hazard-info-sheets.pdf'];

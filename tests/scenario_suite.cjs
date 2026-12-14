@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),crypto=require('crypto');
-const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey','topics','incident'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
+const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey','topics','incident','household'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
 const cases=JSON.parse(fs.readFileSync(0,'utf8')),scope={console,document:{querySelector(){return {}},addEventListener(){}},window:{addEventListener(){}},location:{},assert,localStorage:{getItem(){return null}},cases};
 function suite(){
  let tally={},failed=0;const coldLost=[];

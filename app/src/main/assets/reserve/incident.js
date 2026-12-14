@@ -213,7 +213,7 @@ function incidentState(rows,opt){
  delete st.environment.turns;
  for(const [i,row] of rows.entries()){
    const t=humanWords(row.text);
-   const e={turn:i,time:row.time??null,text:t,conditions:row.conditions||{}};
+   const e={turn:i,replyTo:row.replyTo,time:row.time??null,text:t,conditions:row.conditions||{}};
    st.events.push(e);
    reducePatients(st,t,i);
    updateSupply(st.resources,t,i);
@@ -268,8 +268,12 @@ function incidentState(rows,opt){
    const danger=/\b(?:fallen|fell|falls?|down(?:ed)?|live|spark\w*|dangl\w*|snap\w*|broken|lying|water|hang\w*|touch\w*|across|ground|arcing|sagging|submerged)\b/;
    return object.test(part)&&danger.test(part)&&!/(?:usb|phone charger|charging cable|clothesline|fence wire|wire basket)/.test(part)
  }));
- const road=/\b(?:roads?|lane|underpass|driveway|crossing|street|highway|pavement|blacktop|asphalt|freeway|puddle|roadway|route|drive|car|truck|pickup|van|suv)\b/.test(t);
- st.crossing=road&&/\b(?:creeks?|rivers?|streams?|puddle|water|underwater|torrent|runoff|current)\b/.test(t)&&/over|across|span|underwater|covered|depth|swamped|submerged|washing|flow|overtop|through it/.test(t);
+ // A road in one report and drinking water in another do not imply flooding.
+ st.crossing=st.events.some(({text})=>text.split(/[.!?;,]/).some(part=>{
+  const road=/\b(?:roads?|lane|underpass|driveway|crossing|street|highway|pavement|blacktop|asphalt|freeway|puddle|roadway|route|drive|car|truck|pickup|van|suv)\b/.test(part);
+  const wet=part.replace(/(?:no |without |bottled |drinking |safe |clean |tap |gallons? of |liters? of )water\b|(?:took|taken|take) over|water (?:supply|bottles?|storage|notice|advisory)/g,'');
+  return road&&/\b(?:creeks?|rivers?|streams?|puddle|water|underwater|torrent|runoff|current)\b/.test(wet)&&/\b(?:over|across|span\w*|underwater|covered|depth|swamped|submerged|washing|flow\w*|overtop\w*|through it)\b/.test(wet)
+ }));
  st.trapped=/trapped|boxed in|cant (?:escape|get out)|no (?:safe )?(?:way out|exit)|only (?:exit|way out)|exit.{0,16}block|door.{0,10}hot|hot door|smoke.{0,25}(?:stair|hall|corridor|exit)/.test(t);
  // Bind smoke or flames to their setting rather than treating proximity
  // to a house anywhere in the conversation as an indoor fire.

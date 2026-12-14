@@ -5,6 +5,16 @@ Powered by WATCHTOWER
 
 Open **Home → Ask STRIX**. Try the multiple-risks example before keeping any observations. When an emergency is real, contact local emergency services from safety. STRIX cannot dispatch help, validate a route or examine a patient.
 
+## 0.11.0 · Household conversations
+
+Send an initial message, then reply in the same chat. Submitted observations carry forward in memory. Use **Tools & references** to save a chat on the device or remove an update. New chat deletes these observations after confirmation. Anyone with access to the app can read saved messages. The working limit is 12,000 characters. Reconfirm old reports. No external service or responder receives the conversation.
+
+The household model tracks numbers, age ranges, caregiver availability, communication channels, reported facilities, basic supplies, transport, location, and changes by turn. It does not fill in missing ages, assume the other members are available adults, or infer a dispatch outage from a building incident. A short yes or no can resolve the preceding targeted question. The planner uses these facts with the emergency checks and existing hazard controls. It cannot independently verify route safety, agency availability, an all-clear or successful dispatch. This remains a constrained offline system with incomplete language and medical coverage.
+
+Run `node tests/household.cjs` for the device report, variations, short replies, contradictions, resource changes, hazard interactions and reset behavior. Android instrumentation also sends three messages without manual saving and checks the first rendered reply and subsequent changes. The status-bar and display-cutout correction from 0.10.1 remains in the native container.
+
+References include [CDC infant feeding in emergencies](https://www.cdc.gov/infant-feeding-emergencies-toolkit/php/faqs.html), [911.gov](https://www.911.gov/calling-911/frequently-asked-questions/) and [Ready.gov family planning](https://www.ready.gov/plan). The production gate and independent medical review remain outstanding.
+
 ## 0.10.1 · Fall and limb injury reports
 
 The incident reducer records the mechanism, reported height context, body sites and symptoms by turn. It combines these observations before retrieval, including a possible transcription error only when an elevated setting and an injured limb support that reading. The planner separates suspected significant falls from isolated limb complaints. Reports of new circulation changes can raise urgency. Recognition remains heuristic. Neither an injury diagnosis nor a medical clearance is possible here.

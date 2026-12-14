@@ -291,7 +291,29 @@ public final class ReleaseSmoke extends Instrumentation {
  capture("water-math");
  script(kit,"actions.example(1)");
  waitKit(kit,"document.querySelector('#guideResults').innerText.includes('higher ground')");
- capture("scenario");
+ capture("legacy-scenario");
+ script(kit,"sessionChange([]);go('ask')");
+ check("true".equals(script(kit,"!!document.querySelector('.composer') && !!document.querySelector('header .restartChat:not([hidden])')")),"Conversation controls");
+ String[] householdMessages={
+   "Armed protesters just took over our street and the police department is under attack, I have a family of 6, with four children, there ages range from 2 months to 8 years old. What should we do?",
+   "We are all together and safe inside. No one is hurt. I am the only adult here. No signal. We have a battery radio. The baby uses powdered formula and we have no clean water.",
+   "Smoke is filling our hallway and the only exit is blocked. Signal is back. 911 answered."
+ };
+ for(int i=0;i<householdMessages.length;i++){
+    script(kit,"$('#query').value="+JSONObject.quote(householdMessages[i])+";$('#query').oninput();document.querySelector('[data-act=best]').click()");
+    waitKit(kit,"currentQuery==="+JSONObject.quote(householdMessages[i])+" && !!document.querySelector('.familyReply')");
+    String body=script(kit,"$('#guideResults').innerText");
+    check(!body.contains("higher ground")&&!body.contains("floodwater")&&body.contains("4 children")&&body.contains("2-month-old"),"Household facts retained");
+    if(i==0){
+       check(body.contains("6 of you")&&body.contains("police department")&&body.contains("inside")&&body.contains("text 911"),"Household priorities");
+       capture("scenario");
+    }
+    if(i==1)check(body.contains("only available adult")&&body.contains("radio")&&body.contains("unsafe water"),"Revised caregiver and feeding needs");
+    if(i==2)check(body.contains("blocked")&&body.contains("smoke")&&body.contains("reached dispatch")&&!body.contains("keep all 6 of you inside"),"Reassess shelter and dispatch");
+ }
+ check("true".equals(script(kit,"earlier.length===2 && !loadKept().length && !$('#query').value")),"Session-only conversation");
+ script(kit,"sessionChange([])");
+
  script(kit,"go('routes')");
  waitKit(kit,"!!roads && roads.lines.length>12000");
  check("true".equals(script(kit,"origin=[-123.101,44.051];finish=[-123.087,44.055];path=trace(roads.lines,origin,finish,[]);draw();path.length>1000")),"Lane route");

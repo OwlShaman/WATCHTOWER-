@@ -21,7 +21,7 @@ function endMonth(s,m){
  return new Date(Date.UTC(y,n-1+m,Math.min(d,new Date(Date.UTC(y,n+m,0)).getUTCDate()))).toISOString().slice(0,10)
 }
 function humanWords(q){
- let t=q.toLowerCase().slice(0,3202).replace(/\b(?:an?|one) (adult|parent|child|kid|baby|infant|newborn|teen|toddler|son|daughter)\b/g,'1 $1').replace(/[’']/g,'').replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').replace(/(\d)[- ](day|month|week|person|gallon)/g,'$1 $2').replace(/(\w)-(?=\w)/g,(s,c)=>/\d/.test(c)?s:c+' ');
+ let t=q.toLowerCase().slice(0,12000).replace(/\b(?:an?|one) (adult|parent|child|kid|baby|infant|newborn|teen|toddler|son|daughter)\b/g,'1 $1').replace(/[’']/g,'').replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').replace(/(\d)[- ](day|month|week|person|gallon)/g,'$1 $2').replace(/(\w)-(?=\w)/g,(s,c)=>/\d/.test(c)?s:c+' ');
  const nums='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '),tens='zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
  t=t.replace(/\b(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?: (?:one|two|three|four|five|six|seven|eight|nine))?\b/g,a=>{let [b,c]=a.split(' ');return tens.indexOf(b)*10+(c?nums.indexOf(c):0)});
  return t.replace(/\b[a-z]+\b/g,w=>nums.includes(w)?String(nums.indexOf(w)):w).replace(/\b(?:a|an)\s+(day|week|month|year)\b/g,'1 $1').replace(/\s+/g,' ').trim()
@@ -132,12 +132,30 @@ function possibleCollapse(text){
  return /\bcollaps(?:e[ds]?|ing)\b/.test(text.replace(other,' ').replace(reversed,' '))
 }
 function scenario(q,opt={}){
- if(q.length>3202)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
+ if(q.length>12000){
+   if(opt.turns?.length>1){
+      const last=opt.turns.at(-1);
+      const immediate=scenario(last.text,{...last.conditions,turns:[last]});
+      if(immediate.mode==='safety'){immediate.lead.unshift('Chat limit reached. Only the last message was checked. Restate all current hazards in a new chat.');return immediate}
+   }
+   return {mode:'unknown',why:'Chat limit reached. Restate all current hazards and injuries in a new chat. For emergencies call 911.'}
+ }
  const f=facts(q,opt),t=f.text;
  const st=f.incident=incidentState(opt.turns?.length?opt.turns:[{text:q}],opt);
  if(st.connection==='restored'&&opt.turns?.length>1&&!opt.turns.at(-1).conditions?.noCall)f.noCall=false;
  if(st.power==='restored'&&opt.turns?.length>1)f.powerless=false;
  f.disputes=reconcileConditions(f,opt);f.risk=classify(t);if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');if(st.power==='restored')f.risk.a.delete('grid');else f.powerless||=f.risk.a.has('grid');
+ if(opt.turns||/\b(?:family of|household|armed|police|adults|caregivers|ages)\b/.test(t)){
+   const h=st.household=familyState(st.events);
+   if(h.violence){f.risk.a.add('unrest');f.risk.violence=f.risk.unsafe=true}
+   if(h.together!=null)f.risk.split=!h.together;
+   if(h.calls!=null){
+     f.noCall=!h.calls||!!opt.turns?.at(-1)?.conditions?.noCall;
+     if(f.noCall)f.risk.a.add('comms');else f.risk.a.delete('comms')
+   }
+   if(h.baby)f.infantInGroup=true;
+   if(h.hasKids)f.young=true;
+ }
  let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
  function add(id,h,lines,g=[],s=[],emergency=false){
     if(ids.has(id))return;
@@ -220,6 +238,7 @@ function scenario(q,opt={}){
    const answer={mode:'safety',lead:reconcilePlan(st,cards,ids),cards,guides:[...guides],citations:[...citations],urgent,f,notes:connect(cards,f,lost)};
    // Recheck selected actions independently of the dispatch order above.
    if(!verifyScenario(answer))return {mode:'unknown',why:'I could not reconcile the safety rules. Call 911 for immediate danger. Confirm instructions with responders.'};
+   if(st.household)answer.household=householdPlan(answer);
    return answer
  }
 
@@ -273,7 +292,7 @@ function verifyScenario(r){
  return verifyIncident(r,ids)&&!r.cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)
 }
 function citations(keys){
- return '<details><summary>Sources & assumptions • offline</summary><div class="stack">'+[...new Set(keys)].map(k=>{let [name,line,url]=refs[k];return '<div class="rule"><h3>'+esc(name)+'</h3><p>'+esc(line)+'</p>'+source('Original online',url)+'</div>'}).join('')+'<small>Reference notes checked Dec 13, 2026. A source link needs a connection. These summaries and calculations run locally.</small></div></details>'
+ return '<details><summary>Sources & assumptions • offline</summary><div class="stack">'+[...new Set(keys)].map(k=>{let [name,line,url]=refs[k];return '<div class="rule"><h3>'+esc(name)+'</h3><p>'+esc(line)+'</p>'+source('Original online',url)+'</div>'}).join('')+'<small>Offline reference notes • December 2026. A source link needs a connection. These summaries and calculations run locally.</small></div></details>'
 }
 function waterNotes(f){
  let notes=[];
@@ -318,8 +337,8 @@ function waterUI(p,f){
  }
 }
 function askLocal(s){
- const turns=[...observations,...(currentQuery?[{text:currentQuery,conditions:context}]:[])];
- let r=scenario(s,{...mergedConditions(),turns}),box=$('#guideResults');
+ const prior=chatRows(),turns=[...prior,...(currentQuery?[currentNote()]:[])];
+ let r=scenario(s,{...mergedConditions(prior,context),turns}),box=$('#guideResults');
  if(r.mode==='coverage'){
     box.innerHTML='<section class="panel"><h2>'+r.days+' full days</h2><p>'+esc(r.volume)+' usable US gallons divided by '+esc(r.rate)+' gallons per day for the whole group. Partial days are excluded.</p><p>Estimate only. Recheck the amount after any loss. This is not an individual drinking recommendation.</p></section>'+citations(['water']);
     return true
@@ -333,6 +352,11 @@ function askLocal(s){
  }
  if(r.mode==='unknown'){box.innerHTML='<div class="callout">'+esc(r.why)+'</div>'+btn('guide','Emergency assessment','danger','7')+(r.cite?citations(r.cite):'');return true}
  if(r.mode==='safety'){
+   if(r.household){
+      pendingKey=r.household.pending;
+      box.innerHTML=renderHousehold(r,r.household)+citations([...r.household.refs,...r.citations,...r.guides.map(k=>'guide'+k)]);
+      return true
+   }
    box.innerHTML=renderPlan(r)+
     r.guides.map(k=>{let b=books.find(v=>v.id===k);return row('ask',b.label,b.agency+' • open steps','guide',k)}).join('')+
     citations([...r.citations,...r.guides.map(k=>'guide'+k)]);return true
@@ -347,9 +371,9 @@ actions.context=()=>{
  const opt=(k,text)=>'<label class="row nowrap"><input id="f'+k+'" type="checkbox" '+(context[k]?'checked':'')+'>'+text+'</label>';
  modal('Scenario details','<p class="small">Conditions are saved only when you keep this note. Remove older notes to clear their conditions. No live sensors or network lookup.</p><div class="two">'+select('Conditions','climate',[['','Unknown'],['hot','Hot'],['cold','Cold']],context.climate)+select('Terrain','land',[['','Unknown'],['high','Mountain / ridge'],['low','Low channel']],context.land)+'</div>'+field('Elevation in feet, if known','elev',context.elev??'','number')+opt('pets','Pets to supply')+opt('infant','An infant is present')+opt('noCall','No signal')+opt('noHeat','No safe way to boil')+opt('powerless','Power is out')+btn('useContext','Apply to question','primary')+btn('clearContext','Remove conditions'))
 };
-actions.useContext=()=>{context={climate:get('climate'),land:get('land'),elev:get('elev')?amount('elev',-1500,30000):null};for(let k of ['pets','infant','noHeat','noCall','powerless'])context[k]=$('#f'+k).checked;closeBox();draw();if(currentQuery)actions.best()};
+actions.useContext=()=>{context={climate:get('climate'),land:get('land'),elev:get('elev')?amount('elev',-1500,30000):null};for(let k of ['pets','infant','noHeat','noCall','powerless'])context[k]=$('#f'+k).checked;closeBox();draw();if(currentQuery)showAnswer()};
 actions.clearContext=()=>{context={};closeBox();draw()};
-actions.example=i=>{if(observations.length)throw Error('Remove kept observations before trying an example.');context={};currentQuery=['Is 56 gallons enough for a family of four for three months?','I am lost in a canyon and water is rising. No signal.','Can I boil creek water at 7,000 feet?','We are lost in a canyon. Water is rising. My friend’s leg is bleeding badly. No signal. Should we stay put?'][i];topic='';draw();actions.best()};
+actions.example=i=>{if(observations.length)throw Error('Remove kept observations before trying an example.');context={};resetChat();currentQuery=['Is 56 gallons enough for a family of four for three months?','I am lost in a canyon and water is rising. No signal.','Can I boil creek water at 7,000 feet?','We are lost in a canyon. Water is rising. My friend’s leg is bleeding badly. No signal. Should we stay put?'][i];topic='';draw();actions.best()};
 
 
 // Tiers are display priorities. Actions in the same tier can proceed together.
@@ -395,7 +419,9 @@ function renderPlan(r){
     return '<section class="panel strixResult" data-rule="'+c.id+'" data-step="'+tier+'"><div class="upper">'+String(i+1).padStart(2,'0')+' / '+tiers[tier][0]+'</div><h2>'+esc(c.h)+'</h2>'+c.lines.map(s=>'<div>'+esc(s)+'</div>').join('')+linked+'<small>'+esc(sources)+'</small></section>'
  }).join('');
  let limits=[...(r.f.incident?.unknown||[])];
- if(r.cards.some(c=>tierOf(c.id)===0))limits.push('Which exit, shelter or higher ground is reachable without entering danger? I cannot confirm current routes or orders.');
+ if(has('flood'))limits.push('Can you reach higher ground without crossing water? I cannot confirm current routes or orders.');
+ else if(has('fire')||has('trapped'))limits.push('Is there a clear exit away from smoke and flames?');
+ else if(has('safe'))limits.push('Is everyone accounted for in fresh air?');
  if(r.cards.some(c=>tierOf(c.id)===1))limits.push('For each person, report age, responsiveness, normal breathing and major bleeding to responders. Multiple people may need different care.');
  if(has('poison')||has('source'))limits.push('What is the suspected contaminant? Is there an official advisory or an intact sealed supply?');
  if(has('nocall')||has('lost'))limits.push('What location, landmark or last known position can you give rescuers?');

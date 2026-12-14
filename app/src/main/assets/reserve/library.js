@@ -68,23 +68,80 @@ function searchGuides(q){
 }
 let currentQuery='',topic='';
 function guideList(){
- if((currentQuery||observations.length)&&askLocal(joined(currentQuery)))return;
+ if((currentQuery||chatRows().length)&&askLocal(joined(currentQuery,chatRows())))return;
 
- let result=searchGuides(currentQuery).filter(b=>!topic||b.category===topic),first=result[0];
- if(currentQuery&&!first){
-   $('#guideResults').innerHTML='<section class="panel"><h2>I need more information</h2><p id="clarify">'+esc(topicQuestion(currentQuery))+'</p><p>I cannot confirm a safe action from this message. In immediate danger, call 911 from safety.</p></section>';
+ let result=searchGuides(currentQuery||chatRows().at(-1)?.text||'').filter(b=>!topic||b.category===topic),first=result[0];
+ if((currentQuery||chatRows().length)&&!first){
+   $('#guideResults').innerHTML='<section class="panel"><h2>Let’s narrow it down</h2><p id="clarify">'+esc(topicQuestion(currentQuery||chatRows().at(-1)?.text||''))+'</p><p>I cannot confirm a safe action from this message. In immediate danger, call 911 from safety.</p></section>';
    return
  }
  $('#guideResults').innerHTML=(currentQuery&&first?'<section class="panel"><div class="upper">Possible match • confirm before opening</div><h2>'+esc(first.label)+'</h2><p>These are search results. I could not verify an action plan from this description.</p>'+btn('guide','Open steps','primary',first.id)+'</section>':'')+'<div class="grid">'+result.slice(currentQuery?1:0).map(b=>row(b.category===firstAid?'aid':'ask',b.label,b.agency,'guide',b.id)).join('')+'</div>'+(!result.length?'<p>No guide matched. Try a short phrase or browse the categories. For emergencies call 911.</p>':'')
 }
 const firstAid='First aid';
+// Persist observations only on request. Never introduce prior advice as evidence.
+let pendingKey='',replyTo='',earlier=[],draft='',lastQuestion='',currentTime=null;
+function chatRows(){return [...observations,...earlier]}
+function currentNote(){return {text:currentQuery,replyTo,time:currentTime??Date.now(),conditions:cleanConditions(context)}}
+function resetChat(){replyTo=pendingKey='';earlier=[];draft='';lastQuestion='';currentTime=null}
+function chatUI(){
+ const rows=chatRows(),active=currentQuery||rows.length;
+ const recent=currentQuery||rows.at(-1)?.text;
+ const past=currentQuery?rows:rows.slice(0,-1);
+ const history=past.length?'<details class="threadPast"><summary>Earlier messages · '+past.length+'</summary>'+past.map((r,i)=>
+  '<div class="earlier"><p>'+esc(r.text)+'</p>'+(r.question?'<small>STRIX asked · '+esc(r.question)+'</small>':'')+btn('forgetTurn','Remove','tiny',i)+'</div>').join('')+'</details>':'';
+ const tools='<details class="chatTools"><summary>Tools &amp; references</summary>'+strixMenu()+
+   '<div class="row">'+(active?btn('semantic',frameData?'Photo + text':'Related guides','tiny'):'')+(frameData?btn('detach','Remove photo','tiny'):'')+
+   (currentQuery?btn('pin','Save chat on device','tiny'):'')+(active?btn('forgetTurn','Remove last update','tiny',past.length):'')+'</div>'+
+   '<small>Saving keeps observations on this device. Anyone with app access can read saved notes. New chat clears them.</small>'+
+   '<details><summary>Browse offline guides</summary><div class="grid">'+books.map(b=>row(b.category===firstAid?'aid':'ask',b.label,b.category,'guide',b.id)).join('')+'</div></details>'+libraryLinks()+'</details>';
+ const intro='<div class="welcome">'+strixBanner()+'<h2>What’s happening?</h2><p>Tell me who’s with you, what you can see and what you have. I’ll help you decide what to do first.</p>'+
+   '<div class="starters">'+btn('example','A flood is blocking my way','',1)+btn('example','How long will our water last?','',0)+'</div>'+
+   '<small>US emergency? Call 911 when safe. I can’t send help. Offline preview · Medical review pending.</small></div>';
+ return '<div class="chatShell">'+(active?history+'<div class="yourTurn">'+esc(recent)+'</div>'+
+    '<div class="replyLabel"><i></i>STRIX <span>· Offline</span></div>':intro)+
+    '<div class="stack" id="guideResults" aria-live="polite"></div><div id="similar"></div>'+tools+
+    '<div class="composer"><div class="chatInput"><button type="button" data-act="context" class="conditions" aria-label="Change conditions">'+(conditionLabels(context)?'●':'+')+'</button>'+
+    '<textarea id="query" rows="1" maxlength="2000" enterkeyhint="send" aria-label="Message STRIX" placeholder="'+(active?'Reply or tell me what changed…':'Message STRIX…')+'">'+esc(draft)+'</textarea>'+
+    '<button type="button" class="send" data-act="best" aria-label="Send message"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'+
+    '<div class="chatMeta">'+(conditionLabels(context)?esc(conditionLabels(context)):observations.length?'Includes saved observations':'Offline · New messages stay in this session')+'</div></div></div>'
+}
+function showAnswer(){
+ pendingKey='';
+ if(!currentQuery&&!chatRows().length){$('#guideResults').innerHTML='';return}
+ guideList();
+ lastQuestion=$('#guideResults').querySelector?.('.nextAsk p,#clarify')?.textContent||''
+}
 views.ask=()=>{
- main.innerHTML=strixBanner()+strixMenu()+'<section class="panel">'+'<label>Question or situation<textarea id="query" rows="3" maxlength="2000" placeholder="What happened? Include injuries, location and supplies.">'+esc(currentQuery)+'</textarea></label>'+(conditionLabels(context)?'<small class="mint">'+esc(conditionLabels(context))+'</small>':'')+'<div class="row">'+btn('best','Check','primary')+btn('context',Object.values(context).some(Boolean)?'Conditions • on':'Conditions','tiny')+btn('resetSearch','Clear')+'</div><small>Check the match. STRIX cannot diagnose, see your surroundings or call for you. In a US emergency call 911.</small></section>'+sessionUI()+'<div class="chipbar">'+btn('example','Water math','tiny','0')+btn('example','Multiple risks','tiny','3')+btn('example','Lost in a flood','tiny','1')+btn('example','Boiling water','tiny','2')+'</div><div class="chipbar">'+['',...new Set(books.map(b=>b.category))].map(k=>btn('topic',k||'All',k===topic?'on':'',k)).join('')+'</div><div class="stack" id="guideResults"></div>'+libraryLinks()+'<details><summary>About STRIX</summary><p>Survival, Tactical Reasoning, Intelligence &amp; eXecution</p><p>Powered by WATCHTOWER</p><p>When civilization goes silent, intelligence survives.</p><small>Local rules, reference material inside the signed app, an on-device guide matcher and photo classifier. No emergency dispatch. No clinical validation. Source links open online.</small></details>';
- $('#query').oninput=()=>{currentQuery=get('query');askSequence++;$('#similar').innerHTML='';if(topic){topic='';document.querySelectorAll('.chipbar + .chipbar button').forEach((e,i)=>e.classList.toggle('on',i===0))}guideList()};$('#query').onkeydown=e=>{if(e.key==='Enter')actions.best()};guideList()
+ main.innerHTML=chatUI();
+ const q=$('#query');
+ q.oninput=()=>{
+   draft=q.value;askSequence++;$('#similar').innerHTML='';
+   q.style.height='auto';q.style.height=Math.min(q.scrollHeight||46,112)+'px'
+ };
+ q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();actions.best()}};
+ showAnswer()
 };
-actions.resetSearch=()=>{askSequence++;context={};currentQuery='';topic='';draw()};
-actions.topic=k=>{topic=k;currentQuery='';draw()};
-actions.best=()=>{if(currentQuery||observations.length){if(askLocal(joined(currentQuery))){$('#query').blur();$('#guideResults').scrollIntoView({block:'start'});return}let b=searchGuides(currentQuery)[0];if(b)$('#guideResults').scrollIntoView({block:'start'});else {$('#guideResults').scrollIntoView({block:'start'});refineIntent()}}else toast('Describe what happened.')};
+actions.best=()=>{
+ const next=draft.trim();
+ if(next){
+    if(currentQuery)earlier.push({...currentNote(),question:lastQuestion});
+    replyTo=pendingKey;currentQuery=next;currentTime=Date.now();draft='';topic='';
+    $('#query').blur();draw()
+ }else if(currentQuery||chatRows().length)showAnswer();
+ else return toast('Type a message first.');
+ $('#query').blur();$('#guideResults').scrollIntoView({block:'start'});
+ if($('#clarify'))refineIntent()
+};
+actions.reply=label=>{draft=label;actions.best()};
+actions.forgetTurn=i=>{
+ const n=Number(i);
+ if(n<observations.length){actions.resolve(n);return}
+ if(n-observations.length<earlier.length)earlier.splice(n-observations.length,1);
+ else {currentQuery='';currentTime=null;replyTo='';context={}}
+ askSequence++;draw()
+};
+actions.resetSearch=()=>{askSequence++;draft='';currentQuery='';topic='';context={};draw()};
+actions.topic=k=>{topic=k;draw()};
 actions.guide=id=>go('read',id);
 function diagram(b){
  const art=fieldFigure(b.id);if(art)return art;
@@ -136,6 +193,6 @@ function strixBanner(){
  <use href="#wing"/><use href="#wing" transform="translate(152) scale(-1 1)"/>
  <path d="m76 71 9 15-9 15-9-15Z" fill="url(#beak)"/><path d="M76 71v30l-9-15Z" fill="#ffdb85"/>
  </svg>
- <div><small>WATCHTOWER <span> / PREVIEW</span></small><h1>STRIX</h1><p>Offline field assistant</p><small>${books.length} guides · Local calculations</small></div>
+ <div><small>WATCHTOWER <span> / PREVIEW</span></small><h1>STRIX</h1><p>Offline assistant</p></div>
  </section>`
 }

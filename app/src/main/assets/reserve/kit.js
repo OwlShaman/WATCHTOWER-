@@ -41,7 +41,10 @@ function closeBox(){$('#dialog').innerHTML='';$('#layout').inert=false;if(closed
 actions.close=closeBox;
 function go(k,v='',replace=false){if(!views[k])return;closeBox();if(!replace&&page!==k){if(k==='home')trail.length=0;else trail.push([page,arg])}page=k;arg=v;draw();window.scrollTo(0,0)}
 function back(){if($('#dialog').firstChild){closeBox();return true}if(trail.length){go(...trail.pop(),true);return true}if(page!=='home'){go('home');return true}return false}
-function draw(){let top=window.scrollY;$('#head').textContent=page==='home'?'Field kit':pages[page];$('#back').style.display=page==='home'&&!native?'none':'';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.page===({read:'ask',bed:'garden'}[page]||page)));views[page](arg);if(failed)main.insertAdjacentHTML('afterbegin','<div class="callout">Storage unavailable. Export a backup before closing.</div>');window.scrollTo(0,top)}
+function draw(){let top=window.scrollY;
+ const chat=page==='ask';const restart=$('.restartChat'),ask=$('header [data-page="ask"]');
+ if(restart)restart.hidden=!chat;if(ask)ask.hidden=chat;
+ $('#head').textContent=page==='home'?'Field kit':pages[page];$('#back').style.display=page==='home'&&!native?'none':'';document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.page===({read:'ask',bed:'garden'}[page]||page)));views[page](arg);if(failed)main.insertAdjacentHTML('afterbegin','<div class="callout">Storage unavailable. Export a backup before closing.</div>');window.scrollTo(0,top)}
 function launch(k){if(native)prompt('kit:open',k)}
 function startKit(){
  $('#nav').innerHTML=Object.keys(pages).slice(0,11).map((k,i)=>link(k,icon(k)+'<span>'+pages[k]+'</span>',i>5?'extra':'')).join('');
