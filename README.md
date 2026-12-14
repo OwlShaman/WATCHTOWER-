@@ -1,8 +1,8 @@
 # WATCHTOWER-
 
-## 0.8.1 • Ask WATCHTOWER
+## 0.8.2 • STRIX for Android
 
-Open Field kit → Ask. Ask in English or use the built-in examples. Conditions lets you enter heat, cold, terrain, elevation, an infant in the household, pets and unavailable equipment. Clear starts a new scenario. Inputs are session-local, with no remote model or tracking. No fallback to unverified internet answers.
+Open Home → Ask STRIX or Field kit → STRIX. Ask in English or use the built-in examples. Conditions lets you enter heat, cold, terrain, elevation, an infant in the household, pets and unavailable equipment. Clear starts a new scenario. Inputs are session-local, with no remote model or tracking. No fallback to unverified internet answers.
 
 The assistant combines local text retrieval, an explicit rule set, source notes and separate arithmetic. It is not a general-purpose language model. Safety checks can veto conflicting outputs. They cannot detect every unsafe or misunderstood input. In particular negations, spellings, multiple casualties and mixed units can confuse matching. Source notes are saved locally and linked to the issuing agency. Independent clinical review and real-world validation remain outstanding.
 
@@ -12,7 +12,7 @@ Run `python3 tests/survival_scenarios.py` to execute 10,500 simulated cases, inc
 
 ## 0.8.0 • WATCHTOWER Reserve
 
-Open **Home → Field kit** on Android. The portable HTML uses the same local assets and works directly in current Chrome or Edge on a laptop. Open it from the extracted folder or a USB drive. The portable copy contains the Field kit only. The Android app also has the live atlas, offline topographic map downloads, agency feeds, radio, SOS, compass and native illustrated manual.
+Open **Home → Field kit** on Android. The Android app also has the live atlas, offline topographic map downloads, agency feeds, radio, SOS, compass and native illustrated manual.
 
 - Supplies calculates household calorie and US gallon targets, subtracts usable inventory, and suggests a weighted shopping list. Adjust daily energy values to the people being fed. Check package labels and special dietary needs. The energy estimate is not a balanced meal plan. The [CDC water baseline](https://www.cdc.gov/water-emergency/about/how-to-create-and-store-an-emergency-water-supply.html) is one gallon per person per day, plus any extra entered. Review dates exclude overdue entries. Gear is excluded from food calculations.
 - Pantry kitchen offers 197 ingredient combinations. It pairs ten bases with compatible preparations and toppings. Shelf filters check for an ingredient, without verifying the amount left or the availability of spices. Check allergens and follow package storage and cooking instructions.
@@ -21,11 +21,11 @@ Open **Home → Field kit** on Android. The portable HTML uses the same local as
 - Maps starts in Eugene with the Lane County 2025 TIGER/Line roads. **Maps ↓** lets you download other county ZIPs from Census and import them unchanged. One county is active at a time. An up-to-date WebView or browser with raw deflate support is needed. Limits per import are 45 MB compressed, 65 MB per component and three million points. A* uses exact matching vertices on S1200 and S1400 road lines within a bounded search region. The graph treats links as bidirectional, so this is only a connectivity sketch. It omits restrictions, live hazards, topography, grade separation and closures. The app checks line segments against all personal avoid circles. Saved routes keep endpoints and recalculate on open.
 - US Forest Service administrative boundaries are simplified and do not determine access. Service listings are a regional extract from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via [Geofabrik](https://download.geofabrik.de/north-america/us/oregon.html), under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The reusable listing data is the services array in the packaged region.js. Points for mapped buildings use an approximate center. No listing is a live confirmation of service.
 - Journal includes tasks, handwritten sketches, notes and an activity log. Check-ins can be copied, shared through another app or exchanged in person as plain-text QR codes on Android. Anyone with the QR code can read it. No private peer chat, authentication or guaranteed delivery. Briar work remains separate.
-- **Settings → Export JSON** writes an unencrypted backup of the Field kit records including locations, messages and notes. Keep this private. Android app data and desktop browser storage are separate. Copying the HTML alone does not carry records with it. Export before moving or clearing data. Imported map ZIPs, the live monitoring settings and credentials stay separate. This preview has a distinct Android package and temporary debug signing key. Keep Android installation protections enabled.
+- **Settings → Export JSON** writes an unencrypted backup of the Field kit records including locations, messages and notes. Keep this private. Export before moving or clearing data. Imported map ZIPs, the live monitoring settings and credentials stay separate. This preview has a distinct Android package and temporary debug signing key. Keep Android installation protections enabled.
 
 ### Build and check
 
-The Android workflow bundles region.js with public maps before building. For a local build, run `python3 tests/field_maps.py` with a network connection first. The script uses curl and Python osmium for the Oregon extract. Run `bash tests/run.sh`, then `node tests/reserve.cjs app/src/main/assets/reserve/region.js` for the map detour check. `python3 tests/portable_kit.py WATCHTOWER-Field-Kit.html --apk app-debug.apk` exports the same packaged kit. The headless browser and Android release checks run with disposable records. Never run the Android test on a phone with personal data.
+The Android workflow bundles region.js with public maps before building. For a local build, run `python3 tests/field_maps.py` with a network connection first. The script uses curl and Python osmium for the Oregon extract. Run `bash tests/run.sh`, then `node tests/reserve.cjs app/src/main/assets/reserve/region.js` for the map detour check. Android checks run on disposable emulator records. Never run the Android test on a phone with personal data.
 
 ## 0.7.0 • WATCHTOWER Flow for Android
 

@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'org.watchtower.alert'
     compileSdk 35
-    defaultConfig { applicationId 'org.watchtower.alert'; minSdk 26; targetSdk 35; versionCode 36; versionName '0.8.1'; testInstrumentationRunner 'org.watchtower.alert.ReleaseSmoke' }
+    defaultConfig { applicationId 'org.watchtower.alert'; minSdk 26; targetSdk 35; versionCode 37; versionName '0.8.2'; testInstrumentationRunner 'org.watchtower.alert.ReleaseSmoke' }
     buildTypes {
         debug {
             // The disposable CI certificate cannot replace an installed production or prior prototype APK.
@@ -16,3 +16,12 @@ dependencies { implementation "com.journeyapps:zxing-android-embedded:4.3.0"; im
 
 // Keep the QR scanner and AndroidX transitive Kotlin runtimes aligned.
 dependencies { implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22') }
+
+// Debug APKs remain testable while the production evidence is missing.
+tasks.register('verifyStrixRelease', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'python3', 'tests/release_gate.py'
+}
+tasks.matching { it.name in ['preReleaseBuild','packageRelease','assembleRelease','bundleRelease','signReleaseBundle'] }.configureEach {
+    dependsOn 'verifyStrixRelease'
+}

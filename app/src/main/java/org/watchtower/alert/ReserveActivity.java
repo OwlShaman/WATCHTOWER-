@@ -86,7 +86,11 @@ public final class ReserveActivity extends GateActivity {
                 }
                 return true;
             }
-            @Override public void onPageFinished(WebView w,String url){ready=(BASE+"index.html").equals(url);}
+            @Override public void onPageFinished(WebView w,String url){ready=(BASE+"index.html").equals(url);
+                if(ready && getIntent().getBooleanExtra("strix",false)){
+                    getIntent().removeExtra("strix");
+                    w.evaluateJavascript("go('ask')",null);
+                }}
         });
         browser.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> callback,FileChooserParams params){

@@ -22,7 +22,7 @@ for key in ("EQ","NASA"):
 def fetch(item):
     name,url=item
     try:
-        req=urllib.request.Request(url,headers={'User-Agent':'WATCHTOWER-Android/0.8.1 (prototype)'})
+        req=urllib.request.Request(url,headers={'User-Agent':'WATCHTOWER-Android/0.8.2 (prototype)'})
         with urllib.request.urlopen(req,timeout=10) as r:
             if r.url!=url and not (url.startswith("https://www.ungeneva.org/") and r.url.startswith("https://www.ungeneva.org/")): raise ValueError('redirect to '+r.url.split('?')[0])
             limit=24_000_000 if name=="NASA" else 2_500_000

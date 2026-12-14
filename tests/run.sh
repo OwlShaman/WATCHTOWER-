@@ -17,4 +17,7 @@ java -cp "$build" org.watchtower.alert.SafetySignalsTest
 javac -d "$build" app/src/main/java/org/watchtower/alert/FlowMath.java tests/FlowMathTest.java
 java -cp "$build" org.watchtower.alert.FlowMathTest
 
-if command -v node >/dev/null; then node tests/reserve.cjs; python3 tests/survival_scenarios.py; fi
+node tests/reserve.cjs
+python3 tests/survival_scenarios.py
+node tests/strix_stress.cjs
+python3 tests/release_gate.py --self-test

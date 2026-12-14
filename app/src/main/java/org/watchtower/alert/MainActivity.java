@@ -146,9 +146,13 @@ public final class MainActivity extends GateActivity {
         flow.setOnClickListener(v->{show("Map");if(!air.wind)air.toggle(AirLayers.WIND);if(!air.smoke)air.toggle(AirLayers.SMOKE);});
         line.addView(flow,new LinearLayout.LayoutParams(-2,dp(44)));
         Button expand=button("Expand  ↗");expand.setTextColor(TEAL);expand.setBackgroundColor(Color.TRANSPARENT);line.addView(expand,new LinearLayout.LayoutParams(-2,dp(44)));expand.setOnClickListener(v->{feedback(v);show("Map");});mapCard.addView(line);homeMapSlot=vertical();mapCard.addView(homeMapSlot);home.addView(rescue);
-        Button kit=button("FIELD KIT   /   Supplies, garden & routes   ↗");
+        Button kit=button("Field kit  ↗");
         kit.setTextSize(14);kit.setTextColor(0xffa4ffda);kit.setBackground(glass(0xff143c38,0xff0e262c,0xff52ae9c));
-        kit.setOnClickListener(v->{feedback(v);startActivity(new Intent(this,ReserveActivity.class));});home.addView(kit);
+        kit.setOnClickListener(v->{feedback(v);startActivity(new Intent(this,ReserveActivity.class));});LinearLayout offline=row();
+        Button strix=button("Ask STRIX  ↗");
+        strix.setTextSize(14);strix.setTextColor(0xff8df3e9);strix.setBackground(glass(0xff103a40,0xff0b202b,0xff53bdc4));
+        strix.setOnClickListener(v->{feedback(v);startActivity(new Intent(this,ReserveActivity.class).putExtra("strix",true));});
+        offline.addView(strix,weighted());offline.addView(kit,weighted());home.addView(offline);
         home.addView(watchStatus);threatPanel=card(home,0xff7b644b);home.addView(shortcuts);weatherPanel=card(home,0xff327e95);Button field=button("WILDERNESS / OFFLINE RESOURCE MAP");home.addView(field);field.setOnClickListener(v->{feedback(v);startActivity(new Intent(this,FieldActivity.class));});
         Button compass=button("DIGITAL FIELD COMPASS");home.addView(compass);compass.setOnClickListener(v->startActivity(new Intent(this,CompassActivity.class)));Button radio=button("EMERGENCY RADIO / PUBLIC AUDIO");home.addView(radio);radio.setOnClickListener(v->startActivity(new Intent(this,RadioActivity.class)));metricsPanel=card(home,0xff479aab);incidentPanel=card(home,0xff2d4a5a);Button guide=button("About WATCHTOWER • How to use");home.addView(guide);guide.setOnClickListener(v->{feedback(v);openGuide();});home.addView(text("Supplemental monitoring only. Keep official emergency alerts enabled. Not a guarantee of safety.",11,AMBER));}
     void stat(LinearLayout r,String k,String v,int accent){LinearLayout l=vertical();l.setPadding(dp(5),dp(5),dp(5),dp(5));l.setBackground(new FieldSkin(accent,false));l.addView(text(k,10,MUTED));l.addView(value(v,17,accent));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));r.addView(l,lp);}

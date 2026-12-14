@@ -75,12 +75,12 @@ function guideList(){
 }
 const firstAid='First aid';
 views.ask=()=>{
- main.innerHTML=title('Ask WATCHTOWER','Offline • '+books.length+' guides and local calculations')+'<section class="panel">'+field('Question or situation','query',currentQuery,'search','maxlength="1800" placeholder="My buddy cut his leg and it won’t stop bleeding"')+'<div class="row">'+btn('best','Check','primary')+btn('context',Object.values(context).some(Boolean)?'Conditions • on':'Conditions','tiny')+btn('resetSearch','Clear')+'</div><small>Check the match. No diagnosis, current conditions or emergency calls. Call 911 for emergencies in the US.</small></section><div class="chipbar">'+btn('example','Water math','tiny','0')+btn('example','Lost in a flood','tiny','1')+btn('example','Boiling water','tiny','2')+'</div><div class="chipbar">'+['',...new Set(books.map(b=>b.category))].map(k=>btn('topic',k||'All',k===topic?'on':'',k)).join('')+'</div><div class="stack" id="guideResults"></div>'+libraryLinks();
+ main.innerHTML=strixBanner()+'<section class="panel">'+'<label>Question or situation<textarea id="query" rows="3" maxlength="2000" placeholder="What happened? Include injuries, location and supplies.">'+esc(currentQuery)+'</textarea></label>'+'<div class="row">'+btn('best','Check','primary')+btn('context',Object.values(context).some(Boolean)?'Conditions • on':'Conditions','tiny')+btn('resetSearch','Clear')+'</div><small>Check the match. STRIX cannot diagnose, see your surroundings or call for you. In a US emergency call 911.</small></section><div class="chipbar">'+btn('example','Water math','tiny','0')+btn('example','Multiple risks','tiny','3')+btn('example','Lost in a flood','tiny','1')+btn('example','Boiling water','tiny','2')+'</div><div class="chipbar">'+['',...new Set(books.map(b=>b.category))].map(k=>btn('topic',k||'All',k===topic?'on':'',k)).join('')+'</div><div class="stack" id="guideResults"></div>'+libraryLinks();
  $('#query').oninput=()=>{currentQuery=get('query');if(topic){topic='';document.querySelectorAll('.chipbar + .chipbar button').forEach((e,i)=>e.classList.toggle('on',i===0))}guideList()};$('#query').onkeydown=e=>{if(e.key==='Enter')actions.best()};guideList()
 };
 actions.resetSearch=()=>{context={};currentQuery='';topic='';draw()};
 actions.topic=k=>{topic=k;currentQuery='';draw()};
-actions.best=()=>{if(currentQuery){if(askLocal(currentQuery)){$('#query').blur();$('#guideResults').scrollIntoView({block:'start'});return}let b=searchGuides(currentQuery)[0];if(b)go('read',b.id);else toast('No clear match. Call 911 for emergencies.')}else toast('Describe what happened.')};
+actions.best=()=>{if(currentQuery){if(askLocal(currentQuery)){$('#query').blur();$('#guideResults').scrollIntoView({block:'start'});return}let b=searchGuides(currentQuery)[0];if(b)$('#guideResults').scrollIntoView({block:'start'});else toast('No clear match. Call 911 for emergencies.')}else toast('Describe what happened.')};
 actions.guide=id=>go('read',id);
 function diagram(b){
  let [label,sub,paths]=({
@@ -110,7 +110,27 @@ views.read=id=>{let b=books.find(b=>b.id===id);if(!b)return go('ask','',true);
  main.innerHTML='<div class="upper">'+esc(b.category)+'</div><h1>'+esc(b.label)+'</h1><div class="callout">'+esc(b.urgent)+'</div><div class="split"><section class="panel"><ol>'+b.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></section><div class="stack">'+diagram(b)+'<section class="panel"><p class="small">Agency reference • requires a connection to open</p>'+source(b.agency,b.url)+'<small>WATCHTOWER summary and illustrations • Dec 2026. Follow emergency dispatcher and local authority instructions.</small></section>'+related.map(i=>btn('guide',esc(books.find(b=>b.id===i).label),'',i)).join('')+link('ask','Back to library')+'</div></div>'
 };
 const shelf=[['FEMA • Are You Ready?','https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf'],['FEMA • Hazard information sheets','https://www.ready.gov/sites/default/files/2025-02/fema_full-suite-hazard-info-sheets.pdf'],['FEMA • Older adult preparedness','https://www.ready.gov/sites/default/files/2023-09/ready-gov_disaster-preparedness-guide-for-older-adults.pdf'],['FEMA • Emergency financial first aid','https://www.ready.gov/sites/default/files/2020-03/ready_emergency-financial-first-aid-toolkit.pdf'],['CDC • Emergency water sheet','https://www.cdc.gov/natural-disasters/media/pdfs/2025/02/make-water-safe-during-emergency-p.pdf']];
-function libraryLinks(){return '<details><summary>Agency books & printable guides</summary><div class="stack"><small>Open online and save a PDF to your phone or USB drive for offline reading. The step-by-step guides above are already on this device.</small>'+shelf.map(x=>source(...x)).join('')+'</div></details>'}
+function libraryLinks(){return '<details><summary>Agency books & printable guides</summary><div class="stack"><small>Open online and save a PDF to your phone for offline reading. The step-by-step guides above are already on this device.</small>'+shelf.map(x=>source(...x)).join('')+'</div></details>'}
 
 
 for(const b of books)refs['guide'+b.id]=[b.agency+' • '+b.label,b.urgent,b.url];
+function strixBanner(){
+ return `<section class="strix">
+ <svg viewBox="0 0 152 142" aria-hidden="true">
+ <defs>
+ <linearGradient id="feather" x2="0" y2="1"><stop stop-color="#377f8b"/><stop offset="1" stop-color="#0a222e"/></linearGradient>
+ <linearGradient id="beak" x2=".8" y2="1"><stop stop-color="#ffde91"/><stop offset="1" stop-color="#c68031"/></linearGradient>
+ <g id="wing"><path d="M76 119 21 81 8 23 44 42 76 31" fill="#102b39" stroke="#6bdbd9" stroke-width="1.6"/>
+ <path d="M8 23 65 58 76 87 76 106 34 76Z" fill="url(#feather)" stroke="#71e1d8" stroke-width="1.2"/>
+ <path d="M8 23 65 58 44 42M33 75 75 106 22 81" fill="#1e4852"/>
+ <path d="M23 46 61 60 46 74 31 66Z" fill="#8bfff3"/><path d="M23 46 46 74 61 60" fill="#c8fff3"/>
+ <path d="m27 52 6 11 13 7M20 88l56 38M36 92l40 27" fill="none" stroke="#4dbab7" stroke-width=".9"/>
+ <path d="M12 31 34 76 65 58M36 76 57 91 70 77" fill="none" stroke="#6fcfcb" stroke-width=".6"/></g>
+ </defs><circle cx="76" cy="69" r="62" fill="none" stroke="#277076" stroke-dasharray="1 5"/>
+ <path d="M76 0v12m0 114v12M3 69h12m122 0h12" stroke="#66d2c6"/>
+ <use href="#wing"/><use href="#wing" transform="translate(152) scale(-1 1)"/>
+ <path d="m76 71 9 15-9 15-9-15Z" fill="url(#beak)"/><path d="M76 71v30l-9-15Z" fill="#ffdb85"/>
+ </svg>
+ <div><small>WATCHTOWER <span> / PREVIEW</span></small><h1>STRIX</h1><p>Offline field assistant</p><small>${books.length} guides · Local calculations</small></div>
+ </section>`
+}
