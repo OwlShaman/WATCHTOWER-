@@ -51,28 +51,64 @@ function discardPhoto(){
 }
 actions.resetSite=()=>{if(confirm('Clear this survey, its photo and all marks?')){siteDraft=null;discardPhoto();go('survey',null,true)}};
 actions.clearPhoto=()=>{rememberSite();discardPhoto();go('survey',null,true)};
-function cameraPreview(url){if(page==='survey')fetchImageData(url)}
+function cameraPreview(url){if(page==='survey'||page==='ask')fetchImageData(url)}
 async function fetchImageData(source){
- discardPhoto();let ticket=imageTicket;
+ discardPhoto();let ticket=imageTicket,origin=page;
  try{
    if(typeof source!=='string'&&(!/^image\/(jpeg|png|webp)$/.test(source.type)||source.size>12582912))throw Error();
    const im=new Image(),url=typeof source==='string'?source:URL.createObjectURL(source);
    try{im.src=url;await im.decode()}finally{if(typeof source!=='string')URL.revokeObjectURL(url)}
-   if(ticket!==imageTicket||page!=='survey')return;
+   if(ticket!==imageTicket||page!==origin||!['ask','survey'].includes(origin))return;
    if(im.naturalWidth*im.naturalHeight>50000000)throw Error();
    const c=document.createElement('canvas'),scale=Math.min(1,1100/Math.max(im.naturalWidth,im.naturalHeight));
    c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
    c.getContext('2d').drawImage(im,0,0,c.width,c.height);siteImage=c;
    let small=document.createElement('canvas');small.width=small.height=224;small.getContext('2d').drawImage(c,0,0,224,224);
-   loadingImage=true;drawSite();actions.siteCheck();
+   loadingImage=true;
    frameData=small.toDataURL('image/jpeg',.92).split(',')[1];
-   prompt('kit:classify',JSON.stringify({ticket,data:frameData,q:joined(get('siteEvent')).slice(0,1800)||'outdoor camp shelter',docs:guideTexts()}))
- }catch(_){if(ticket===imageTicket){discardPhoto();toast('Choose a smaller JPEG, PNG or WebP photo.');go('survey',null,true)}}
+   if(origin==='survey'){drawSite();actions.siteCheck()}else draw();
+   prompt('kit:classify',JSON.stringify({ticket,data:frameData,q:(origin==='survey'?joined(get('siteEvent')):(draft||currentQuery)).slice(0,1800)||'outdoor camp shelter',docs:guideTexts()}))
+ }catch(_){if(ticket===imageTicket){discardPhoto();toast('Choose a smaller JPEG, PNG or WebP photo.');if(page==='survey'||page==='ask')draw()}}
 }
 function imageResult(ticket,list){
  if(ticket!==imageTicket||!siteImage)return;loadingImage=false;imageLabels=list?.labels;siteMatches=list?.guides||[];
  if(page==='survey')try{actions.siteCheck()}catch(e){$('#siteResults').textContent=e.message}
+ if(page==='ask')showAnswer()
 }
+
+ // The shared classifier provides whole-frame similarity, not object localization.
+ // Answer camp questions directly with conditional recommendations, never a site clearance.
+function photoCampQuestion(q){
+ return /\b(?:camp(?:site|ing)?|tent|tarp|shelter|sleeping (?:area|spot|place)|pitch|bivouac)\b/i.test(q)
+}
+function photoCampAdvice(labels){
+ const top=(labels||[]).filter(l=>Number.isFinite(l.score)&&l.score>=.20).slice(0,2);
+ const has=re=>top.some(l=>re.test(l.name));
+ const lines=[];
+ if(has(/forest|trees/i))lines.push('If the wooded match is correct, look for an established opening beside the vegetation rather than bedding down in dense brush. Check for dead or hanging branches, leaning trees and a clear walking exit.');
+ if(has(/river|lake|waterfall|beach|coast/i))lines.push('If water is nearby, choose dry ground outside the drainage channel and above high-water marks; check flood risk before setting up.');
+ if(has(/mountain|cliff|rocks/i))lines.push('If the scene includes a slope or rock face, avoid the base, loose rock and debris runout; look for stable level ground elsewhere.');
+ if(has(/grass field|desert/i))lines.push('If this is open ground, check exposure to wind, sun and storms. Select durable ground with an accessible exit and verified shelter anchors.');
+ if(has(/snow/i))lines.push('If snow is present, check avalanche terrain, cold exposure and ground insulation before choosing a site.');
+ if(has(/road|trail|city street|building/i))lines.push('If a path or road is nearby, keep camp off the travel corridor and check permission, access and overhead hazards.');
+ if(!lines.length)lines.push('The image does not provide a reliable terrain match. Start with an established, permitted, dry and level site with a clear exit.');
+ lines.push('For a tent or tarp, choose a dry level sleeping area, keep gear out of the exit path, and orient the shelter after checking actual wind and runoff. Keep cooking and sanitation separate from sleeping and water.');
+ lines.push('I cannot locate a safe patch, assess overhead hazards, drainage, slope, distance or water quality from this photo. Confirm these in person before setting up.');
+ return {hints:top.map(l=>l.name),lines}
+}
+function renderPhotoCamp(q,answer){
+ const a=photoCampAdvice(imageLabels);
+ return '<section class="panel"><h2>Camp setup from your photo</h2>'+
+ '<small>'+(loadingImage?'Analyzing photo on device…':a.hints.length?'Possible scene matches (unverified): '+esc(a.hints.join(' / ')): 'No reliable visual match available')+'</small>'+
+ (answer&&answer.mode==='safety'&&answer.urgent?'<p>Address the reported emergency first. Camp recommendations are suspended.</p>':a.lines.map(l=>'<p>'+esc(l)+'</p>').join('')+
+ '<p><strong>To refine this:</strong> How many people, what shelter equipment, and what weather or ground conditions are you dealing with?</p>'+
+ btn('guide','Site selection & tarps','','camp'))+'</section>'
+}
+function drawAskPhoto(){
+ const c=$('#askPhotoPreview');if(!c||!siteImage)return;
+ c.width=siteImage.width;c.height=siteImage.height;c.getContext('2d').drawImage(siteImage,0,0)
+}
+
 function drawSite(){
  const c=$('#siteCanvas');if(!c)return;c.hidden=!siteImage;if(!siteImage)return;
  c.width=siteImage.width;c.height=siteImage.height;const g=c.getContext('2d');g.drawImage(siteImage,0,0);
