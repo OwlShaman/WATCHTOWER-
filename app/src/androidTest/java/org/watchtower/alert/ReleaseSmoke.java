@@ -234,6 +234,13 @@ public final class ReleaseSmoke extends Instrumentation {
     check(objects.length()>0&&objects.toString().toLowerCase(java.util.Locale.ROOT).contains("burger"),"Expected burger in top five labels "+objects);
     java.io.ByteArrayOutputStream photo=new java.io.ByteArrayOutputStream();
     sample.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,photo);
+    script(kit,"go('ask');cameraPreview('data:image/jpeg;base64,"+android.util.Base64.encodeToString(photo.toByteArray(),android.util.Base64.NO_WRAP)+"')");
+    waitKit(kit,"imageLabels?.length>0 && !!document.querySelector('#askPhotoPreview') && !!document.querySelector('#askPhotoFile')");
+    script(kit,"document.querySelector('#query').value='What would be the ideal camp setup based on this image?';document.querySelector('#query').oninput();actions.best()");
+    waitKit(kit,"document.querySelector('#guideResults').innerText.includes('Camp setup from your photo') && document.querySelector('#guideResults').innerText.includes('cannot locate a safe patch')");
+    capture("strix-photo-chat");
+    script(kit,"actions.detach();actions.resetSearch();resetChat();draw()");
+    waitKit(kit,"!frameData && !document.querySelector('#askPhotoPreview')");
     script(kit,"go('survey');cameraPreview('data:image/jpeg;base64,"+android.util.Base64.encodeToString(photo.toByteArray(),android.util.Base64.NO_WRAP)+"')");
     waitKit(kit,"imageLabels?.length>0 && !!siteImage");
     script(kit,"actions.clearPhoto();document.querySelector('#siteGear').value='Tarp, pad';document.querySelector('#siteGroup').value=4;actions.siteCheck();document.querySelector('.surveyMap').scrollIntoView({block:'center'})");
