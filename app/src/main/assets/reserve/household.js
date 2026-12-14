@@ -263,8 +263,8 @@ function householdPlan(r){
    use('fire','Stay outside the burning building. '+(escaped==='all'&&!missing?'Count everyone again at a safe meeting place.':'Tell firefighters immediately who might still be inside and their last known location. Do not reenter.'));
    if(!h.access&&h.vehicle!==false)used.add('route')
  }
- for(const c of r.cards){
-   if((tierOf(c.id)>1&&c.id!=='poison')||used.has(c.id))continue;
+ for(const c of displayActions(r)){
+   if((tierOf(c.id)>1&&!['poison','exposure','doubleDose'].includes(c.id))||used.has(c.id))continue;
    if(c.id==='fire'&&hostile&&!smoke&&/evacuat/.test(r.f.text)&&!/wildfire|brush fire|forest fire/.test(r.f.text)){used.add(c.id);continue}
    if(c.id==='fire'&&has('trapped')){use('fire',c.lines[0]);continue}
    use(c.id,c.lines.join(' '))

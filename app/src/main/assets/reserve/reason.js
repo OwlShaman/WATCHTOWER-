@@ -463,11 +463,27 @@ function connect(cards,f,lost){
  if(has('traffic'))notes.push('A suggested shortcut in the question does not override immediate hazards.');
  return notes
 }
+// Keep immediate scene constraints ahead of care. With a time-critical
+// casualty, defer prevention material and repeated explanations until
+// after the immediate response. Do not mutate the validated decisions.
+function displayActions(r){
+ const acute=r.cards.some(c=>['unresponsive','birthbreath','airway','bleed','trauma','unclear'].includes(c.id));
+ if(!acute)return r.cards;
+ const deferOutside=r.f.incident?.outside&&r.cards.some(c=>c.id==='safe')&&
+   r.f.incident.breath;
+ const later=[],first=[];
+ for(const card of r.cards){
+   if(card.id==='outside'&&deferOutside)later.push(card);
+   else if(card.id==='safe')first.push({...card,lines:card.lines.slice(0,1)});
+   else first.push(card)
+ }
+ return first.concat(later)
+}
 function renderPlan(r){
  const has=id=>r.cards.some(c=>c.id===id);
  let alert=has('gasLeak')?'<div class="callout triage">Possible gas leak. Leave the area before using a phone. Call 911 from well away.</div>':r.urgent?'<div class="callout triage"><b>US emergency · Call 911 from safety.</b> '+(has('nocall')&&!has('violence')?'No signal reported. Signal for rescue or ask someone nearby to get help if safe. ':'')+'STRIX cannot send help. Medical review pending.</div>':'';
  let first=true;
- const plan=r.cards.map((c,i)=>{
+ const plan=displayActions(r).map((c,i)=>{
     const tier=tierOf(c.id),sources=c.refs.map(k=>refs[k][0]).join(' · ');
     const linked=first&&r.notes.length?'<small>'+esc(r.notes[0])+'</small>':'';
     first=false;
