@@ -237,12 +237,17 @@ public final class ReleaseSmoke extends Instrumentation {
     waitKit(kit,"!!document.querySelector('#similar .item')");
     script(kit,"currentQuery='Lost in freezing weather and injured';actions.pin();currentQuery='I am dehydrated, no signal';draw();actions.best()");
     waitKit(kit,"['lost','hypothermia','injury','dry','nocall'].every(k=>!!document.querySelector('[data-rule='+k+']'))");
-    script(kit,"sessionChange([]);context={climate:'cold',noCall:true};currentQuery='Lost in the forest';actions.pin();window.beforeRestart=true;location.reload()");
-    waitKit(kit,"typeof window.beforeRestart==='undefined' && typeof loadKept==='function' && observations.length===1 && observations[0].conditions.noCall===true && !context.noCall");
+    check("true".equals(script(kit,"sessionChange([]);context={climate:'cold',noCall:true};currentQuery='Lost in the forest';actions.pin();loadKept().length===1 && loadKept()[0].conditions.noCall===true")),"Saved condition before reload");
+    // An unsaved draft must disappear, unlike the explicitly kept observation.
+    script(kit,"context={noCall:true,climate:'hot'};currentQuery='Unsaved draft';window.beforeRestart=true;location.reload()");
+    waitKit(kit,"typeof window.beforeRestart==='undefined' && document.readyState==='complete' && typeof loadKept==='function'");
+    check("true".equals(script(kit,"observations.length===1 && observations[0].text==='Lost in the forest'")),"Restored observation after reload");
+    check("true".equals(script(kit,"observations[0].conditions.noCall===true && observations[0].conditions.climate==='cold'")),"Restored saved conditions");
+    check("true".equals(script(kit,"Object.keys(context).length===0 && currentQuery===''")),"Discarded unsaved conditions and draft");
     script(kit,"go('ask');actions.best()");
     waitKit(kit,"['lost','hypothermia','nocall'].every(k=>!!document.querySelector('[data-rule='+k+']'))");
     capture("retained");
-    script(kit,"sessionChange([]);go('home')");
+    check("true".equals(script(kit,"sessionChange([]);go('home');!loadKept().length && !observations.length")),"Removed saved observation");
     System.out.println("STRIX MODELS "+objects);
     android.util.Log.i("PreviewFeeds","STRIX MODELS "+objects+" combined ms "+(SystemClock.elapsedRealtime()-strixTime)+" PSS KiB "+android.os.Debug.getPss());
     sample.recycle();

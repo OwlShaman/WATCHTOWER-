@@ -122,7 +122,15 @@ function verifyWater(r){
 
 refs.cloth=['MedlinePlus • Bleeding','Direct pressure with a clean cloth is an option for external bleeding. Avoid pressing on an embedded object.','https://medlineplus.gov/ency/article/000045.htm'];
 refs.heatFirst=['CDC • Heat emergencies','Call for emergency help and cool a suspected heat stroke victim. Do not give drinks.','https://www.cdc.gov/extreme-heat/media/pdf/Heat_Related_Illness.pdf'];
-const guardIDs=new Set(['safe','evacuate','poison','unresponsive','flood','fire','lightning','bleed','hypothermia','heat','traffic','airway','trauma','delivery','source','nocall','unclear','lost','power','coldfood','burn','nuclear']);
+const guardIDs=new Set(['safe','evacuate','poison','unresponsive','flood','fire','lightning','bleed','hypothermia','heat','traffic','airway','trauma','temperatureConflict','delivery','source','nocall','unclear','lost','power','coldfood','burn','nuclear']);
+// Only remove the non-person event. A second collapse or symptom in the
+// same report must still reach the heat rule.
+function possibleCollapse(text){
+ if(!text.includes('collaps'))return false;
+ const other=/\b(?:economic|financial|political|societal|structural|infrastructure|government|economy|market|supply chain|grid|internet|network|communications?|comms|phone|cell|bank|bridge|road|tunnel|building|house|roof|wall|dam|floor|ceiling|tower|structure|power|system|shelter|tent)s?\s+(?:(?:has|have|had|is|are|was|were|just|partially|completely|suddenly|now|already|may|might|could)\s+)*collaps(?:e[ds]?|ing)\b/g;
+ const reversed=/\bcollapsed (?:bridge|road|tunnel|building|house|roof|wall|dam|floor|ceiling|tower|structure|grid|network|economy|shelter|tent)s?\b/g;
+ return /\bcollaps(?:e[ds]?|ing)\b/.test(text.replace(other,' ').replace(reversed,' '))
+}
 function scenario(q,opt={}){
  if(q.length>1800)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
  const f=facts(q,opt),t=f.text;
@@ -145,7 +153,7 @@ function scenario(q,opt={}){
  blood=/bleed\w*|blood (wont stop|pouring|spurting)|deep cut|gash|cut (?:his|her|their|my) (?:leg|arm|hand|finger)/.test(t.replace(/\b(?:no|not|isnt|without|no 1 is|no one is|no longer) (?:any )?(?:bleeding|blood)\b/g,"")),
  puncture=/gunshot|gun shot|stabbed|bullet wound|penetrating injury/.test(t),
  birth=/birth|baby (is )?coming|in labo[u]?r|contractions/.test(t)&&!/birth date|birthday/.test(t),
- heat=(f.hot&&/confus|collapse|dizz|faint|disorient|unconscious|weak|vomit|stagger|delirious|slurring/.test(t))||/heat ?stroke|heat exhaustion/.test(t),
+ heat=(f.hot&&(/confus|dizz|faint|disorient|unconscious|weak|vomit|stagger|delirious|slurring/.test(t)||possibleCollapse(t)))||/heat ?stroke|heat exhaustion/.test(t),
  cold=(f.cold&&/shiver|wet|confus|slur|drows|unconscious|numb|soaked|stranded|lost/.test(t))||/hypothermia/.test(t),
  contam=wellFlood||/(?:gasoline|diesel|chemical|pesticide|toxic|industrial|fuel (?:spill|leak|in|contamination)|oil spill|radioactive|sewage|saltwater|ocean water|smells? (?:like|of) (?:gas|fuel|oil)|flood ?water)/.test(t)&&/water|well|drink|purif|boil|filter|river|creek/.test(t),
  treatment=/\b(boil\w*|purif\w*|disinfect\w*|filter\w*|drinkable|untreated|unsafe|safe to drink|clean water from|safe water from)\b/.test(t)&&/water|drink|well|river|pond|lake|stream|creek/.test(t)||/(?:drink|water from).{0,16}(?:river|pond|lake|creek|stream)/.test(t);
@@ -166,7 +174,7 @@ function scenario(q,opt={}){
  if(coughing&&!noBreath&&!birth)add('airway','Choking can block breathing',['If unable to breathe, speak, cry or cough effectively, call 911 now. If coughing strongly, encourage coughing and monitor.','For babies under one, never use abdominal thrusts. Select the correct age guide.'],f.infant?['baby']:['11','baby'],[],true);
  if(puncture)add('trauma','Penetrating injury',['Approach only when safe. Call 911 immediately. Leave embedded objects in place. Report chest wounds and any breathing changes.'],['trauma'],[],true);
  if(blood&&!birth)add('bleed','Control severe external bleeding',['Call 911 for heavy or uncontrolled bleeding. For a bleeding limb, press firmly and continuously over the wound with a dressing or clean cloth.','Do not pull out an embedded object or push on it. Apply pressure around it. Keep the person warm.'],['9'],['cloth'],true);
- if((f.hot&&f.cold)&&(heat||cold))add('unclear','Conflicting temperature clues',['Heat and cold exposure are both described. Get urgent medical help. Report the current setting, responsiveness and breathing before choosing a warming or cooling plan.'],['7'],['heat','cold'],true);
+ if((f.hot&&f.cold)&&(heat||cold))add(ids.has('unclear')?'temperatureConflict':'unclear','Conflicting temperature clues',['Heat and cold exposure are both described. Get urgent medical help. Report the current setting, responsiveness and breathing before choosing a warming or cooling plan.'],['7'],['heat','cold'],true);
  else if(heat)add('heat','Possible heat emergency',['Confusion, collapse or altered alertness in heat can indicate heat stroke. Call 911 and begin cooling immediately.','Move to shade if safe. Remove excess outer layers. Wet the skin or apply cool wet cloths and fan air over it. Do not force fluids or give drinks for suspected heat stroke.'],['13'],['heat','heatFirst'],true);
  else if(cold)add('hypothermia','Cold and wet exposure',['Seek medical help for suspected hypothermia. Handle gently and get out of the wind and wet if safe.','Replace wet layers with dry ones. Insulate from the ground and warm the trunk gently. Avoid intense direct heat and rubbing. Do not give anything by mouth if alertness is impaired.'],['12'],['cold'],true);
  if(/\b(burns?|scalded|burned|burnt)\b/.test(t)&&!/burn ban|controlled burn|burn pile|sunburn/.test(t)&&!fire)add('burn','Check the type of burn',['Stop exposure if safe. Call 911 for serious burns, electrical injuries or breathing trouble. Use the cooling steps only for thermal burns.'],['10'],[],true);
@@ -326,7 +334,7 @@ refs.breathing=['MedlinePlus • Breathing difficulty','Sudden or serious diffic
 refs.scene=['American Red Cross • First aid steps','Check scene safety. Get emergency help and provide care within your training.','https://www.redcross.org/take-a-class/first-aid/performing-first-aid/first-aid-steps'];
 const tiers=[
  ['Scene safety',['safe','evacuate','fire','flood','nuclear','lightning']],
- ['Immediate aid',['unresponsive','airway','bleed','delivery','trauma','unclear','heat','hypothermia','burn']],
+ ['Immediate aid',['unresponsive','airway','bleed','delivery','trauma','unclear','temperatureConflict','heat','hypothermia','burn']],
  ['Get help',['nocall']],['Conflicting advice',['traffic']],['Protection',['poison','lost']],['Resources',['source','power','coldfood']]
 ];
 const tierOf=id=>tiers.findIndex(a=>a[1].includes(id));

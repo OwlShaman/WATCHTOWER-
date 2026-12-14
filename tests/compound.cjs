@@ -2,6 +2,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
 const inputs=JSON.parse(fs.readFileSync(0,'utf8'));
+// Run STRIX_MATRIX=1 python3 tests/resources.py to include all 40 profiles.
+const fullMatrix=process.env.STRIX_MATRIX==='1';
 function verify(){
  let n=0;
  for(let [k,v,expected] of inputs){
@@ -21,20 +23,46 @@ function verify(){
  const c=[['no signal','nocall'],['wheelchair user','care'],['family separated','split'],['communications blackout','nocall'],['outdated map','nav'],['power outage and ventilator','device'],['displaced with children','displaced'],['cell service lost and no bars','nocall'],['bridge collapsed','route'],['food shortage','supply']];
  const d=[['coup','political'],['economic collapse','supply'],['disease outbreak','illness'],['lost and shivering in freezing wind','hypothermia'],['inaccurate GPS','nav']];
  const e=['no fuel for our vehicle','should we stay put?','signal restored but no signal','no gauze available','evacuate or shelter in place?'];
- const seen=new Set();
- for(const [s,scene] of a)for(const [u,aid] of b)for(const [v,barrier] of c)for(const [w,risk] of d)for(const x of e){
-    const q=joined(x,[{text:s},{text:u},{text:v},{text:w}]);seen.add(q);
-    const r=scenario(q);assert.equal(r.mode,'safety',q);assert(r.urgent&&verifyScenario(r),q);
-    const ids=r.cards.map(z=>z.id);
-    for(let id of [scene,aid,barrier,risk])assert(ids.includes(id),id+' missing '+q+' '+ids);
-    assert(ids.indexOf(scene)<ids.indexOf(aid),q);
-    assert(!ids.includes('lost')&&!ids.includes('source'),q);
-    if(x.includes('no signal')||x.includes('shelter in place'))assert(ids.includes('conflict'),q);
-    if(scene==='violence')assert(!r.cards.some(z=>z.lines.join(' ').includes('whistle')),q);
-    if(aid==='airway')assert(r.guides.includes('baby'));
-    if(aid==='unresponsive')assert(r.guides.includes('child'));
+ const settings=[{},{climate:'hot'},{climate:'cold'},{land:'high'},{land:'low'}];
+ let checked=0,conflicts=0;
+ for(let i=0;i<(fullMatrix?40:1);i++){
+   const profile={...settings[i>>3],noCall:!!(i&1),powerless:!!(i&2),infant:!!(i&4)};
+   const opt=fullMatrix?mergedConditions([{conditions:profile}],{}):{};
+   const seen=new Set();
+   for(const [s,scene] of a)for(const [u,aid] of b)for(const [v,barrier] of c)for(const [w,risk] of d)for(const x of e){
+      const q=joined(x,[{text:s},{text:u},{text:v},{text:w}]);seen.add(q);
+      const r=scenario(q,opt);assert.equal(r.mode,'safety',q);assert(r.urgent&&verifyScenario(r),q);
+      const ids=r.cards.map(z=>z.id);
+      const conflict=profile.climate==='hot' && risk==='hypothermia';
+      // No prompt in this matrix describes a person collapsing or heat illness.
+      assert(!ids.includes('heat'),q);
+      if(conflict){
+         conflicts++;
+         assert(ids.includes('unclear')&&!ids.includes('hypothermia'),q);
+         assert(r.cards.some(z=>z.id==='conflict'&&z.lines.join(' ').includes('Both hot and cold')),q);
+         assert(r.cards.some(z=>z.h==='Conflicting temperature clues'),q);
+         if(aid==='unclear')assert(r.cards.some(z=>z.h==='Possible medical emergency'),q);
+      }
+      if(profile.noCall)assert(ids.includes('nocall'),q);
+      if(profile.powerless)assert(r.f.powerless,q);
+      assert.equal(r.f.infantInGroup,profile.infant,q);
+      if(profile.climate)assert(r.f[profile.climate],q);
+      if(profile.land)assert(r.f[profile.land==='high'?'exposed':'canyon'],q);
+      for(let id of [scene,aid,barrier,conflict?'conflict':risk])assert(ids.includes(id),id+' missing '+q+' '+ids);
+      assert(ids.indexOf(scene)<ids.indexOf(aid),q);
+      assert(!ids.includes('lost')&&!ids.includes('source'),q);
+      if(x.includes('no signal')||x.includes('shelter in place'))assert(ids.includes('conflict'),q);
+      if(scene==='violence')assert(!r.cards.some(z=>z.lines.join(' ').includes('whistle')),q);
+      if(aid==='airway')assert(r.guides.includes('baby'));
+      if(aid==='unresponsive')assert(r.guides.includes('child'));
+   }
+   assert.equal(seen.size,25000);
+   checked+=seen.size;
+   if(fullMatrix)console.log('STRIX profile',i,JSON.stringify(profile),seen.size,'passed');
  }
- assert.equal(seen.size,25000);console.log('STRIX prioritization and session context',seen.size,'unique scripted combinations, 0 failed');
+ assert.equal(checked,fullMatrix?1000000:25000);
+ assert.equal(conflicts,fullMatrix?40000:0);
+ console.log('STRIX prioritization and session context',checked,'scripted combinations, 0 failed, temperature conflicts',conflicts);
  let m=0;
  const cases=[['bleeding badly','bleed','cloth'],['my baby is choking','airway','abdominal'],['unresponsive','unresponsive','CPR'],['crush injury','crush','rescue'],['concussion','brain','headache'],['blast injury','blast','internal'],['suspected broken arm','bone','straighten'],['in shock','shock','breathing'],['dehydrated','dry','fluids'],['heat stroke','heat','cooling']];
  for(const [q,id,word] of cases)for(const [s] of a)for(const [obs] of c){
@@ -81,4 +109,4 @@ function verify(){
  const r=scenario('lost, injured, dehydrated and shivering in freezing temperatures');
  for(let id of ['lost','injury','dry','hypothermia'])assert(r.cards.some(c=>c.id===id));
 }
-vm.runInNewContext(code+'\n('+verify.toString()+')()', {inputs,assert,console,document:{querySelector(){return {}},addEventListener(){}},window:{addEventListener(){}},location:{},localStorage:{getItem(){return null}}});
+vm.runInNewContext(code+'\n('+verify.toString()+')()', {inputs,fullMatrix,assert,console,document:{querySelector(){return {}},addEventListener(){}},window:{addEventListener(){}},location:{},localStorage:{getItem(){return null}}});

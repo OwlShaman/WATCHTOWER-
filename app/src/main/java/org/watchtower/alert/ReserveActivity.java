@@ -144,6 +144,9 @@ public final class ReserveActivity extends GateActivity {
             }
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
                 Uri u=r.getUrl();
+                // Permit reloading only the packaged entry point. Other local
+                // paths, query strings and subframes stay blocked.
+                if(r.isForMainFrame() && "GET".equals(r.getMethod()) && (BASE+"index.html").equals(u.toString()))return false;
                 if(r.hasGesture()&&r.isForMainFrame()&&"https".equals(u.getScheme())&&!"kit.watchtower.invalid".equals(u.getHost())){
                     try{startActivity(new Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE));}
                     catch(Exception e){notice("No browser available.");}

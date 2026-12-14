@@ -75,6 +75,18 @@ function stress(){
  assert.equal(solveWater(parseWater('2 adults + 2 kids + a newborn need water for 90 days')).goal,450);
  const evac=scenario('we have been told to evacuate, the road is under water');
  assert.equal(evac.cards.map(c=>c.id).join(','),'flood,evacuate');
+ const hot={climate:'hot'};
+ for(const text of ['economic collapse','bridge collapsed','the bridge has just collapsed','a collapsed bridge','power grid collapse','government collapse','communications collapse','building is collapsing']){
+    assert(!scenario(text,hot).cards?.some(c=>c.id==='heat'),text);
+ }
+ for(const text of ['someone collapsed','my friend just collapsed','economic collapse and a person collapsed','the bridge collapsed and my daughter fainted','collapsed bridge, heat stroke','someone collapsed on the bridge']){
+    assert(scenario(text,hot).cards?.some(c=>c.id==='heat'),text);
+ }
+ const overlap=scenario('chest pain. lost and shivering in freezing wind',hot);
+ assert(verifyScenario(overlap));
+ assert(overlap.cards.some(c=>c.h==='Possible medical emergency'));
+ assert(overlap.cards.some(c=>c.h==='Conflicting temperature clues'));
+ assert(!overlap.cards.some(c=>['heat','hypothermia'].includes(c.id)));
  const clash=scenario('heat stroke, wet and shivering in freezing wind');
  assert.equal(clash.cards[0].id,'unclear');
  const wet=scenario('lost in a canyon, water is rising, wildfire, lightning, bleeding badly, no service');
