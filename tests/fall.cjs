@@ -47,4 +47,13 @@ assert(!initial.includes('class="callout triage"'));
 const later=ask('I rolled my ankle on the sidewalk.','My toes are turning blue.');
 assert(later.includes('class="callout triage"'));
 check(later,'limb','!fallRisk');
+for(const q of ['A hiker took a spill off the roof. Her wrist is twice the size.',
+ 'My companion went over the edge and his foot is puffy.',
+ 'My toddler fell out of a window. Her knee is swelling.',
+ 'I landed hard after a drop from a ledge. My ankle is huge.'])
+ check(ask(q),'fallRisk','limb');
+check(ask('I just fell.','I cannot get back up.'),'fallRisk');
+check(ask('My child went over a drop. His foot is swollen. He is passing out.'),'fallRisk','limb','unresponsive');
+for(const q of ['The phone went over a cliff.','What if I fall from a cliff?','My friend fell from a ledge years ago.','The alarm went off while we were on the trail.'])
+ check(ask(q),'!fallRisk','!fallCheck','!limb');
 console.log('Fall and limb response checks passed');

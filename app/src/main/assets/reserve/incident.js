@@ -40,8 +40,8 @@ function inferTopics(text){
  return m.labels.map((name,i)=>({name,margin:sums[i]/norm-m.cut[i]}))
    .filter(x=>x.margin>=0).sort((a,b)=>b.margin-a.margin)
 }
-const clinicalEntity=/\b(mother|father|mom|mum|dad|grandma|grandpa|uncle|aunt|son|daughter|wife|husband|partner|neighbor|coworker|roommate|brother|sister|toddler|boy|girl|baby|infant|kid|child|friend|adult|patient|person)\b/g;
-const dangerBreath=/\b(?:(?:not|isnt|arent|no longer) (?:responding|responsive|breathing|waking)|no response|doesnt (?:wake|respond)|refuses? to wake|no (?:one|1) is breathing|no pulse|isnt breathing|stopped breathing|unresponsive|passed out|unconscious|gasps?\b|gasping|wont (?:respond|come (?:a?round|to)|wake(?: up)?)|(?:cant|cannot|unable to|couldnt) (?:get (?:him|her|them) to (?:wake|respond)|(?:wake|rouse)\b)|(?:chest|chest wall) (?:is )?(?:barely|hardly|not) mov|(?:only|just) (?:snorting|gulps? (?:of )?air|snorts?|gasping)|out cold|not waking|wont budge when shaken)/;
+const clinicalEntity=/\b(mother|father|mom|mum|dad|grandma|grandpa|uncle|aunt|son|daughter|wife|husband|partner|neighbor|coworker|roommate|brother|sister|toddler|boy|girl|baby|infant|kid|child|friend|adult|patient|person|hiker|companion|climber)\b/g;
+const dangerBreath=/\b(?:(?:not|isnt|arent|no longer) (?:responding|responsive|breathing|waking)|no response|doesnt (?:wake|respond)|refuses? to wake|no (?:one|1) is breathing|no pulse|passing out|isnt breathing|stopped breathing|unresponsive|passed out|unconscious|gasps?\b|gasping|wont (?:respond|come (?:a?round|to)|wake(?: up)?)|(?:cant|cannot|unable to|couldnt) (?:get (?:him|her|them) to (?:wake|respond)|(?:wake|rouse)\b)|(?:chest|chest wall) (?:is )?(?:barely|hardly|not) mov|(?:only|just) (?:snorting|gulps? (?:of )?air|snorts?|gasping)|out cold|not waking|wont budge when shaken)/;
 const awake=/\b(?:awake|alert|responsive|conscious|talking|responding|came to|woke up|back to normal)\b/;
 const normalAir=/\b(?:breathing (?:is )?(?:back to )?(?:normal(?:ly)?|fine|regularly)|breathes (?:normally|regularly)|normal breathing)\b/;
 function ingestRisk(text){
@@ -66,41 +66,57 @@ function impactEvidence(clause,prior){
  const empty={sites:[]};
  if(/\b(?:last year|years? ago|as a child|in a movie|in a dream|in a video game)\b/.test(clear)&&!/\b(?:now|again|today)\b/.test(clear))return empty;
  const sites=[...new Set(clear.replace(/\b\d+(?:\.\d+)?[ -](?:feet|foot)\b/g,'').match(limbSites)||[])];
- const impaired=/\b(?:cant|cannot|unable to|can barely|couldnt|wont)\s+(?:walk|stand|use (?:it|the limb)|bear weight|put (?:any )?weight)\b/.test(clear);
- const symptoms=impaired||/\b(?:swell\w*|swoll\w*|puff\w*|balloon\w*|bruis\w*|ach(?:e|es|ing)|pain\w*|hurts?|hurting|sore|tender|throbbing|twist\w*|roll(?:ed|ing)|sprain\w*|snap(?:ped)?|crooked|bent|deformed|numb\w*|tingl\w*|discolored|broken|fractur\w*)\b/.test(clear);
+ const immobile=/\b(?:cant|cannot|unable to|couldnt|not able to|wont) (?:get (?:back )?up|move (?:at all|my (?:legs|arms)|his legs|her legs)|stand (?:back )?up)|\b(?:stuck|stranded) (?:on|below|at)\b/.test(clear);
+ const impaired=immobile||/\b(?:cant|cannot|unable to|can barely|couldnt|wont)\s+(?:walk|stand|use (?:it|the limb)|bear weight|put (?:any )?weight)\b/.test(clear);
+ const enlarged=/\b(?:huge|twice (?:its |the |normal )?(?:normal )?size|blew up|blown up|getting (?:bigger|larger)|(?:as )?big as|doubled in size)\b/.test(clear);
+ const symptoms=enlarged||impaired||/\b(?:swell\w*|swoll\w*|puff\w*|balloon\w*|bruis\w*|ach(?:e|es|ing)|pain\w*|hurts?|hurting|sore|tender|throbbing|twist\w*|roll(?:ed|ing)|sprain\w*|snap(?:ped)?|crooked|bent|deformed|numb\w*|tingl\w*|discolored|broken|fractur\w*)\b/.test(clear);
  const distal=/\b(?:numb\w*|tingl\w*|blue|white|cold|pale|losing feeling|(?:cant|cannot) feel|no feeling|loss of feeling)\b/.test(clear.replace(/\b(?:cold (?:weather|wind|air|rain|pack|water|outside|compress)|blue (?:sky|jacket)|white snow)\b/g,''));
  const severe=distal||/\b(?:bone (?:is )?(?:showing|sticking out|visible)|crooked|deformed|wrong way|severe pain|looks? bent|odd angle|open fracture)\b/.test(clear);
  const spine=/\b(?:(?:head|neck|back|spine) (?:pain|hurts?|injury|aches?)|(?:hit|landed on|struck) (?:my |his |her |their |the )?(?:head|neck|back)|pain in (?:my |his |her |the )?(?:neck|back)|blacked out|lost consciousness)\b/.test(clear);
  const old=prior||{};
- const height=/\b(?:cliffs?(?:side)?|ledge|bluff|ravine|embankment|roof(?:top)?|ladder|balcony|scaffold\w*|waterfall|tree|platform|bridge|precipice|(?:flight of )?(?:stairs|steps)|steep slope|height|drop off|storeys?|stories)\b/;
- const object=/\bdropped (?:my|our|his|her|a|the|their|some) (?!child|baby|son|daughter|friend|patient|kid)\w+\b/.test(clear)||/\b(?:rock|stone|phone|bottle|backpack|bag|wire|cable|line|branch|power pole|tree|equipment|camera|it) (?:just )?(?:fell|dropped|tumbled|slid)\b/.test(clear);
- const motion=clear.replace(/\b(?:fell asleep|fell ill|fell in love|fall (?:season|colors|weather|leaves|protection|risk)|water fall)\b/g,'');
- const person=/\b(?:i|we|he|she|they|someone|hiker|climber|man|woman|child|patient|friend|mom|dad|son|daughter|brother|sister)\b/.test(motion);
- const verb=/\b(?:fell|fallen|took a (?:bad )?(?:fall|tumble)|had a fall|plunged|tumbled|toppled|went over|went down hard|plummeted|was pushed|slipped|slid|tripped|went down|pitched|rolled down|dropped|lost my footing|went off|fall (?:from|off|down))\b/.test(motion)&&!object;
- const typo=/\b(?:i|he|she|they|we) (?:just )?(?:feel|fel|fll) (?:off|from|down|over)\b/.test(motion)&&height.test(motion);
- const ambiguous=/\b(?:went down|went over|went off|dropped|pitched)\b/.test(motion)&&!/\b(?:fell|fallen|tumbled|tripped|slipped|slid|plunged)\b/.test(motion);
- const fall=verb&&(!ambiguous||height.test(motion)||symptoms||/\bdropped \d+ (?:ft|feet|meters?|m)\b/.test(motion))&&(person||height.test(motion)||symptoms||/^\s*(?:fell|fallen|took a fall|had a fall)\b/.test(motion));
- const distance=/\b(?:fell|fallen|dropped|tumbled|plunged|drop (?:was|of)) (?:about |roughly |at least |over |around )?(\d+(?:\.\d+)?)\s*(?:ft|feet|foot|meters?|metres?|m)\b/.test(motion);
- const link=/\b(?:from|off|down|over|into|out of|through|below|drop was)\b/.test(motion);
- const elevated=(fall&&(distance||height.test(motion)&&link))||
-    (old.fall&&/^\s*(?:from|off|down|it was|the fall was|the drop was)\b/.test(motion)&&(height.test(motion)||distance));
+ // Bind a motion to its subject and origin before evaluating severity.
+ // Keep nouns that denote a fall event separate from an object in free fall.
+ const motion=clear.replace(/\b(?:fell asleep|fell ill|fell in love|fall (?:season|colors|weather|leaves|protection|risk)|water fall)\b/g,'')
+   .replace(/\b(?:what if|in case|suppose|if) (?:i|we|you|he|she|they|someone|a person) (?:were to )?(?:fall|slip|tumble|trip|go over)\b/g,'');
+ const height=/\b(?:cliffs?(?:side)?|ledge|bluff|ravine|embankment|roof(?:top)?|ladder|balcony|scaffold\w*|waterfall|tree|platform|bridge|precipice|(?:flight of )?(?:stairs|steps)|steep (?:slope|bank|hill)|height|drop(?: off)?|storeys?|stories|ridge|window|bunk|edge|deck|loft|escarpment|overhang|retaining wall)\b/;
+ const distance=/\b(?:fell|fallen|dropped|tumbled|plunged|drop (?:was|of)|fall was) (?:about |roughly |at least |over |around )?\d+(?:\.\d+)?\s*(?:ft|feet|foot|meters?|metres?|m)\b/;
+ const actor=/\b(?:i|we|he|she|they|someone|hiker|companion|climber|man|woman|child|patient|friend|mom|dad|son|daughter|brother|sister|person|guy|toddler|baby|kid)\b/;
+ const thing=/\b(?:rocks?|stone|phone|bottle|pack|backpack|bag|wire|cable|line|branch|power pole|tree|equipment|camera|it|keys|water|signal|network|power|alarm|snow|rain|temperature|price|gear|drone|hat|shoe|ball) (?:just |has |had |also |nearly )*$/;
+ let fall=false,elevated=false,typo=false;
+ const motions=/\b(?:fell|fallen|(?:took|had) (?:a |1 )?(?:bad |hard |nasty )?(?:fall|tumble|spill|drop)|plunged|tumbled|toppled|went over|went down hard|plummeted|was pushed|slipped|slid|tripped|went down|pitched|rolled down|dropped|lost my footing|went off|(?:fall|drop|spill) (?=from|off|down)|feel|fel|fll)\b/g;
+ for(const match of motion.matchAll(motions)){
+   const verb=match[0].trim();
+   const before=motion.slice(0,match.index),after=motion.slice(match.index+verb.length);
+   if(thing.test(before)||/^(?:dropped|dropped off)$/.test(verb)&&/^ (?:my|our|his|her|a|the|their|some) (?!child|baby|son|daughter|friend|patient|kid)\w+\b/.test(after))continue;
+   const route=motion.slice(match.index,match.index+90).split(/\b(?:and|but|because|while)\b|,/)[0];
+   const fromAbove=distance.test(route)||height.test(route)&&/\b(?:from|off|down|over|into|out of|through|below)\b/.test(route);
+   if(/^(?:feel|fel|fll)$/.test(verb)){
+     if(actor.test(before)&&/^ (?:off|from|down|over)\b/.test(after)&&fromAbove)typo=true;
+     continue
+   }
+   if(/^(?:went down|went over|went off|dropped|pitched)$/.test(verb)&&!fromAbove&&!symptoms)continue;
+   if(!actor.test(before)&&!fromAbove&&!symptoms&&before.trim()&&!/^(?:took|had) /.test(verb))continue;
+   fall=true;
+   elevated||=fromAbove;
+ }
+ if(old.fall&&/^\s*(?:from|off|down|it was|the fall was|the drop was)\b/.test(motion)&&(height.test(motion)||distance.test(motion)))elevated=true;
  if(!sites.length&&!prior&&!fall&&!typo)return empty;
  const limb=sites.length&&(symptoms||fall||old.fall||severe)||old.sites?.length&&(symptoms||severe);
  if(!fall&&!limb&&!typo&&!elevated&&!((old.fall||old.limb)&&(spine||impaired||severe||/no signal|cant get out/.test(clear)))&&!sites.length)return empty;
- return {sites,fall,typo,elevated,limb:!!limb,impaired,spine,severe,swelling:/\b(?:swell\w*|swoll\w*|puff\w*|balloon\w*)\b/.test(clear)}
+ return {sites,fall,typo,elevated,limb:!!limb,impaired,immobile,spine,severe,swelling:enlarged||/\b(?:swell\w*|swoll\w*|puff\w*|balloon\w*)\b/.test(clear)}
 }
 function retainImpact(p,event,index){
  const a=p.impact??={sites:[],observations:[]};
  a.observations.push({turn:index,...event});
  a.sites=[...new Set([...a.sites,...event.sites])];
- for(const key of ['fall','typo','elevated','limb','impaired','spine','severe','swelling'])if(event[key])a[key]=true;
+ for(const key of ['fall','typo','elevated','limb','impaired','immobile','spine','severe','swelling'])if(event[key])a[key]=true;
  if(a.typo&&a.limb)a.elevated=true;
- a.urgent=!!(a.elevated||a.fall&&a.spine||a.limb&&a.severe);
+ a.urgent=!!(a.elevated||a.fall&&(a.spine||a.immobile)||a.limb&&a.severe);
 }
 function impactActions(st,f,say){
  const events=Object.values(st.people).map(p=>p.impact).filter(a=>a&&(a.fall||a.limb||a.elevated));
  if(!events.length)return;
- const high=events.some(a=>a.elevated||a.fall&&a.spine);
+ const high=events.some(a=>a.elevated||a.fall&&(a.spine||a.immobile));
  const limbs=events.filter(a=>a.limb);
  const critical=events.some(a=>a.urgent);
  const fall=events.some(a=>a.fall||a.elevated);
@@ -134,7 +150,7 @@ function reducePatients(state,line,index){
  // A pronoun cannot silently update all casualties. Require a single antecedent.
  let last=null;
  // Preserve question marks so a question cannot certify recovery.
- const parts=line.replace(/\?/g,'?;').split(/[.!;]|,\s*(?=(?:(?:he|she|they) (?:is |are )?)?now\b)|\bbut\b|\band (?=(?:my |the )?(?:mom|dad|father|mother|son|daughter|sister|brother|patient|child)\b)/);
+ const parts=line.replace(/\?/g,'?;').split(/[.!;]|,\s*(?=(?:(?:he|she|they) (?:is |are )?)?now\b)|\bbut\b|(?:\band |,\s*)(?=(?:my |the )?(?:mom|dad|father|mother|son|daughter|sister|brother|patient|child|wife|husband|friend|companion)\b)/);
  for(const clause of parts){
    const label=Array.from(clause.replace(/\b\w+ (?:says|thinks|reports)\b/g,'').matchAll(clinicalEntity)).at(-1)?.[0];
    if(label)last=label;
@@ -150,9 +166,9 @@ function reducePatients(state,line,index){
    const event=impactEvidence(s,prior);
    if(event.fall||event.elevated)injuries.push('fall');
    if(event.limb)injuries.push(...event.sites.map(site=>'symptoms at '+site));
-   if(!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible&&!event.sites.length&&!event.typo&&!event.limb&&!event.spine)continue;
+   if(!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible&&!event.sites.length&&!event.typo&&!event.limb&&!event.spine&&!event.immobile)continue;
    const p=state.people[key]??={history:[],injuries:[],status:'uncertain'};
-   if(event.fall||event.elevated||event.typo||event.sites.length||event.limb||event.spine||prior&&event.severe)retainImpact(p,event,index);
+   if(event.fall||event.elevated||event.typo||event.sites.length||event.limb||event.spine||prior&&(event.severe||event.immobile))retainImpact(p,event,index);
    if(!last&&known.length>1)state.mixedPeople=true;
    p.injuries=[...new Set([...p.injuries,...injuries])];
    if(critical)p.status='urgent';
@@ -371,7 +387,7 @@ function verifyIncident(r,ids){
  for(const p of Object.values(st.people)){
    const a=p.impact;
    if(!a)continue;
-   if(a.urgent&&!r.urgent||a.limb&&!has('limb')||(a.elevated||a.fall&&a.spine)&&!has('fallRisk'))return false;
+   if(a.urgent&&!r.urgent||a.limb&&!has('limb')||(a.elevated||a.fall&&(a.spine||a.immobile))&&!has('fallRisk'))return false;
    if(a.limb&&a.sites.some(s=>lowerSite.test(s))&&!r.cards.find(c=>c.id==='limb').lines.some(s=>s.includes('Keep weight off')))return false;
  }
  if(has('safe')&&st.outside&&!has('outside'))return false;
