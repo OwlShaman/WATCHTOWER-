@@ -109,7 +109,7 @@ public final class ReserveActivity extends GateActivity {
                 "acceptMessage("+org.json.JSONObject.quote(text)+")",null)).show();
     }
     static final Set<String> FILES=new java.util.HashSet<>(java.util.Arrays.asList(
-        "fieldbook.js","sentinel.js","capacity.js","survey.js","reason.js","index.html","kit.css","region.js","manual.js","kit.js","garden.js","journal.js","library.js","routes.js","stores.js"));
+        "topics.js","incident.js","fieldbook.js","sentinel.js","capacity.js","survey.js","reason.js","index.html","kit.css","region.js","manual.js","kit.js","garden.js","journal.js","library.js","routes.js","stores.js"));
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);
         scanner=registerForActivityResult(new com.journeyapps.barcodescanner.ScanContract(),r->readMessage(r.getContents()));

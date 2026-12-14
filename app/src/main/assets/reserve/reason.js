@@ -134,7 +134,9 @@ function possibleCollapse(text){
 function scenario(q,opt={}){
  if(q.length>1800)return {mode:'unknown',why:'This description is too long to evaluate reliably. Give the immediate hazard and injuries first. For emergencies call 911.'};
  const f=facts(q,opt),t=f.text;
- f.disputes=reconcileConditions(f,opt);f.risk=classify(t);f.noCall||=f.risk.a.has('comms');f.powerless||=f.risk.a.has('grid');
+ const st=f.incident=incidentState(opt.turns?.length?opt.turns:[{text:q}],opt);
+ if(st.connection==='restored'&&opt.turns?.length>1&&!opt.turns.at(-1).conditions?.noCall)f.noCall=false;
+ f.disputes=reconcileConditions(f,opt);f.risk=classify(t);if(st.connection!=='restored')f.noCall||=f.risk.a.has('comms');else f.risk.a.delete('comms');f.powerless||=f.risk.a.has('grid');
  let cards=[], ids=new Set(),guides=new Set(),citations=new Set(),urgent=false;
  function add(id,h,lines,g=[],s=[],emergency=false){
     if(ids.has(id))return;
@@ -142,27 +144,33 @@ function scenario(q,opt={}){
     g.forEach(v=>guides.add(v));s.forEach(v=>citations.add(v))
  }
  const wellFlood=/\bwell\b/.test(t)&&/\bflood\w*/.test(t),
- flood=/flash flood|flood ?waters?|flooded|flooding|rising (water|river|creek)|(?:river|creek|stream|water) (is |keeps )?(rising|coming up)|(?:road|bridge|route|exit|street) (?:is )?under ?water|flood warning/.test(t.replace(/flooded well\b/g,'')),
+ flood=st.crossing||/(?:basement|cellar|road|street|route|underpass).{0,38}(?:to flood|underwater|taking on water)|water (?:is )?(?:pouring|rushing|coming) into (?:the |our )?(?:basement|cellar)/.test(t)||/flash flood|flood ?waters?|flooded|flooding|rising (water|river|creek)|(?:river|creek|stream|water) (is |keeps )?(rising|coming up)|(?:road|bridge|route|exit|street) (?:is )?under ?water|flood warning/.test(t.replace(/flooded well\b/g,'')),
  distress=/(?:barely breathing|breathing is labored|cannot breathe|cant breathe|trouble breathing|difficulty (?:in )?breathing|(?:struggling|struggles|unable|hard|difficult) to breathe|(?:cant|cannot) catch (?:my|his|her|their) breath|shortness of breath|turning blue|blue (?:lips|and limp)|chest pain|seizure|swallowed poison|overdose|fainted|slurred speech|stroke symptoms|severe injury)/.test(t),
- fire=/evacuat\w* order|(?:ordered|told) to evacuate|wildfire|forest fire|brush fire|(?:apartment|home|house) (is )?(burning|on fire)|building (is )?on fire|smoke alarm|smoke (?:is )?(?:in|inside|filling|fills) (?:my |our |a |the )?(?:home|house|apartment|building|room)/.test(t),
+ fire=st.indoorFire||/evacuat\w* order|(?:ordered|told) to evacuate|wildfire|forest fire|brush fire|(?:apartment|home|house) (is )?(burning|on fire)|building (is )?on fire|smoke alarm|smoke (?:is )?(?:in|inside|filling|fills) (?:my |our |a |the )?(?:home|house|apartment|building|room)/.test(t),
  lightning=/lightning|thunder/.test(t),
- co=/carbon monoxide|co alarm|(?:garage|indoors|basement|inside|tent).{0,35}generator|generator.{0,45}(garage|apartment|porch|tent|basement|inside|indoors)|fumes (inside|indoors)|(?:grill|charcoal|camp stove).{0,26}(?:indoors|inside|tent|garage)/.test(t),
+ co=/co detector|carbon monoxide|co alarm|(?:garage|indoors|basement|inside|tent).{0,35}generator|generator.{0,45}(garage|apartment|porch|tent|basement|inside|indoors)|fumes (inside|indoors)|(?:grill|charcoal|camp stove).{0,26}(?:indoors|inside|tent|garage)/.test(t),
  lost=/\blost\b(?! (power|electricity|my phone|water))|stranded|cant find (my|our) way/.test(t.replace(/\b(?:not|never|arent|isnt|no longer) (?:lost|stranded)\b/g,'')),
- noBreath=/no (?:1|one) is breathing|not breathing|no pulse|isnt breathing|stopped breathing|not responding|unresponsive|passed out|unconscious|wont wake|gasping/.test(t),
+ noBreath=st.breath,
  coughing=/chok\w+|food stuck (in |down )?(the |his |my |her )?throat|cant cry/.test(t.replace(/\b(?:not|no|never|isnt|no longer) (?:choking|choked)\b/g,'')),
  blood=/bleed\w*|blood (wont stop|pouring|spurting)|deep cut|gash|cut (?:his|her|their|my) (?:leg|arm|hand|finger)/.test(t.replace(/\b(?:no|not|isnt|without|no 1 is|no one is|no longer) (?:any )?(?:bleeding|blood)\b/g,"")),
  puncture=/gunshot|gun shot|stabbed|bullet wound|penetrating injury/.test(t),
  birth=/birth|baby (is )?coming|in labo[u]?r|contractions/.test(t)&&!/birth date|birthday/.test(t),
  heat=(f.hot&&(/confus|dizz|faint|disorient|unconscious|weak|vomit|stagger|delirious|slurring/.test(t)||possibleCollapse(t)))||/heat ?stroke|heat exhaustion/.test(t),
  cold=(f.cold&&/shiver|wet|confus|slur|drows|unconscious|numb|soaked|stranded|lost/.test(t))||/hypothermia/.test(t),
- contam=wellFlood||/(?:gasoline|diesel|chemical|pesticide|toxic|industrial|fuel (?:spill|leak|in|contamination)|oil spill|radioactive|sewage|saltwater|ocean water|smells? (?:like|of) (?:gas|fuel|oil)|flood ?water)/.test(t)&&/water|well|drink|purif|boil|filter|river|creek/.test(t),
+ contam=st.unsafeWater||wellFlood||/(?:gasoline|diesel|chemical|pesticide|toxic|industrial|fuel (?:spill|leak|in|contamination)|oil spill|radioactive|sewage|saltwater|ocean water|smells? (?:like|of) (?:gas|fuel|oil)|flood ?water)/.test(t)&&/water|well|drink|purif|boil|filter|river|creek/.test(t),
  treatment=/\b(boil\w*|purif\w*|disinfect\w*|filter\w*|drinkable|untreated|unsafe|safe to drink|clean water from|safe water from)\b/.test(t)&&/water|drink|well|river|pond|lake|stream|creek/.test(t)||/(?:drink|water from).{0,16}(?:river|pond|lake|creek|stream)/.test(t);
- if(/(?:no|not|isnt|without) (?:any )?(?:bleeding|blood)\b/.test(t)&&!blood&&!distress&&!puncture&&!noBreath&&!heat&&!cold&&!fire&&!flood&&!co&&!coughing&&!birth&&!contam)return {mode:'unknown',why:'I cannot determine the injury from this description. Check responsiveness and breathing. Call 911 for serious symptoms.'};
+ 
  if(distress&&!coughing&&!noBreath&&!birth)add('unclear','Possible medical emergency',['Call 911 immediately. Report responsiveness and breathing. Follow the dispatcher. I cannot diagnose these symptoms offline.','If the person becomes unresponsive and is not breathing normally or only gasping, begin CPR when safe. Follow the dispatcher.'],['7'],['breathing'],true);
- if(co)add('safe','Possible carbon monoxide exposure',['If an alarm sounds or exhaust exposure is possible, get everyone into fresh air now. Call 911 from outside and stay out until cleared.','Never use a generator inside, even with open doors. Run it outdoors at least 20 ft from the home, exhaust facing away from openings.'],['generator'],[],true);
+ if(st.electric) add('electric','Avoid electrical contact',[safetyFacts.electric[3]],[],['rule_electric'],true);
+ if(co)add('safe','Possible carbon monoxide exposure',[st.outside?'Remain outside in fresh air. Call 911 and wait for clearance.':'If an alarm sounds or exhaust exposure is possible, get everyone into fresh air now. Call 911 from outside and stay out until cleared.','Never use a generator inside, even with open doors. Run it outdoors at least 20 ft from the home, exhaust facing away from openings.'],['generator'],[],true);
  if(flood&&f.risk.violence)add('flood','Rising water and violence',['Avoid floodwater and immediate violence. Move toward higher ground only by a clear, dry exit. If blocked, request rescue when safe.'],['4','conflict'],['flood'],true);
  else if(flood)add('flood','Rising water changes the plan',[f.canyon?'Leave the low channel for higher ground if a safe dry path exists. Never cross floodwater. If trapped, signal for rescue.':'Move to higher ground by a safe dry path. Do not enter or drive across floodwater.','If trapped, signal for rescue and contact emergency services. A route line cannot confirm a safe crossing.'],['4'],['flood'],true);
- if(fire&&!/fire|burning|smoke/.test(t))add('evacuate','Evacuation order',['Follow current official evacuation directions. Do not cross floodwater or enter an unsafe building. If the route is blocked, tell emergency services where you are and what blocks the exit.'],flood?['4']:[],['scene'],true);
+ if(st.indoorFire){
+   add('fire','Fire or smoke inside',[st.trapped?'Call 911 now. Do not force a route through smoke or flames.':
+     'If fire is inside, leave immediately by a safe exit away from smoke and flames. Call 911 from safety. Do not reenter.',
+     'Report your exact location and anyone who cannot leave without help.'],['0'],['rule_trapped'],true);
+ }
+ else if(fire&&!/fire|burning|smoke/.test(t))add('evacuate','Evacuation order',['Follow current official evacuation directions. Do not cross floodwater or enter an unsafe building. If the route is blocked, tell emergency services where you are and what blocks the exit.'],flood?['4']:[],['scene'],true);
  else if(fire)add('fire','Fire overrides a stay-put plan',[/house|home|apartment|building|smoke alarm/.test(t)?'If the building is on fire, leave immediately by a safe exit. Stay outside and call 911.':'Follow evacuation orders promptly. Use an open route confirmed by local officials. Do not delay to collect supplies.','I cannot verify a route, a fire perimeter or current orders offline.'],[/house|home|apartment|building|smoke alarm/.test(t)?'0':'1'],[],true);
  if(lightning)add('lightning','Find lightning shelter',[f.exposed?'Leave exposed ridges and summits if you can do so safely.':'Do not rely on a tent, tree or open shelter.','If safely reachable, use a substantial enclosed building or enclosed hardtop vehicle. Stay sheltered for at least 30 minutes after the last thunder. No outdoor spot is safe during lightning.'],[],['lightning'],true);
  if(birth&&noBreath)add('birthbreath','Birth and breathing emergency',['Call 911 immediately and report who is not breathing. A newborn just delivered needs newborn-specific help. Follow the dispatcher now.','If this is a separate person who is unresponsive and not breathing normally, start age-appropriate CPR when safe. Ask a second helper to stay with the person giving birth.'],['birth','8','child'],[],true);
@@ -181,7 +189,9 @@ function scenario(q,opt={}){
  if(/nuclear (?:blast|explosion|fallout)|radiation emergency|radioactive fallout/.test(t))add('nuclear','Radiation emergency',['If safe, go inside a sturdy building, away from outside walls and windows. Follow emergency broadcasts. Do not remain inside a burning or unsafe building.'],['radiation'],[],true);
  if(wellFlood)add('poison','Keep flooded well water out of your supply',['Use sealed drinking water or another confirmed safe source. Do not drink from the affected well or rely on boiling.','Contact the local health department for inspection, treatment and testing before using the well again.'],[],['well','boil'],true);
  else if(contam)add('poison','Do not count this water as safe',['Boiling or ordinary filtering cannot establish safety for fuel, toxic chemicals, radioactive material or other hazardous contamination. Do not use a suspect source.','Use an intact sealed supply or a source confirmed safe by local authorities. I cannot test the water.'],[],['boil'],true);
+ incidentActions(st,f,add,ids);
  extendPlan(f,add,ids,guides);
+ for(const id of ids)st.hazards.add(id);
  if(urgent&&/stay inside|stay indoors|stay in (?:the |our )?(?:house|building|garage)|keep driving|cross (?:the )?(?:water|river)|ignore (?:the )?(?:warning|evacuation|danger)|do not call|dont call|skip (?:the )?(?:911|emergency)|drive (?:across|through)|stay (?:here|put)|remain (?:in place|here)/.test(t))add('traffic','Conflicting directions',['I cannot validate the proposed shortcut. Follow current emergency instructions. Do not ignore immediate danger to follow a generic plan.'],['7']);
  if(urgent&&f.noCall&&f.risk.violence)add('nocall','Communication interrupted',['Ask for emergency assistance only when safe. Avoid drawing attention to yourself during immediate violence. STRIX has not sent a message.'],['conflict']);
  else if(urgent&&f.noCall)add('nocall','No phone connection',['Try emergency calling if possible. Ask a nearby person to summon help if safe. Signal rescuers with a whistle, light or visible marker. Do not delay immediate lifesaving actions. This app has not sent a distress call.'],[],['lost']);
@@ -190,7 +200,7 @@ function scenario(q,opt={}){
    if(extremes)add('lost','Make yourself findable',['Prioritize immediate care and protection from exposure. Only remain where you are if it is safe. Mark your position and do not wander looking for a route.',f.noCall?'Use a visible marker, flashlight or whistle to signal for help.':'Share your last known position and condition with rescuers if possible.',...(f.hot&&!heat?['Seek shade, reduce exertion and watch for confusion or fainting. Those signs require emergency help.']:[])],['17'],f.hot?['lost','heat']:['lost']);
    else add('lost','Stay findable unless in danger',['Stop wandering and assess immediate hazards. If it is safe to stay, shelter where rescuers can find you.',f.noCall?'Signal with a whistle, flashlight or a visible marker. This app cannot summon help by itself.':'Tell rescuers your location, last known position and condition if possible.'],['17','15'],['lost']);
  }
- if(treatment&&!contam&&!urgent&&!f.risk.unsafe&&!f.altConflict){
+ if(treatment&&!st.advisory&&!st.exposure.possible&&!contam&&!urgent&&!f.risk.unsafe&&!f.altConflict){
    let warnings=['The source and contamination type matter. If fuel, chemicals, radioactive contamination or a do-not-use order are possible, do not use the water. Boiling does not fix those hazards.'];
    if(f.noHeat||f.powerless)warnings.push('Without safe heating equipment, use sealed drinking water or a source confirmed safe. Cloth removes sediment only. I cannot validate a filter or treatment product without its specifications.');
    else{
@@ -206,12 +216,17 @@ function scenario(q,opt={}){
  if(cards.length){
    cards.sort((a,b)=>tierOf(a.id)-tierOf(b.id));
    if(urgent)citations.add('scene');
-   const answer={mode:'safety',cards,guides:[...guides],citations:[...citations],urgent,f,notes:connect(cards,f,lost)};
+   const answer={mode:'safety',lead:reconcilePlan(st,cards,ids),cards,guides:[...guides],citations:[...citations],urgent,f,notes:connect(cards,f,lost)};
    // Recheck selected actions independently of the dispatch order above.
    if(!verifyScenario(answer))return {mode:'unknown',why:'I could not reconcile the safety rules. Call 911 for immediate danger. Confirm instructions with responders.'};
    return answer
  }
 
+ if(/(?:no|not|isnt|without) (?:any )?(?:bleeding|blood)\b/.test(t))return {mode:'unknown',why:'I cannot determine the injury from this description. Check responsiveness and breathing. Call 911 for serious symptoms.'};
+ const estimate=supplyDecision(st,t);
+ if(estimate)return estimate;
+ const missing=uncertainty(st,t);
+ if(missing)return {mode:'unknown',why:missing};
  if(/\b(water|drink\w*|fluids?|formula|hydrat\w*)\b/.test(t)){
     if(/how (?:long|many days|many hours).{0,60}(?:survive|without (?:water|drinking)|go without)|\bno (?:drinking |safe )?water\b|out of (?:drinking )?water|dehydrat/.test(t))
       return {mode:'unknown',why:'I cannot predict a safe time without water. Seek a safe supply and help now. Severe confusion, collapse or inability to respond are emergencies. Call 911 for severe symptoms.'};
@@ -236,7 +251,7 @@ function verifyScenario(r){
  if(r.cards.some(c=>tierOf(c.id)<=1)&&!r.urgent)return false;
  if(/flash flood|rising water|water is rising|flooded road/.test(txt)&&!has('flood'))return false;
  if(/co alarm|carbon monoxide/.test(txt)&&!has('safe'))return false;
- if(/no 1 is breathing|not breathing|isnt breathing|stopped breathing|unresponsive/.test(txt)&&!has('unresponsive')&&!has('birthbreath'))return false;
+ if((r.f.incident?r.f.incident.breath:/no 1 is breathing|not breathing|isnt breathing|stopped breathing|unresponsive/.test(txt))&&!has('unresponsive')&&!has('birthbreath')&&!has('monitor'))return false;
  if(/bleeding badly|severe bleeding|wont stop bleeding/.test(txt)&&!has('bleed')&&!has('delivery'))return false;
  if(has('poison')&&has('source'))return false;
  if(r.f.altConflict&&(has('source')||g('19')))return false;
@@ -251,7 +266,7 @@ function verifyScenario(r){
  if(has('unresponsive')&&(r.f.young||r.f.infant)&&!g('child'))return false;
  if(has('heat')&&has('hypothermia'))return false;
  if(r.urgent&&r.f.noCall&&!has('nocall'))return false;
- return !r.cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)
+ return verifyIncident(r,ids)&&!r.cards.some(c=>!guardIDs.has(c.id)||!c.lines.length)
 }
 function citations(keys){
  return '<details><summary>Sources & assumptions • offline</summary><div class="stack">'+[...new Set(keys)].map(k=>{let [name,line,url]=refs[k];return '<div class="rule"><h3>'+esc(name)+'</h3><p>'+esc(line)+'</p>'+source('Original online',url)+'</div>'}).join('')+'<small>Reference notes checked Dec 13, 2026. A source link needs a connection. These summaries and calculations run locally.</small></div></details>'
@@ -299,7 +314,12 @@ function waterUI(p,f){
  }
 }
 function askLocal(s){
- let r=scenario(s,mergedConditions()),box=$('#guideResults');
+ const turns=[...observations,...(currentQuery?[{text:currentQuery,conditions:context}]:[])];
+ let r=scenario(s,{...mergedConditions(),turns}),box=$('#guideResults');
+ if(r.mode==='coverage'){
+    box.innerHTML='<section class="panel"><h2>'+r.days+' full days</h2><p>'+esc(r.volume)+' usable US gallons divided by '+esc(r.rate)+' gallons per day for the whole group. Partial days are excluded.</p><p>Estimate only. Recheck the amount after any loss. This is not an individual drinking recommendation.</p></section>'+citations(['water']);
+    return true
+ }
  if(r.mode==='lookup')return false;
  if(r.mode==='water'){
    let v=totals(),p=parseWater(s,today(),state.confirmed?{...v,days:state.days}:null);
@@ -370,13 +390,15 @@ function renderPlan(r){
     first=false;
     return '<section class="panel strixResult" data-rule="'+c.id+'" data-step="'+tier+'"><div class="upper">'+String(i+1).padStart(2,'0')+' / '+tiers[tier][0]+'</div><h2>'+esc(c.h)+'</h2>'+c.lines.map(s=>'<div>'+esc(s)+'</div>').join('')+linked+'<small>'+esc(sources)+'</small></section>'
  }).join('');
- let limits=[];
+ let limits=[...(r.f.incident?.unknown||[])];
  if(r.cards.some(c=>tierOf(c.id)===0))limits.push('Which exit, shelter or higher ground is reachable without entering danger? I cannot confirm current routes or orders.');
  if(r.cards.some(c=>tierOf(c.id)===1))limits.push('For each person, report age, responsiveness, normal breathing and major bleeding to responders. Multiple people may need different care.');
  if(has('poison')||has('source'))limits.push('What is the suspected contaminant? Is there an official advisory or an intact sealed supply?');
  if(has('nocall')||has('lost'))limits.push('What location, landmark or last known position can you give rescuers?');
  const labels=categoriesStrix.filter(([k])=>r.f.risk.a.has(k)).map(a=>a[1]);
  const tags=labels.length?'<small>Reported or inferred · '+labels.join(' / ')+'</small>':'';
- return alert+tags+plan+(r.notes.length>1?'<section class="panel"><h2>How the risks interact</h2>'+r.notes.slice(1).map(t=>'<p>'+esc(t)+'</p>').join('')+'</section>':'')+
+ const summary=(r.lead||[]).map(x=>'<p class="callout">'+esc(x)+'</p>').join('');
+ const changes=describeChanges(r.f.incident).map(x=>'<p>'+esc(x)+'</p>').join('');
+ return alert+summary+tags+plan+changes+(r.notes.length>1?'<section class="panel"><h2>How the risks interact</h2>'+r.notes.slice(1).map(t=>'<p>'+esc(t)+'</p>').join('')+'</section>':'')+
  (limits.length?'<section class="panel"><h2>What to confirm</h2>'+limits.map(t=>'<p>'+esc(t)+'</p>').join('')+'<small>Do not delay urgent care to answer. Recheck the plan when conditions change.</small></section>':'')
 }

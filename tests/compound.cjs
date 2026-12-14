@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
+const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey','topics','incident'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
 const inputs=JSON.parse(fs.readFileSync(0,'utf8'));
 // Run STRIX_MATRIX=1 python3 tests/resources.py to include all 40 profiles.
 const fullMatrix=process.env.STRIX_MATRIX==='1';

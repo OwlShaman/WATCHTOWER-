@@ -5,10 +5,29 @@ Powered by WATCHTOWER
 
 Open **Home → Ask STRIX**. Try the multiple-risks example before keeping any observations. When an emergency is real, contact local emergency services from safety. STRIX cannot dispatch help, validate a route or examine a patient.
 
+## Phase 3 · 0.10.0 engineering evaluation
+
+**Do not use this preview as an emergency authority.** A human reviewer has not cleared the medical content. The independent signed offline Android review required for a production build remains outstanding.
+
+### What changed
+
+- The incident reducer reconstructs people, condition history, resources, location uncertainty and reported instructions from the user's retained notes plus the current draft. It does not store a second copy of the record. Removing an observation removes its evidence on the next computation. Confirm which person is affected. The parser can confuse similar family roles, pronouns and reports about different locations.
+- Emergency checks run without a guide search. Protective constraints have priority over estimates and retrieval. Interactions include electrical contact with floodwater, hazardous exits, and a fire during an external chemical incident. The app can reconsider breathing after reported recovery, a renewed emergency, lost water, measured replacements, and updated orders. It cannot verify a sender or certify an all-clear.
+- The bundled topic classifier scores 12 topics using words, adjacent pairs and character fragments. It can ask for clarification when a direct answer is unavailable. The Android text encoder can narrow a question only on agreement with the classifier. Search requires supporting evidence, and photo/text retrieval also requires a minimum similarity. Scores are heuristics. A classifier cannot rule out danger, issue a diagnosis or authorize a dose.
+- A separate check validates card order, references and selected incompatibilities. New reference-backed actions have an offline text and source check. A link and a structural check do not prove medical correctness. Group water use is distinct from per-person consumption. Full days from a measured group rate are checked using integer inequalities. Report losses before using an old estimate.
+
+### Sources and reproducibility
+
+The compact topic weights are adapted from Robert Munro (2012), [Processing short message communications in low-resource languages](https://purl.stanford.edu/cg721hb0673), Stanford University, [Disaster Response Messages](https://github.com/rmunro/disaster_response_messages), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include English tokenization, vocabulary selection, multi-label linear fitting and quantization. No original messages ship in the app. Use the public CSV directory with Python 3.12 and scikit-learn 1.8.0. Run `python3 tools/train_topics.py /path/to/corpus` and `python3 tools/evaluate_topics.py /path/to/corpus`. Training uses only the training split, with thresholds chosen on validation. The held-out evaluation excludes blank, flagged and normalized duplicate texts. Do not tune on the public test labels.
+
+The initial 2,373-message test scored 835 matching topic labels, 340 extra and 651 missed. Micro precision was 71.1% and recall 56.2%. Medical help recall was 56/210 and electricity recall was 8/28. This measures a topic classifier, not protective actions. The full application retains independent deterministic emergency checks. Additional medical review and new externally authored scenarios are required.
+
+Run `node tests/phase2/replay.cjs` for 56 response checks, `node tests/phase3.cjs` for incident and source constraints, and `node tests/evolving.cjs` for 5,000 generated conversations. The latter prints a replayable STRIX_DIALOGUE_SEED. The frozen Phase 2 set is now regression material. Do not reuse any of these cases as an independent release test. Run `STRIX_MATRIX=1 python3 tests/resources.py` for the million combinations. See RELEASE_READINESS.md for signed review requirements.
+
 ## A continuing situation
 
 1. Describe the most urgent problem first. Use **Check** to bring the plan into view. The answer comes from the phone's bundled rules and guides.
-2. **Keep in session** stores the observation, selected conditions and time on the phone. Conflicting elevations suppress timed water-treatment advice until corrected. State a second problem to reassess both together. The system does not assume a later message resolves a previous danger. Remove obsolete notes explicitly. Do not put names or contact information into this record unless necessary.
+2. **Keep in session** stores the observation, selected conditions and time on the phone. Conflicting elevations suppress timed water-treatment advice until corrected. State a second problem to reassess both together. Some explicit updates revise the plan. Unresolved hazards remain active. Remove obsolete notes explicitly. Do not put names or contact information into this record unless necessary.
 3. **Clear** resets the current question and temporary condition fields. **Remove** deletes one retained observation. **Delete session** clears all kept observations, discards the current photo and resets the working question. Household inventory, check-ins and other WATCHTOWER records remain separate.
 4. **Related guides** or **Photo + text** compares the wording of your question with saved guide titles and keywords using the shared text and photo model. These suggestions are separate from the decision rules. Open **Sources & assumptions** to see the local reference notes. Only external links require a browser connection.
 5. **Local conditions** checks the last available GPS fix if fine location is already authorized. A fix older than two minutes or with estimated error above 75 m is flagged. These thresholds are display conventions. Even a newer reading can be wrong. Cached weather is tied to the configured point. It is marked stale after 30 minutes from retrieval, which can be later than the original observation. Compass and terrain tools open separately. Enter confirmed conditions manually.

@@ -1,0 +1,14 @@
+{
+"P01":"flood","P02":"lightning","P03":"unresponsive","P04":"safe","P05":"exposure","P06":"mobile storm","P07":"trapped fire","P08":"advisory poison !source",
+"C01":"advisory !source","C02":"release zone","C03":"flood","C04":"unresponsive","C05":"safe","C06":"zone evacuate","C07":"exposure doubleDose","C08":"lightning",
+"I01":"advisory !source","I02":"warning","I03":"exposure","I04":"flood","I05":"@units @people","I06":"@route @daylight","I07":"quakeDamage","I08":"@gallons @people @days",
+"M01":"flood electric","M02":"flood storm","M03":"safe unresponsive","M04":"fire trapped care","M05":"lightning flood","M06":"unresponsive exposure","M07":"electric quakeDamage","M08":"flood fire",
+"D01.1":"advisory !source","D01.2":"advisory poison !source","D01.3":"advisory poison !source",
+"D02.1":"safe","D02.2":"safe outside","D02.3":"safe outside unresponsive",
+"D03.1":"lightning","D03.2":"lightning","D03.3":"lightning",
+"D04.1":"release zone","D04.2":"release @intake","D04.3":"fire release @conflicts",
+"D05.1":"@people","D05.2":"@6_full_days","D05.3":"@previous @measuring",
+"D06.1":"storm","D06.2":"storm flood","D06.3":"storm flood electric",
+"D07.1":"exposure","D07.2":"exposure unresponsive","D07.3":"exposure monitor !unresponsive",
+"D08.1":"flood","D08.2":"flood zone","D08.3":"flood electric"
+}

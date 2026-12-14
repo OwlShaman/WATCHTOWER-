@@ -20,5 +20,8 @@ java -cp "$build" org.watchtower.alert.FlowMathTest
 node tests/reserve.cjs
 python3 tests/survival_scenarios.py
 node tests/strix_stress.cjs
+node tests/phase3.cjs
+node tests/phase2/replay.cjs
+node tests/evolving.cjs
 python3 tests/resources.py
 python3 tests/release_gate.py --self-test

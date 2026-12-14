@@ -233,6 +233,13 @@ public final class ReleaseSmoke extends Instrumentation {
     script(kit,"go('resources');document.querySelector('#metric').value='battery';actions.metric();[1000,80,90,10,60,2].forEach((n,i)=>document.querySelector('#m'+i).value=n);actions.compute()");
     waitKit(kit,"document.querySelector('#result').innerText.includes('720')");
     capture("resources");
+    check("true".equals(script(kit,"inferTopics('earthquake').some(t=>t.name==='earthquake')")),"Offline learned topics");
+    script(kit,"go('ask');currentQuery='A child sipped laundry detergent';actions.pin();currentQuery='He is unresponsive now';draw();actions.best()");
+    waitKit(kit,"!!document.querySelector('[data-rule=exposure]') && !!document.querySelector('[data-rule=unresponsive]')");
+    script(kit,"actions.pin();currentQuery='He is awake and breathing normally now';draw();actions.best()");
+    waitKit(kit,"!!document.querySelector('[data-rule=monitor]') && !document.querySelector('[data-rule=unresponsive]')");
+    check("true".equals(script(kit,"sessionChange([]);currentQuery='Water notice missing. How long do I boil tap water?';draw();actions.best();!!document.querySelector('[data-rule=advisory]') && !document.querySelector('[data-rule=source]')")),"Unverified water advisory");
+    script(kit,"sessionChange([])");
     script(kit,"go('ask');currentQuery='lost in the woods';actions.semantic()");
     waitKit(kit,"!!document.querySelector('#similar .item')");
     script(kit,"currentQuery='Lost in freezing weather and injured';actions.pin();currentQuery='I am dehydrated, no signal';draw();actions.best()");

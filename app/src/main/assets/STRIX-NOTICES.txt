@@ -70,3 +70,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+STRIX offline topic model
+Adapted from Robert Munro (2012), Processing short message communications
+in low-resource languages, Stanford University.
+https://purl.stanford.edu/cg721hb0673
+Disaster Response Messages https://github.com/rmunro/disaster_response_messages
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes include English subword extraction, topic classification and
+quantization. Original messages are not redistributed. No endorsement implied.

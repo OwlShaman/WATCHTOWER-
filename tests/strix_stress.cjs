@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const seed=Number(process.env.STRIX_SEED??require('node:crypto').randomBytes(4).readUInt32LE());
 assert(Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff);
 console.log('STRIX_SEED='+seed);
-const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
+const code=['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey','topics','incident'].map(f=>fs.readFileSync('app/src/main/assets/reserve/'+f+'.js','utf8')).join('\n');
 function stress(){
  let x=seed;
  const pick=n=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return Math.floor(x/4294967296*n)};

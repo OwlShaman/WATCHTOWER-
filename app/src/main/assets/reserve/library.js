@@ -64,13 +64,17 @@ function searchGuides(q){
  let ranked=docs.map(d=>{let score=d.b.id===best?1000:0;
  for(let term of new Set(query)){let hits=docs.filter(z=>z.body.includes(term)||z.keywords.includes(term)).length,idf=Math.log(1+(books.length+1)/(hits+1));
  score+=idf*(d.title.includes(term)?7:d.keywords.includes(term)?5:d.body.includes(term)?1:term.length>=5&&d.keywords.some(t=>t.startsWith(term.slice(0,-1)))?1.5:0)}
- return [score,d.b]});return ranked.filter(r=>r[0]>=5).sort((a,b)=>b[0]-a[0]).map(r=>r[1])
+ return [score,d.b]});return ranked.filter(([score,b])=>score>=12&&guideEvidence(q,b)).sort((a,b)=>b[0]-a[0]).map(r=>r[1]).slice(0,4)
 }
 let currentQuery='',topic='';
 function guideList(){
  if((currentQuery||observations.length)&&askLocal(joined(currentQuery)))return;
 
  let result=searchGuides(currentQuery).filter(b=>!topic||b.category===topic),first=result[0];
+ if(currentQuery&&!first){
+   $('#guideResults').innerHTML='<section class="panel"><h2>I need more information</h2><p id="clarify">'+esc(topicQuestion(currentQuery))+'</p><p>I cannot confirm a safe action from this message. In immediate danger, call 911 from safety.</p></section>';
+   return
+ }
  $('#guideResults').innerHTML=(currentQuery&&first?'<section class="panel"><div class="upper">Possible match • confirm before opening</div><h2>'+esc(first.label)+'</h2><p>These are search results. I could not verify an action plan from this description.</p>'+btn('guide','Open steps','primary',first.id)+'</section>':'')+'<div class="grid">'+result.slice(currentQuery?1:0).map(b=>row(b.category===firstAid?'aid':'ask',b.label,b.agency,'guide',b.id)).join('')+'</div>'+(!result.length?'<p>No guide matched. Try a short phrase or browse the categories. For emergencies call 911.</p>':'')
 }
 const firstAid='First aid';
@@ -78,9 +82,9 @@ views.ask=()=>{
  main.innerHTML=strixBanner()+strixMenu()+'<section class="panel">'+'<label>Question or situation<textarea id="query" rows="3" maxlength="2000" placeholder="What happened? Include injuries, location and supplies.">'+esc(currentQuery)+'</textarea></label>'+(conditionLabels(context)?'<small class="mint">'+esc(conditionLabels(context))+'</small>':'')+'<div class="row">'+btn('best','Check','primary')+btn('context',Object.values(context).some(Boolean)?'Conditions • on':'Conditions','tiny')+btn('resetSearch','Clear')+'</div><small>Check the match. STRIX cannot diagnose, see your surroundings or call for you. In a US emergency call 911.</small></section>'+sessionUI()+'<div class="chipbar">'+btn('example','Water math','tiny','0')+btn('example','Multiple risks','tiny','3')+btn('example','Lost in a flood','tiny','1')+btn('example','Boiling water','tiny','2')+'</div><div class="chipbar">'+['',...new Set(books.map(b=>b.category))].map(k=>btn('topic',k||'All',k===topic?'on':'',k)).join('')+'</div><div class="stack" id="guideResults"></div>'+libraryLinks()+'<details><summary>About STRIX</summary><p>Survival, Tactical Reasoning, Intelligence &amp; eXecution</p><p>Powered by WATCHTOWER</p><p>When civilization goes silent, intelligence survives.</p><small>Local rules, reference material inside the signed app, an on-device guide matcher and photo classifier. No emergency dispatch. No clinical validation. Source links open online.</small></details>';
  $('#query').oninput=()=>{currentQuery=get('query');askSequence++;$('#similar').innerHTML='';if(topic){topic='';document.querySelectorAll('.chipbar + .chipbar button').forEach((e,i)=>e.classList.toggle('on',i===0))}guideList()};$('#query').onkeydown=e=>{if(e.key==='Enter')actions.best()};guideList()
 };
-actions.resetSearch=()=>{context={};currentQuery='';topic='';draw()};
+actions.resetSearch=()=>{askSequence++;context={};currentQuery='';topic='';draw()};
 actions.topic=k=>{topic=k;currentQuery='';draw()};
-actions.best=()=>{if(currentQuery||observations.length){if(askLocal(joined(currentQuery))){$('#query').blur();$('#guideResults').scrollIntoView({block:'start'});return}let b=searchGuides(currentQuery)[0];if(b)$('#guideResults').scrollIntoView({block:'start'});else toast('No clear match. Call 911 for emergencies.')}else toast('Describe what happened.')};
+actions.best=()=>{if(currentQuery||observations.length){if(askLocal(joined(currentQuery))){$('#query').blur();$('#guideResults').scrollIntoView({block:'start'});return}let b=searchGuides(currentQuery)[0];if(b)$('#guideResults').scrollIntoView({block:'start'});else {$('#guideResults').scrollIntoView({block:'start'});refineIntent()}}else toast('Describe what happened.')};
 actions.guide=id=>go('read',id);
 function diagram(b){
  const art=fieldFigure(b.id);if(art)return art;

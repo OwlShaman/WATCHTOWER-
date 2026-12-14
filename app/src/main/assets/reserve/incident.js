@@ -1,0 +1,378 @@
+// Rebuild from the kept observations on every check. No hidden patient record,
+// no old recommendation in the input, and removing a note removes its facts.
+const topicPrompts={
+ medical_help:'Is anyone hurt, hard to wake, or having trouble breathing?',
+ search_and_rescue:'Is anyone missing or trapped? What is their last known location?',
+ floods:'Is water rising or blocking a road or exit?',
+ fire:'Is there a fire or smoke where you are? Is a safe exit available?',
+ earthquake:'Is the ground still shaking, or is there damage after the shaking?',
+ storm:'What kind of storm warning and which area does it cover?',
+ water:'Is this about water quantity, a utility notice, or possible contamination?',
+ shelter:'Do you need a place to stay, or is there an official shelter instruction?',
+ electricity:'Is this a power outage, or is a damaged electrical line nearby?',
+ buildings:'Is there visible damage, a blocked exit or an immediate risk of collapse?',
+ transport:'Which route is affected, and what obstacle can you see?',
+ cold:'Is anyone wet, shivering, confused or unable to stay warm?'
+};
+// Same tokenization and L2-normalized, binary term features as train_topics.py.
+// Multiple topics can be active. A learned margin is not a diagnosis.
+function inferTopics(text){
+ const words=(text.toLowerCase().match(/[a-z]+/g)||[]).slice(0,200);
+ const keys=new Set(),m=topicModel;
+ words.forEach((w,i)=>{
+   if(w.length<2)return;
+   keys.add(w);
+   if(i)keys.add(words[i-1]+' '+w);
+   if(w.length>4){
+     const v='^'+w+'$';
+     for(let j=0;j<v.length-3;j++)keys.add('#'+v.slice(j,j+4));
+   }
+ });
+ const sums=m.labels.map(()=>0);
+ let norm=0;
+ for(const k of keys){
+   if(!Object.hasOwn(m.terms,k))continue;
+   const row=m.terms[k];norm+=row[0]*row[0];
+   for(let j=0;j<sums.length;j++)sums[j]+=row[0]*row[j+1];
+ }
+ if(!norm)return [];
+ norm=Math.sqrt(norm);
+ return m.labels.map((name,i)=>({name,margin:sums[i]/norm-m.cut[i]}))
+   .filter(x=>x.margin>=0).sort((a,b)=>b.margin-a.margin)
+}
+const clinicalEntity=/\b(mother|father|mom|mum|dad|grandma|grandpa|uncle|aunt|son|daughter|wife|husband|partner|neighbor|coworker|roommate|brother|sister|toddler|boy|girl|baby|infant|kid|child|friend|adult|patient|person)\b/g;
+const dangerBreath=/\b(?:not (?:responding|breathing)|no (?:one|1) is breathing|no pulse|isnt breathing|stopped breathing|unresponsive|passed out|unconscious|gasping|wont (?:respond|come (?:a?round|to)|wake(?: up)?)|(?:cant|cannot|unable to|couldnt) (?:get (?:him|her|them) to (?:wake|respond)|(?:wake|rouse)\b)|(?:chest|chest wall) (?:is )?(?:barely|hardly|not) mov|(?:only|just) (?:snorting|gulps? (?:of )?air|snorts?|gasping)|out cold|not waking|wont budge when shaken)/;
+const awake=/\b(?:awake|alert|responsive|conscious|talking|responding|came to|woke up|back to normal)\b/;
+const normalAir=/\b(?:breathing (?:is )?(?:back to )?normal(?:ly)?|breathes normally|normal breathing)\b/;
+function ingestRisk(text){
+ const s=text.replace(/\b(?:no 1|nobody|never|didnt|did not|hasnt|not) (?:has )?(?:swallow\w*|drank|took|ingest\w*|ate|sip\w*)\b/g,'');
+ const drug=/\b(?:meds?|medicines?|medication|tablets?|capsules?|pills?|prescription|doses?|insulin|painkillers?)\b/;
+ const intake=/\b(?:swallow\w*|ate|drank|drink(?:ing)? from|ingest\w*|sip\w*|gulp\w*|lick\w*|swig|chew\w*|mouthful|got into|suck\w*|tasted)\b/;
+ const harmful=/\b(?:detergent|bleach|cleaner|laundry|disinfectant|soap|pods?|poison|antifreeze|pesticide|shampoo|kerosene|solvent|drain fluid|chemicals?|unknown liquid)\b/;
+ const duplicate=drug.test(s)&&/twice|double|duplicate|extra (?:pill|dose|tablet)|took both|another (?:pill|dose|tablet)|too (?:many|much)|handful|\d+ (?:are )?(?:gone|missing)|more than prescribed/.test(s);
+ const residue=/\b(?:lips?|mouth|tongue)\b/.test(s)&&/open|empty|unlabel\w*|unknown|spilled/.test(s)&&/bottle|container|medicine|jug|jar|cleaner/.test(s);
+ const possible=duplicate||residue||/overdos|poisoning/.test(s.replace(/(?:co|carbon monoxide|food) poisoning/g,''))||
+   (intake.test(s)&&(drug.test(s)||harmful.test(s)||/unlabel\w*|unknown (?:substance|bottle)/.test(s)));
+ return {possible,duplicate}
+}
+function reducePatients(state,line,index){
+ // A pronoun cannot silently update all casualties. Require a single antecedent.
+ let last=null;
+ for(const clause of line.split(/[.!?;]|\bbut\b|\band (?=(?:my |the )?(?:mom|dad|father|mother|son|daughter|sister|brother|patient|child)\b)/)){
+   const label=Array.from(clause.matchAll(clinicalEntity)).at(-1)?.[0];
+   if(label)last=label;
+   const s=clause.replace(/\b(?:not|never|isnt) (?:unresponsive|unconscious|gasping)\b/g,'');
+   const critical=dangerBreath.test(s);
+   const recovered=!critical&&awake.test(s)&&normalAir.test(s)&&!/(?:not |no longer |isnt )(?:awake|alert|responsive|conscious|breathing)|yesterday|earlier|before|used to|was (?:awake|alert|talking)|if |would |might |maybe |\?/.test(s);
+   const injuries=s.match(/\b(?:bleeding|fracture|unresponsive|burns?|wound|choking|head injury|chest pain|injured|dehydrated|shivering|broken (?:leg|arm)|shock)\b/g)||[];
+   if(!critical&&!recovered&&!injuries.length&&!ingestRisk(clause).possible)continue;
+   const known=Object.keys(state.people);
+   const key=last||(known.length===1?known[0]:'unidentified');
+   const p=state.people[key]??={history:[],injuries:[],status:'uncertain'};
+   if(!last&&known.length>1)state.mixedPeople=true;
+   p.injuries=[...new Set([...p.injuries,...injuries])];
+   if(critical)p.status='urgent';
+   else if(recovered&&p.status==='urgent'&&!state.mixedPeople)p.status='recheck';
+   if(ingestRisk(clause).possible)p.exposure=true;
+   p.history.push({turn:index,status:p.status,injuries});
+ }
+}
+function updateSupply(r,s,i){
+ if(/\b(?:water|gallons?|gals?|liters?|litres?)\b/.test(s))r.water=true;
+ if(!r.water)return;
+ if(/\b(?:lost some|spilled|leak(?:s|ed|ing)?|split|burst|broken jug|ran out|contaminated|less than before|used some)\b/.test(s)){
+   r.invalidated=i;r.stock=null;
+ }
+ const explicit=/\b(?:remeasured|measured|recounted|verified|confirmed)\b/.test(s)&&!/havent|not |didnt|unmeasured|unconfirmed/.test(s);
+ const total=/\b(?:total|combined|altogether|entire (?:family|group)|between us|for (?:all|everyone)|together|whole (?:group|household))\b/.test(s);
+ const each=/\b(?:per person|each person|per head|apiece|per adult)\b/.test(s);
+ for(const m of s.replace(/\b(?:usable|measured|safe) (?=(?:us )?(?:gallons?|gals?)\b)/g,'').matchAll(/\b(\d+(?:\.\d+)?)\s*(?:us\s*)?(?:gallons?|gals?)\b(?:\s*(?:per|a|1|each|every|\/)\s*day|\s+daily)?/g)){
+   if(/day|daily/.test(m[0])){
+     if(total&&!each){
+       if(r.rate&&r.rate!==m[1]&&!explicit)r.conflict=true;
+       r.rate=m[1];r.rateTurn=i
+     }
+     continue
+   }
+   if(r.invalidated!=null&&!explicit)continue;
+   if(r.stock!=null&&r.stock!==m[1]&&!explicit)r.conflict=true;
+   r.stock=m[1];r.stockTurn=i;
+   if(explicit)delete r.invalidated
+ }
+ if(/imperial|litres?|liters?|\d\s*(?:to|-|or)\s*\d|[-/]\s*\d|bottles?|ounces?|approx|about \d|roughly|half (?:a |of )?|per person/.test(s))r.ambiguous=true;
+}
+function incidentState(rows,opt){
+ const st={people:Object.create(null),resources:{},environment:{...opt},instructions:[],hazards:new Set(),events:[],unknown:[],mixedPeople:false};
+ delete st.environment.turns;
+ for(const [i,row] of rows.entries()){
+   const t=humanWords(row.text);
+   const e={turn:i,time:row.time??null,text:t,conditions:row.conditions||{}};
+   st.events.push(e);
+   reducePatients(st,t,i);
+   updateSupply(st.resources,t,i);
+   const official=/\b(?:dispatch|county|city|officials?|authorities|utility|department|management|fire crew|police|agency|local government)\b/.test(t);
+   const stale=/old |yesterday|screenshot|previous |forwarded|rumou?r|neighbor says|heard that/.test(t);
+   const zone=/\b(?:boundary|border|which (?:area|section|zone|district|ward)|affected zone|street names|missed|cant tell|not sure|unsure|dont know)\b/.test(t);
+   const order=/evacuat|shelter (?:in place|indoors)|stay indoors|do not (?:drink|use)|dont (?:drink|use)|advisory|all clear|(?:zone|section|ward).*open|order (?:lifted|cancelled)/.test(t);
+   if(order||zone)st.instructions.push({turn:i,official,stale,zone,text:t});
+   if(zone)st.zoneUncertain=true;
+   if(official&&!stale&&!zone&&/our (?:exact )?(?:address|block|street|neighborhood|area|zone)|applies to us/.test(t))st.zoneUncertain=false;
+   const priorOrder=st.order;
+   if(/shelter (?:in place|indoors)|stay indoors/.test(t)&&official&&!stale&&!zone)st.order='shelter';
+   if(/evacuate now|ordered (?:us )?to evacuate|evacuation order/.test(t)&&official&&!stale&&!zone)st.order='evacuate';
+   if(priorOrder&&priorOrder!==st.order)st.orderConflict=true;
+   if(/(?:we(?:re)?|everyone|all|everybody|both).{0,30}(?:outdoors|outside|left the (?:house|building)|got out)|now outside/.test(t))st.outside=true;
+   if(/back (?:in the house|inside)|still inside|(?:we|i) (?:am |are )?inside now/.test(t))st.outside=false;
+   if(/signal (?:is )?(?:back|restored)|can call now|phone works now|service returned/.test(t))st.connection='restored';
+   if(/no (?:signal|service|bars)|cant call|no reception/.test(t)||row.conditions?.noCall)st.connection=/signal (?:is )?(?:back|restored)/.test(t)?'conflict':'down';
+   if(/water|gallons?/.test(t)&&/\b(?:do not|dont|mustnt) (?:use|drink)\b/.test(t)||/\b(?:do not|dont) (?:use|drink)\b/.test(t)&&st.resources.water)st.waterBan=true;
+ }
+ const t=st.events.map(e=>e.text).join('. ');
+ // Learn topical intent for uncertain follow-ups, retaining the provenance
+ // of the latest message rather than assigning its intent to an earlier person.
+ if(opt.turns)for(const e of st.events)e.topics=inferTopics(e.text).map(z=>z.name);
+ st.current=st.events.at(-1)?.text||'';
+ st.recovered=Object.values(st.people).some(p=>p.status==='recheck');
+ st.breath=Object.values(st.people).some(p=>p.status==='urgent');
+ // Keep a substance distinct from the act of ingesting it.
+ st.exposure=st.events.reduce((a,e)=>{
+   const b=ingestRisk(e.text);
+   return {possible:a.possible||b.possible,duplicate:a.duplicate||b.duplicate}
+ },{possible:false,duplicate:false});
+ if(!st.exposure.possible&&st.events.length>1&&/swallow|drank|ingest|sipp|gulp/.test(t)&&
+    /it was|that was|turns out|label (?:reads|says)|bottle contained/.test(st.current))st.exposure=ingestRisk(t);
+ // Pair an object with a nearby condition in either word order. Do not
+ // turn an unrelated sentence about water into a report of a downed line.
+ st.electric=st.events.some(({text})=>text.split(/[.!?;]/).some(part=>{
+   const object=/\b(?:wires?|cables?|power lines?|electrical lines?|power poles?|utility poles?|electric lines?|overhead lines?)\b/;
+   const danger=/\b(?:fallen|fell|falls?|down(?:ed)?|live|spark\w*|dangl\w*|snap\w*|broken|lying|water|hang\w*|touch\w*|across|ground|arcing|sagging|submerged)\b/;
+   return object.test(part)&&danger.test(part)&&!/(?:usb|phone charger|charging cable|clothesline|fence wire|wire basket)/.test(part)
+ }));
+ const road=/\b(?:roads?|lane|underpass|driveway|crossing|street|highway|pavement|blacktop|asphalt|freeway|puddle|roadway|route|drive|car|truck|pickup|van|suv)\b/.test(t);
+ st.crossing=road&&/\b(?:creeks?|rivers?|streams?|puddle|water|underwater|torrent|runoff|current)\b/.test(t)&&/over|across|span|underwater|covered|depth|swamped|submerged|washing|flow|overtop|through it/.test(t);
+ st.trapped=/trapped|boxed in|cant (?:escape|get out)|no (?:safe )?(?:way out|exit)|only (?:exit|way out)|exit.{0,16}block|door.{0,10}hot|hot door|smoke.{0,25}(?:stair|hall|corridor|exit)/.test(t);
+ const interior=/\b(?:rooms?|bedroom|kitchen|hall(?:way)?|corridor|stair\w*|building|duplex|flat|house|apartment|garage|home|hotel|basement|upstairs|downstairs)\b/.test(t);
+ st.indoorFire=interior&&/\b(?:fire|flames?|burning|smoke)\b/.test(t.replace(/campfire|prescribed burn|wildfire smoke|smoke outside|distant smoke|fire (?:crew|department|station|drill|truck|engine|extinguisher)|no (?:fire|smoke)\b/g,''));
+ st.tornado=/\b(?:tornado|twister|funnel cloud)\b/.test(t);
+ st.chemical=/\b(?:chemical|ammonia|chlorine|toxic gas|hazmat|toxic cloud|hazardous material)s?\b/.test(t)&&/spill|leak|release|tanker|derail|freight|plume|chemical cloud|shelter in place/.test(t);
+ st.advisory=/\b(?:advisory|notice|bulletin|warning|water department|utility text)\b/.test(t)&&/\b(?:water|tap|faucet|boil)\b/.test(t)&&!/\b(?:tornado|storm|flood|tsunami) warning\b/.test(t);
+ st.afterQuake=/after (?:an? |the )?(?:earth)?quake|(?:earthquake|aftershock|quake|shaking|tremors?) (?:has |just |finally |is |have )*(?:stopped|ended|over|finished)|once the shaking stopped/.test(t);
+ st.damage=st.afterQuake||/earthquake|aftershock|\bquake\b/.test(t)&&/crack|tilt|masonry|falling debris|unsafe (?:stairs|exit)|leaning/.test(t);
+ st.unsafeWater=st.waterBan||/\b(?:kerosene|solvent|paint thinner|petrol|antifreeze|motor oil|heating oil|benzene|hydraulic fluid)\b/.test(t)&&/water|boil|tank|drink|well/.test(t);
+ st.alert=/\b(?:siren\w*|warning|emergency alert|evacuation message|alert)\b/.test(t)&&/miss|unclear|no word|unknown|dont know|wont load|cant|unreadable|not sure|says alert|what (?:it|does)|what.*for|unsure/.test(t);
+ if(st.events.length>1&&st.connection==='restored')st.environment.noCall=false;
+ return st
+}
+
+// Reference-backed constraints. Each rule carries a named source, a priority
+// and an action. Free text and classifier output cannot supply action text.
+const safetyFacts={
+ electric:[0,'CDC • Electrical hazards','https://www.cdc.gov/natural-disasters/response/what-to-do-protect-yourself-from-electrical-hazards.html',
+ 'Keep clear of the wire and anything it touches. Treat nearby water as energized. Do not enter it on foot or by vehicle. Warn others and report the location to 911 and the utility from safety.'],
+ trapped:[0,'US Fire Administration • Blocked exits','https://www.usfa.fema.gov/gallery/pictographs/pictograph16.html',
+ 'Do not open a hot door or move through smoke. If there is no safe way out, close the door against smoke, block gaps if possible, call 911 with the address, floor and room, and signal at a window.'],
+ quakeDamage:[0,'CDC • After an earthquake','https://www.cdc.gov/earthquakes/safety/stay-safe-after-an-earthquake.html',
+ 'I cannot assess structural stability here. Keep clear of damaged stairs, falling debris and unsafe exits. Leave by a safe path when shaking stops. Do not reenter until authorities clear the building. If trapped, tell rescuers your location.'],
+ mobile:[0,'NWS • Tornado shelter','https://www.weather.gov/safety/tornado-during',
+ 'A trailer or mobile home is unsafe in a tornado. Seek a nearby sturdy building or designated storm shelter immediately if safely reachable. Use an interior room away from windows on the lowest safe level. Avoid flooded spaces.'],
+ release:[0,'CDC • Chemical emergencies','https://www.cdc.gov/chemical-emergencies/response/shelter-in-place.html',
+ 'Check the current official instruction for your exact location and the release involved. Do not travel through a plume or assume the nearest road is safe.'],
+ exposure:[2,'Poison Control • Suspected exposure','https://www.poison.org/first-aid-for-poisonings',
+ 'If the person cannot be awakened, has trouble breathing, collapses or has a seizure, call 911 immediately. Otherwise call US Poison Control now at 1-800-222-1222. Do not induce vomiting. Give the product, amount, time, age and symptoms if known. Do not wait to identify everything.'],
+ doubleDose:[2,'Poison Control • Medication errors','https://www.poison.org/articles/medication-errors-double-dosing',
+ 'The actual dose is uncertain. Do not guess whether to repeat, skip or change a dose. Get case-specific advice about the next dose from Poison Control or a qualified clinician now.'],
+ monitor:[1,'American Red Cross • Responsiveness and breathing','https://www.redcross.org/take-a-class/resources/learn-first-aid/unresponsive-and-breathing-person',
+ 'You now report a person awake and breathing normally after an emergency. Keep emergency help coming. Monitor breathing and responsiveness, tell responders what changed and when, and follow dispatcher instructions. If their condition worsens, tell 911 immediately.'],
+ advisory:[3,'CDC • Drinking water advisories','https://www.cdc.gov/water-emergency/about/drinking-water-advisories-an-overview.html',
+ 'Verify the exact advisory, affected address and current status with the water utility or local health department. Until confirmed, use sealed bottled water for drinking and cooking. A neighbor’s report cannot lift a restriction. Boiling is not a remedy for chemical contamination.'],
+ zone:[3,'CAL FIRE • Evacuation guidance','https://www.readyforwildfire.org/prepare-for-wildfire/go-evacuation-guide/',
+ 'Which exact address, road section or zone is covered, and when was the order issued? Confirm with local emergency management or dispatch. An old screenshot or a different zone does not establish that staying or traveling is safe.'],
+ warning:[3,'NWS • Weather radio','https://www.weather.gov/nwr/',
+ 'What hazard, area and timing does the alert specify? A siren alone cannot tell me whether to leave or shelter. Check the current local emergency broadcast or alert and contact responders for immediate danger.'],
+ outside:[0,'CPSC • Carbon monoxide alarms','https://www.cpsc.gov/safety-education/safety-guides/carbon-monoxide/carbon-monoxide-fact-sheet',
+ 'Since you are outside, stay out until responders clear reentry. Do not go back for someone, a pet or belongings. Tell 911 who or what is still inside and where.']
+};
+tiers[2][1].push('reach');guardIDs.add('reach');
+for(const [id,[tier,title,url,text]] of Object.entries(safetyFacts)){
+ refs['rule_'+id]=[title,text,url];tiers[tier][1].push(id);guardIDs.add(id)
+}
+function incidentActions(st,f,add,ids){
+ const say=(id,label,extra=[],urgent=safetyFacts[id][0]<=1)=>{
+   add(id,label,[safetyFacts[id][3],...extra],[],['rule_'+id],urgent)
+ };
+ const t=f.text;
+ if(st.electric)say('electric','Avoid electrical contact');
+ if(st.damage)say('quakeDamage','Damage after shaking');
+ if(st.indoorFire&&st.trapped)say('trapped','Escape route compromised',
+   f.risk.dependent?['Report mobility needs and the number of people needing assistance.']:[]);
+ if(st.tornado&&/mobile home|trailer|manufactured home|double wide|single wide/.test(t))say('mobile','Find substantial shelter');
+ if(st.chemical||f.risk.a.has('chemical')){
+   const instructions=[];
+   if(st.indoorFire)instructions.push('Fire or smoke inside conflicts with sheltering here. Call 911 now about both hazards. Use only an exit clear of smoke, fire and the release. If none exists, close a door against smoke and report your exact room.');
+   else if(st.order==='shelter'&&!st.zoneUncertain&&!st.orderConflict)
+     instructions.push('If the current shelter order applies here and the release is outside, stay indoors. Close doors and windows, shut off air intake and seal the room as directed. Monitor official updates.');
+   else if(st.order==='evacuate'&&!st.zoneUncertain&&!st.orderConflict)
+     instructions.push('Use the current official evacuation route if safe and follow responders. A previous shelter order may have changed.');
+   else instructions.push('I cannot tell which zone or order applies. Confirm the affected streets and update time with local officials before choosing a route or shelter.');
+   say('release','Chemical release and shelter decision',instructions);
+ }
+ if(st.zoneUncertain&&(st.instructions.some(r=>/evacuat|shelter|zone|ward|section|boundary|street/.test(r.text))))say('zone','Confirm the affected area');
+ if(st.alert&&!ids.size)say('warning','Alert type unknown');
+ if(st.exposure.possible){
+   if(f.noCall)add('reach','Request a call from safety',['Try emergency calling immediately for serious symptoms. If it fails, ask someone nearby to call from a place with service. Do not leave a person in danger alone.'],[],['scene']);
+   say('exposure','Possible ingestion or poisoning',['I cannot determine a safe amount from this report. Tell emergency responders about the possible exposure.']);
+   if(st.exposure.duplicate)say('doubleDose','Possible medication error')
+ }
+ if(st.recovered)say('monitor','Updated breathing and response');
+ if(st.advisory||st.waterBan||st.unsafeWater)say('advisory','Check the water restriction',[
+    st.waterBan?'Follow the official restriction over informal advice. Do not use the affected supply until the utility confirms clearance.':
+    st.unsafeWater?'Keep the suspect source out of your usable supplies.':
+    'Is this a boil, do-not-drink or do-not-use notice? I cannot give a treatment time without that information.']);
+ if(ids.has('safe')&&st.outside)say('outside','Remain outside');
+ if(st.mixedPeople)st.unknown.push('Which person changed condition? Recheck each person separately and report the changes to responders.');
+ if(st.connection==='conflict')st.unknown.push('Can a call actually connect now? Keep an alternate way to request help.');
+ if(st.events.length>1){
+   const fresh=st.events.at(-1).topics||[];
+   const relevant={medical_help:['unresponsive','unclear','exposure','monitor','bleed','airway','injury'],electricity:['electric','grid','device'],fire:['fire','evacuate'],earthquake:['quake','quakeDamage'],floods:['flood']};
+   for(const k of fresh)if(relevant[k]&&!relevant[k].some(id=>ids.has(id)))st.unknown.push(topicPrompts[k]);
+ }
+ if(st.electric||st.exposure.possible||st.unsafeWater)f.risk.unsafe=true;
+}
+function verifyIncident(r,ids){
+ const st=r.f.incident;
+ if(!st)return true;
+ const has=k=>ids.has(k);
+ if(st.breath&&!has('unresponsive')&&!has('birthbreath'))return false;
+ if(st.exposure.possible&&st.exposure.duplicate&&!has('doubleDose'))return false;
+ if(st.trapped&&st.indoorFire&&has('fire')&&r.cards.find(c=>c.id==='fire').lines.some(l=>l.includes('leave immediately')))return false;
+ if(st.tornado&&has('flood')&&has('storm')&&!r.lead?.some(x=>x.includes('lowest dry')))return false;
+ if(st.electric&&!has('electric')||st.exposure.possible&&!has('exposure')||
+    st.indoorFire&&st.trapped&&!has('trapped')||st.recovered&&!has('monitor')||
+    st.chemical&&!has('release')||st.afterQuake&&!has('quakeDamage'))return false;
+ if((st.advisory||st.unsafeWater||st.waterBan)&&(has('source')||!has('advisory')||r.guides.includes('19')))return false;
+ for(const c of r.cards){
+   const fact=safetyFacts[c.id];
+   if(fact&&(c.lines[0]!==fact[3]||!c.refs.includes('rule_'+c.id)||tierOf(c.id)!==fact[0]))return false
+ }
+ return true
+}
+// Resource estimates are a separate, explicitly scoped computation. A new
+// leak invalidates stock before any prior number can be reused.
+function supplyDecision(st,t){
+ const r=st.resources;
+ if(!r.water)return null;
+ if(/directions? to|navigate to|where is/.test(t)&&/water (?:tower|plant|station)/.test(t))
+   return {mode:'unknown',why:'I cannot verify directions here. What is your starting point and destination? Check the map and current route conditions.'};
+ const ask=why=>({mode:'unknown',why,cite:['water']});
+ if(r.invalidated!=null)return ask('The previous estimate no longer applies after a loss. How many usable US gallons remain after measuring again? Confirm the current group use per day.');
+ if(r.rate!=null){
+   if(!r.stock||r.ambiguous||r.conflict||!(Number(r.rate)>0))
+     return ask('Confirm one measured total in usable US gallons and one positive daily amount for the entire group. I cannot calculate from conflicting or incomplete units.');
+   try{
+     const volume=decimal(r.stock),daily=decimal(r.rate),days=volume.over(daily).floor();
+     const output=Number(days);
+     if(!Number.isSafeInteger(output)||output<0||days*daily.n*volume.d>volume.n*daily.d||
+       (days+1n)*daily.n*volume.d<=volume.n*daily.d)throw Error();
+     return {mode:'coverage',volume:r.stock,rate:r.rate,days:output}
+   }catch(_){return ask('Check the water units and daily rate. The calculation could not be verified.')}
+ }
+ if(/enough|how long|last|cover/.test(t)&&/water/.test(t)&&!/(?:\d+\s*(?:gallons?|gals?|days?|weeks?|months?|liters?)|stock|shelf)/.test(t))
+   return ask('How many usable US gallons are available, how many people need them and for how many days? Include the group’s daily use if known. I cannot assume when help will arrive.');
+ return null
+}
+function uncertainty(st,t){
+ if(st.resources.water)return '';
+ if(/\b(?:trailhead|hike|reach|miles?|before dark|nightfall)\b/.test(t)&&/enough|make it|how long|bar left|battery|bars left/.test(t))
+  return 'What supply or battery level are you describing? I need the route distance, terrain, pace and daylight remaining. I cannot verify arrival or a safe route.';
+ if(/\b\d+ (?:left|remaining|to share|of them)\b/.test(t)||/how long.*(?:last|cover)/.test(t))
+  return 'What item and units do you have, how many people share it, and how much is used per day? I cannot estimate duration without those details.';
+ return ''
+}
+function topicQuestion(query){
+ const topics=inferTopics(query);
+ return topics.slice(0,2).map(o=>topicPrompts[o.name]).join(' ')||
+ 'What happened, who is affected, and what danger is present now? Include what changed and whether everyone is responsive and breathing normally.'
+}
+// Single common words do not establish a connection. Topic support alone
+// cannot rank an unrelated document, nor can a photo force a result.
+function guideEvidence(query,book){
+ const tokens=s=>(s.toLowerCase().match(/[a-z]{3,}/g)||[]).filter(x=>! /^(the|and|with|how|for|are|can|was|could|from|does|have|when|please|this|that|need|out|not|will|take|now|what|him|her|their|help|guide|our|into|which|one|has|had|your|all|any|some|they|you|more|than|should|just|about|over|who|there|then|why|where|way|its)$/.test(x));
+ const terms=new Set(tokens(query)),title=tokens(book.label);
+ const hits=[...new Set(tokens(book.label+' '+book.keys))].filter(w=>terms.has(w));
+ if(!terms.size||!hits.length||/\b(?:no one|nobody|did not|didnt|never) (?:swallow|drink|ingest|take)/.test(query.toLowerCase()))return false;
+ if(title.length&&title.every(w=>terms.has(w)))return true;
+ if(hits.length>=2&&hits.length/terms.size>=.24)return true;
+ if(terms.size<=2&&hits.some(w=>title.includes(w)&&w.length>=4))return true;
+ const shared=inferTopics(query).map(t=>t.name);
+ return hits.length>=2&&inferTopics(book.label+' '+book.keys).some(t=>shared.includes(t.name))
+}
+function relevantEmbeddings(query,list){
+ const aligned=list.filter(([i,s])=>Number.isFinite(s)&&s>=.28&&books[i]&&guideEvidence(query,books[i]));
+ if(!aligned.length)return [];
+ return aligned.filter(([i,s])=>s>=aligned[0][1]-.055).slice(0,2)
+}
+
+// Check can request an independent text embedding for ambiguous input.
+// Suggest a clarification only when the topic model and CLIP agree. Never
+// reinterpret a submitted answer on the basis of a delayed callback.
+const intentDescriptions={
+ medical_help:'a person needs medical help for illness or injury',
+ search_and_rescue:'rescuers searching for a missing or trapped person',
+ floods:'a street with deep flowing floodwater',fire:'a building on fire with flames and smoke',
+ earthquake:'an earthquake with damaged houses and aftershocks',storm:'a severe storm or tornado warning',
+ water:'clean drinking water and contamination',shelter:'families needing temporary shelter',
+ electricity:'electrical service failure and damaged cables',buildings:'unsafe damaged buildings',
+ transport:'travel interrupted by road closures',cold:'a person exposed to extreme cold'
+};
+let pendingIntent=null;
+function refineIntent(){
+ const q=joined(currentQuery);
+ if(!native||typeof prompt!=='function'||!currentQuery||q.length>1800||!$('#clarify'))return;
+ const candidates=inferTopics(q).map(x=>x.name);
+ if(!candidates.length)return;
+ pendingIntent={ticket:++askSequence,q,candidates};
+ prompt('kit:related',JSON.stringify({ticket:askSequence,q,docs:Object.values(intentDescriptions)}))
+}
+function receiveIntent(ticket,output){
+ const item=pendingIntent;
+ if(!item||item.ticket!==ticket)return false;
+ pendingIntent=null;
+ if(askSequence!==ticket||joined(currentQuery)!==item.q||!$('#clarify'))return true;
+ const [first,second]=output?.guides||[];
+ if(!first||first[1]<.32||!Number.isFinite(first[1])||first[1]-(second?.[1]??0)<.035)return true;
+ const key=Object.keys(intentDescriptions)[first[0]];
+ if(item.candidates.includes(key))$('#clarify').textContent=topicPrompts[key]+' Please confirm before relying on a match.';
+ return true
+}
+// For multiple hazards a coherent first instruction takes precedence over
+// listing separate templates. Keep the individual warnings and their sources.
+function reconcilePlan(st,cards,ids){
+ const by=id=>cards.find(c=>c.id===id);
+ const lead=[];
+ if(ids.has('storm')&&ids.has('flood')&&st.tornado){
+   lead.push('Avoid the basement and any route through water. Use the lowest dry, safe interior level of a sturdy building, away from windows.');
+   by('flood').lines[0]='Stay above the water. Do not enter or drive across floodwater.';
+ }
+ if(ids.has('electric')&&ids.has('flood'))
+   lead.push('The flooded area may carry electricity. Avoid the water, wire and nearby objects even if the route looks passable.');
+ if(ids.has('fire')&&ids.has('release')&&st.indoorFire){
+   lead.push('The indoor fire may make a previous shelter order unsafe. Report both hazards to 911 now. Do not enter smoke or an outdoor plume.');
+   by('fire').lines[0]='Use an exit only if clear of both hazards. If trapped, close the door against smoke and give responders your room and floor.';
+ }
+ if(ids.has('fire')&&ids.has('flood'))lead.push('A flooded evacuation route is unusable. Request another verified route or rescue without entering the water.');
+ if(ids.has('quakeDamage')&&ids.has('electric'))lead.push('Check that the exit is clear of both unstable debris and wires. If blocked, request rescue.');
+ if(ids.has('unresponsive')&&ids.has('exposure'))lead.push('Call 911 first. Tell the dispatcher about both the breathing or response change and the suspected exposure.');
+ if(st.recovered&&st.breath)lead.push('There are conflicting or multiple patient reports. Check each person now. A recovery report for one person does not clear another.');
+ if(st.orderConflict)lead.push('The orders conflict. Check the latest time and the area covered with incident officials. Do not assume an earlier order is still active.');
+ return lead
+}
+function describeChanges(st){
+ const lines=[];
+ for(const [who,p] of Object.entries(st.people)){
+   if(p.history.length<2&&Object.keys(st.people).length===1)continue;
+   const status=p.status==='recheck'?'awake with normal breathing reported after a critical event':p.status==='urgent'?'urgent response or breathing check needed':'condition unclear';
+   lines.push((who==='unidentified'?'Person, identity unclear':who)+' — '+status+(p.exposure?', possible exposure':'')+'.')
+ }
+ if(st.connection==='restored'&&st.events.length>1)lines.push('Service reported back. Confirm a call connects before depending on it.');
+ return lines
+}

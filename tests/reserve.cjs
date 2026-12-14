@@ -2,7 +2,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const dir='app/src/main/assets/reserve/';
 const context={console,document:{querySelector(){return {}},addEventListener(){}},window:{addEventListener(){}},location:{},Blob,DataView,Uint8Array,DecompressionStream,atob,TextDecoder,assert,localStorage:{getItem(){return null}}};
-let scripts=(process.argv[2]?[process.argv[2]]:[]).concat(['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey'].map(f=>dir+f+'.js')).map(f=>fs.readFileSync(f,'utf8')).join('\n');
+let scripts=(process.argv[2]?[process.argv[2]]:[]).concat(['manual','kit','reason','library','stores','garden','journal','routes','fieldbook','sentinel','capacity','survey','topics','incident'].map(f=>dir+f+'.js')).map(f=>fs.readFileSync(f,'utf8')).join('\n');
 async function verify(){
  state.days=90;state.people[0].count=4;
  assert.equal(totals().waterGap,360);assert.equal(totals().gap,720000);
