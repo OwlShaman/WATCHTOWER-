@@ -82,7 +82,13 @@ function impactEvidence(clause,prior){
  const distance=/\b(?:fell|fallen|dropped|tumbled|plunged|drop (?:was|of)|fall was) (?:about |roughly |at least |over |around )?\d+(?:\.\d+)?\s*(?:ft|feet|foot|meters?|metres?|m)\b/;
  const actor=/\b(?:i|we|he|she|they|someone|hiker|companion|climber|man|woman|child|patient|friend|mom|dad|son|daughter|brother|sister|person|guy|toddler|baby|kid)\b/;
  const thing=/\b(?:jugs?|tanks?|jars?|containers?|cans?|buckets?|coolers?|barrels?|bins?|boxes|crates?|rocks?|stone|phone|bottle|pack|backpack|bag|wire|cable|line|branch|power pole|tree|equipment|camera|it|keys|water|signal|network|power|alarm|snow|rain|temperature|price|gear|drone|hat|shoe|ball) (?:just |has |had |also |nearly )*$/;
- let fall=false,elevated=false,typo=false;
+ // A mechanism can be a noun phrase or forced displacement. Treat a
+ // described accident separately from severity and bind it to this patient.
+ const person=actor.test(motion)||/\b(?:cyclist|rider|driver|passenger|biker|pedestrian)\b/.test(motion)||motion.search(clinicalEntity)>=0||dangerBreath.test(motion)||prior;
+ const reported=person&&!/\b(?:could|may|might|if|nearly|almost|never|not|no|without|didnt|avoided|prevented|simulated)\b.{0,18}\b(?:fall|crash|collision|thrown|launched|went over|flew|flung)\b/.test(motion);
+ const accident=reported&&/\b(?:after|following|during|from|in) (?:a |an |the |1 |his |her |their |my )?(?:hard |bad |serious |bike |bicycle |cycling |vehicle |car |motorcycle )?(?:fall|tumble|crash|collision|wipeout)\b(?! (?:in|of|season|leaf|colors))/.test(motion);
+ const ejected=reported&&/\b(?:went (?=over (?:the |my |his |her |their )?handle|through (?:the |my |his |her |their )?wind)|(?:flew|pitched|tumbled|launched|thrown|flung|ejected|hurled) )(?:right |straight )?(?:over|through|from|off|out of) (?:the |my |his |her |their |our |a )?(?:handlebars?|handle bars|windshield|windscreen|bike|bicycle|motorcycle|scooter|vehicle|car|horse)\b/.test(motion);
+ let fall=!!(accident||ejected),elevated=!!ejected,typo=false;
  const motions=/\b(?:fell|fallen|(?:took|had) (?:a |1 )?(?:bad |hard |nasty )?(?:fall|tumble|spill|drop)|plunged|tumbled|toppled|went over|went down hard|plummeted|was pushed|slipped|slid|tripped|went down|pitched|rolled down|dropped|lost my footing|went off|(?:fall|drop|spill) (?=from|off|down)|feel|fel|fll)\b/g;
  for(const match of motion.matchAll(motions)){
    const verb=match[0].trim();
@@ -111,12 +117,12 @@ function retainImpact(p,event,index){
  a.sites=[...new Set([...a.sites,...event.sites])];
  for(const key of ['fall','typo','elevated','limb','impaired','immobile','spine','severe','swelling'])if(event[key])a[key]=true;
  if(a.typo&&a.limb)a.elevated=true;
- a.urgent=!!(a.elevated||a.fall&&(a.spine||a.immobile)||a.limb&&a.severe);
+ a.urgent=!!(a.elevated||a.fall&&(a.spine||a.immobile||a.lossOfResponse)||a.limb&&a.severe);
 }
 function impactActions(st,f,say){
  const events=Object.values(st.people).map(p=>p.impact).filter(a=>a&&(a.fall||a.limb||a.elevated));
  if(!events.length)return;
- const high=events.some(a=>a.elevated||a.fall&&(a.spine||a.immobile));
+ const high=events.some(a=>a.elevated||a.fall&&(a.spine||a.immobile||a.lossOfResponse));
  const limbs=events.filter(a=>a.limb);
  const critical=events.some(a=>a.urgent);
  const fall=events.some(a=>a.fall||a.elevated);
@@ -185,6 +191,10 @@ function reducePatients(state,line,index){
      if(/(?:says|thinks|heard|reportedly|apparently|believes|according to)/.test(clause)&&!/(?:verified|confirmed|checked myself)/.test(clause))
        state.unknown.push('The reports disagree. Who has checked responsiveness and normal breathing in person right now?');
      else p.status='recheck'
+   }
+   if(p.impact?.fall&&p.status==='urgent'){
+     p.impact.lossOfResponse=true;
+     p.impact.urgent=true
    }
    if(ingestRisk(clause).possible)p.exposure=true;
    if(/\b(?:inside|indoors)\b/.test(clause))p.location='inside';
@@ -525,7 +535,7 @@ function verifyIncident(r,ids){
  for(const p of Object.values(st.people)){
    const a=p.impact;
    if(!a)continue;
-   if(a.urgent&&!r.urgent||a.limb&&!has('limb')||(a.elevated||a.fall&&(a.spine||a.immobile))&&!has('fallRisk'))return false;
+   if(a.urgent&&!r.urgent||a.limb&&!has('limb')||(a.elevated||a.fall&&(a.spine||a.immobile||a.lossOfResponse))&&!has('fallRisk'))return false;
    if(a.limb&&a.sites.some(s=>lowerSite.test(s))&&!r.cards.find(c=>c.id==='limb').lines.some(s=>s.includes('Keep weight off')))return false;
  }
  if(st.gas&&!has('gasLeak'))return false;

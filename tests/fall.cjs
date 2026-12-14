@@ -57,3 +57,7 @@ check(ask('My child went over a drop. His foot is swollen. He is passing out.'),
 for(const q of ['The phone went over a cliff.','What if I fall from a cliff?','My friend fell from a ledge years ago.','The alarm went off while we were on the trail.'])
  check(ask(q),'!fallRisk','!fallCheck','!limb');
 console.log('Fall and limb response checks passed');
+check(ask('My sister went over the handlebars. She is unresponsive. Breathing normally.'),'fallRisk','unresponsive');
+check(ask('My friend is unconscious after a fall. Breathing normally.','She is awake and breathing normally now.'),'fallRisk','monitor','!unresponsive');
+check(ask('A cyclist was thrown from a bike. Now he is not responding.'),'fallRisk','unresponsive');
+check(ask('I went through the car looking for food.'),'!fallRisk','!fallCheck');
