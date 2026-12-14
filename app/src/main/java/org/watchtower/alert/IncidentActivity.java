@@ -47,6 +47,19 @@ public final class IncidentActivity extends GateActivity {
          heading("ALSO IN THIS REPORT");
          for(Map.Entry<String,String> match:links.entrySet())body.addView(text(match.getKey()+"  ·  “"+match.getValue()+"”",14,TEXT));
      }
+     JSONArray alternates=item.optJSONArray("alternateReports");
+     if(alternates!=null&&alternates.length()>0){
+         heading("MATCHING HEADLINE LINKS");
+         body.addView(text("These links have matching wording; syndicated copies are not independent confirmation and may describe different events.",13,MUTED));
+         for(int j=0;j<Math.min(6,alternates.length());j++){
+             JSONObject other=alternates.optJSONObject(j);if(other==null)continue;
+             String address=other.optString("sourceUrl");if(!NewsIntel.validLink(address))continue;
+             button(other.optString("source")+"   /   "+NewsDesk.time(other.optString("observed"))+"  ↗",()->{
+                 try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(address)));}
+                 catch(Exception ex){Toast.makeText(this,"Cannot open the link",Toast.LENGTH_SHORT).show();}
+             });
+         }
+     }
      related();
      heading("CHECK BEFORE ACTING");
      body.addView(text("Check the location, date and current local authority notices. A publisher’s address does not establish where an incident happened. News alone never triggers an emergency notification.",15,TEXT));

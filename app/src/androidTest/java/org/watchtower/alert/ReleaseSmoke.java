@@ -95,6 +95,17 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONArray fallback=NewsIntel.parseRss(rss,"Fixture publisher",now);check(fallback.length()==1&&fallback.getJSONObject(0).optString("source").equals("Fixture publisher")&&!fallback.getJSONObject(0).optBoolean("notify"),"Fallback source attribution, relevance and no notifications");
  JSONArray combined=NewsIntel.merge(java.util.Arrays.asList(rows,fallback));
  check(combined.length()==1&&!combined.getJSONObject(0).optBoolean("indexed"),"Prefer direct publisher on duplicate");
+ check(combined.getJSONObject(0).getJSONArray("alternateReports").length()==2,"Retain alternate headline links without claiming confirmation");
+ check(NewsIntel.canonical("https://EXAMPLE.org/story?a=1&utm_source=test&fbclid=x#section").equals("https://example.org/story?a=1"),"Strip campaign tags, preserve article parameters");
+ check(NewsIntel.publisherRetry("7200",now.toEpochMilli(),1)>=7200000L,"Respect publisher Retry-After");
+ check(NewsIntel.publisherRetry(null,now.toEpochMilli(),3)>=3600000L,"Back off repeated publisher failures");
+ String atom="<feed xmlns='http://www.w3.org/2005/Atom'><entry><title>Hospital ransomware outage</title><link rel='self' href='https://example.org/feed'/><link rel='alternate' href='https://example.org/news'/><updated>2026-12-11T11:00:00Z</updated><summary type='xhtml'><div xmlns='http://www.w3.org/1999/xhtml'>Hospital systems <b>down</b></div></summary></entry><entry><title>Data breach</title><link href='https://example.org/bad'/><updated>not a date</updated></entry></feed>";
+ JSONArray atomNews=NewsIntel.parseRss(atom,"Atom fixture",now,true);
+ check(atomNews.length()==1&&atomNews.getJSONObject(0).optString("sourceUrl").equals("https://example.org/news")&&atomNews.getJSONObject(0).optString("observedType").equals("Updated by publisher"),"Atom alternate link, nested content, invalid date isolation and timestamp type");
+ String nestedNews=rss.replace("Flooding reported","Flooding <b>reported</b>");
+ check(NewsIntel.parseRss(nestedNews,"Nested RSS",now).length()==1,"Nested markup does not abort feed");
+ boolean refused=false;try{NewsIntel.parseRss("<html><channel/></html>","Bad feed",now);}catch(Exception ex){refused=true;}
+ check(refused,"Reject non-feed HTML");
  String urgent=rss.replace("Flooding reported","Regional update</title><description>Wildfire prompts mandatory evacuation").replace("evacuation</title>","evacuation</description>");
  JSONArray contextNews=NewsIntel.parseRss(urgent,"Fixture publisher",now);
  check(contextNews.length()==1&&contextNews.getJSONObject(0).optInt("readRank")==3,"Read impact from RSS summary");

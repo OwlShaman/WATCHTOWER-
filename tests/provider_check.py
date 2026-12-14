@@ -39,11 +39,11 @@ def news_check():
             raw=get(feed,2_500_000)
             assert b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper()
             root=ET.fromstring(raw)
-            assert root.tag=="rss" and root.find("channel") is not None,"expected RSS"
+            assert (root.tag=="rss" and root.find("channel") is not None) or root.tag=="{http://www.w3.org/2005/Atom}feed","expected RSS or Atom"
             print("RSS response: "+feed,flush=True)
             successes+=1
             if i in (7,8,9): coverage["digital"]+=1
-            if i in (2,3,10,11,12): coverage["regional"]+=1
+            if i in (2,3,10,11,12,13,14,15,16): coverage["regional"]+=1
         except Exception as exc:
             print("RSS unavailable: "+feed+" "+str(exc),flush=True)
     print(f"News provider availability {successes}/{len(feeds)+1}",flush=True)

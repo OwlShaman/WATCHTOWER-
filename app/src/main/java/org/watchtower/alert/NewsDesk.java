@@ -115,6 +115,12 @@ final class NewsDesk {
         JSONObject providers=news.optJSONObject("providers");
         if(providers!=null)for(Iterator<String> it=providers.keys();it.hasNext();){
             String name=it.next();detail.append("\n").append(name).append("   ").append(providers.optString(name));
+            JSONObject health=news.optJSONObject("providerHealth"),info=health==null?null:health.optJSONObject(name);
+            if(info!=null){
+                String success=info.optString("lastSuccess"),retry=info.optString("retryAt");
+                detail.append("\n   Last received: ").append(success.isEmpty()?"Never":time(success));
+                if(!retry.isEmpty()&&!info.optBoolean("responded"))detail.append(" · retry after ").append(time(retry));
+            }
         }
         sources.setText(detail);
         int[] groups=counts();
@@ -219,7 +225,8 @@ final class NewsDesk {
             if(!excerpt.isEmpty()&&!excerpt.equals(x.optString("title"))){
                 TextView snippet=a.text(excerpt,13,0xffc0d3df);snippet.setMaxLines(2);snippet.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(snippet);
             }
-            card.addView(a.text(agency?x.optString("publicationDay",x.optString("observed"))+"  ›":x.optString("source")+"   /   "+(x.optBoolean("indexed")?"Indexed ":"Published ")+time(x.optString("observed"))+"   ›",12,a.MUTED));
+            card.addView(a.text(agency?x.optString("publicationDay",x.optString("observed"))+"  ›":x.optString("source")+"   /   "+x.optString("observedType",x.optBoolean("indexed")?"Indexed":"Published")+" "+time(x.optString("observed"))+"   ›",12,a.MUTED));
+            if(!agency){JSONArray alternate=x.optJSONArray("alternateReports");if(alternate!=null&&alternate.length()>0)card.addView(a.text(alternate.length()+" matching-headline links · not independent confirmation",11,a.MUTED));}
             card.setOnClickListener(v->a.openIncident(x,agency?cat:NewsIntel.SOURCE,saved));
         }
         if(rows.size()>shown){
