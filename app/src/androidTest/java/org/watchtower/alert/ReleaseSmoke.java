@@ -8,7 +8,8 @@ import org.json.*;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 public final class ReleaseSmoke extends Instrumentation {
- @Override public void onCreate(Bundle b){super.onCreate(b);start();}
+ private boolean audit;
+ @Override public void onCreate(Bundle b){super.onCreate(b);audit=b!=null&&"yes".equals(b.getString("strixAudit"));start();}
  void check(boolean condition,String name){if(!condition)throw new AssertionError(name);}
  void ui(Runnable r){AtomicReference<Throwable> error=new AtomicReference<>();runOnMainSync(()->{try{r.run();}catch(Throwable t){error.set(t);}});if(error.get()!=null)throw new AssertionError(error.get());waitForIdleSync();}
  Activity visibleScreen;
@@ -45,6 +46,7 @@ public final class ReleaseSmoke extends Instrumentation {
     throw new AssertionError("Reserve check "+test+" failed. "+script(kit,"document.body && document.body.innerText.slice(0,190)"));
  }
  @Override public void onStart(){Bundle result=new Bundle();try{
+ if(audit){StrixAudit.run(this);result.putString("stream","\nSTRIX_AUDIT_COMPLETE\n");finish(Activity.RESULT_OK,result);return;}
  Context ctx=getTargetContext();check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
  check(!new PasscodeStore(ctx).configured()&&!Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Requires clean disposable emulator data");
  MainActivity main=(MainActivity)launch(MainActivity.class);

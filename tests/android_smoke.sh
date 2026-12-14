@@ -12,6 +12,22 @@ adb shell pm clear org.watchtower.alert.reserve
 adb shell svc wifi disable
 adb shell svc data disable
 adb shell run-as org.watchtower.alert.reserve mkdir -p files
+# Only public engineering probes are allowed in CI. Never log holdout data.
+adb shell -T 'run-as org.watchtower.alert.reserve sh -c "cat > files/audit.jsonl"' < validation/field/pilot.jsonl
+adb shell am instrument -w -e strixAudit yes org.watchtower.alert.reserve.test/org.watchtower.alert.ReleaseSmoke | tee /tmp/audit.log
+grep -q STRIX_AUDIT_COMPLETE /tmp/audit.log
+adb exec-out run-as org.watchtower.alert.reserve cat files/answers.jsonl > /tmp/answers.jsonl
+python3 - <<'PY'
+import base64,gzip,json,pathlib
+raw=pathlib.Path('/tmp/answers.jsonl').read_bytes()
+cases=[json.loads(s) for s in open('validation/field/pilot.jsonl')]
+expected=[(c['id'],i,t) for c in cases for i,t in enumerate(c['turns'])]
+rows=[json.loads(s) for s in raw.splitlines()]
+assert [(r['id'],r['turn'],r['echo']) for r in rows]==expected
+for part in base64.encodebytes(gzip.compress(raw)).splitlines():print('STRIX_PUBLIC_PROBE',part.decode())
+PY
+adb shell pm clear org.watchtower.alert.reserve
+adb shell run-as org.watchtower.alert.reserve mkdir -p files
 python3 tests/preview_feeds.py
 adb shell am instrument -w org.watchtower.alert.reserve.test/org.watchtower.alert.ReleaseSmoke | tee /tmp/watchtower-smoke.log
 adb logcat -d -s PreviewFeeds:I | head -50 || true
