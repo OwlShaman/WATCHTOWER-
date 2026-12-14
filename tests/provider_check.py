@@ -33,7 +33,8 @@ def news_check():
     fallback=re.search(r'static final String\[\] RSS=\{(.*?)\};',source)
     assert fallback,"RSS configuration"
     feeds=json.loads("["+fallback.group(1)+"]")
-    for feed in feeds:
+    coverage={"digital":0,"regional":0}
+    for i,feed in enumerate(feeds):
         try:
             raw=get(feed,2_500_000)
             assert b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper()
@@ -41,10 +42,15 @@ def news_check():
             assert root.tag=="rss" and root.find("channel") is not None,"expected RSS"
             print("RSS response: "+feed,flush=True)
             successes+=1
+            if i in (7,8,9): coverage["digital"]+=1
+            if i in (2,3,10,11,12): coverage["regional"]+=1
         except Exception as exc:
             print("RSS unavailable: "+feed+" "+str(exc),flush=True)
     print(f"News provider availability {successes}/{len(feeds)+1}",flush=True)
     assert successes>0,"No functioning news provider"
+    print("Dedicated lane availability: "+str(coverage),flush=True)
+    assert coverage["digital"]>0,"No functioning dedicated cyber/technology source"
+    assert coverage["regional"]>0,"No functioning regional news source"
 
 def satellite():
     day=(datetime.datetime.now(datetime.timezone.utc).date()-datetime.timedelta(days=1)).isoformat()

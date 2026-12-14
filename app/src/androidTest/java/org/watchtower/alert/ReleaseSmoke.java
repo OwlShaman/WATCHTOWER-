@@ -97,6 +97,16 @@ public final class ReleaseSmoke extends Instrumentation {
  JSONArray contextNews=NewsIntel.parseRss(urgent,"Fixture publisher",now);
  check(contextNews.length()==1&&contextNews.getJSONObject(0).optInt("readRank")==3,"Read impact from RSS summary");
  check(NewsIntel.parseRss(rss.replace("2026","2022"),"Old",now).length()==0,"Old report rejected");
+ String incidentFeed="<rss version=\"2.0\"><channel><item><title>Airport passenger data stolen</title><link>https://example.org/breach</link><pubDate>Mon, 7 Dec 2026 11:00:00 GMT</pubDate></item></channel></rss>";
+ JSONArray reviewNews=NewsIntel.parseRss(incidentFeed,"Fixture cyber desk",now,true);
+ check(reviewNews.length()==1&&reviewNews.getJSONObject(0).optString("newsCategory").equals("Digital services")&&!reviewNews.getJSONObject(0).optBoolean("notify")&&!reviewNews.getJSONObject(0).has("lat"),"Historical cyber report is not a warning or pin");
+ check(NewsIntel.parseRss(incidentFeed,"Fixture",now,false).length()==0,"Normal live window unchanged");
+ check(NewsIntel.retain(new JSONArray(),reviewNews,now).getJSONObject(0).optBoolean("providerSaved"),"Preserve unexpired report across rolling feed");
+ check(NewsIntel.retain(null,reviewNews,now.plusSeconds(8*86400)).length()==0,"Expire history");
+ JSONArray flood=new JSONArray();for(int i=0;i<75;i++)flood.put(NewsIntel.article("Flooding reported at district "+i,"","https://example.org/flood/"+i,"Fixture",now,false));
+ JSONArray balanced=NewsIntel.merge(java.util.Arrays.asList(flood,reviewNews));
+ boolean foundCyber=false;for(int i=0;i<balanced.length();i++)if(balanced.getJSONObject(i).optString("newsCategory").equals("Digital services"))foundCyber=true;
+ check(foundCyber,"One category cannot crowd out cyber");
  check(NewsIntel.parseRss(rss.replace("https://","http://"),"Link",now).length()==0,"Reject non-HTTPS");
  check(NewsIntel.parseRss(rss.replace("Flooding reported","Shooting stars"),"Headline",now).length()==0,"No meteor headline");
  check(!NewsIntel.validLink("https://site.test@other.org/"),"Reject misleading host");

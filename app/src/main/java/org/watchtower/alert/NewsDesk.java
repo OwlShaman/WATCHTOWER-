@@ -23,6 +23,8 @@ final class NewsDesk {
     static final int[] COLORS={0xff64e7ed,0xffffaa55,0xffff8582,0xffffcf62,0xff64e6b0,0xff67c2ff,0xffb7abff,0xffffa861,0xff6cdaff,0xffff8aab,0xff83edbd};
     static final String[] ICONS={"History","Storms","Safety","Blackout","Health","Transport","People","Factory","Cyber","Conflict","Recalls"};
     static int kind(JSONObject x){return Math.max(0,Arrays.asList(SafetySignals.TOPICS).indexOf(x.optString("newsCategory")));}
+    static boolean matches(JSONObject x,int k){if(kind(x)==k)return true;JSONArray related=x.optJSONArray("relatedTopics");if(related!=null)for(int i=0;i<related.length();i++)if(SafetySignals.TOPICS[k].equals(related.optString(i)))return true;return false;}
+    static boolean review(JSONObject x){try{return Instant.parse(x.getString("observed")).isBefore(Instant.now().minusSeconds(172800));}catch(Exception e){return true;}}
     LinearLayout.LayoutParams flex(){return new LinearLayout.LayoutParams(0,-2,1);}
     NewsDesk(MainActivity host){
         a=host;desk=a.vertical();quick=a.vertical();
@@ -64,7 +66,7 @@ final class NewsDesk {
         lead.setOnClickListener(v->{
             if(rotation.isEmpty()){openAll();return;}
             JSONObject x=rotation.get(index);
-            if(a.usable(x))a.openIncident(x,NewsIntel.SOURCE,old);else a.render();
+            if(a.usable(x))a.openIncident(x,NewsIntel.SOURCE,old||x.optBoolean("providerSaved")||review(x));else a.render();
         });
         rail=a.row();rail.setPadding(0,a.dp(6),0,a.dp(3));quick.addView(rail);
     }
@@ -103,12 +105,13 @@ final class NewsDesk {
         stories.sort(Comparator.comparingInt((JSONObject x)->score(x,now)).thenComparing(x->x.optString("observed")).reversed());
         // Rotate across subjects so a single heavily covered story cannot monopolize Home.
         HashSet<Integer> seen=new HashSet<>();
-        for(JSONObject x:stories)if(seen.add(kind(x)))rotation.add(x);
-        for(JSONObject x:stories)if(!rotation.contains(x))rotation.add(x);
+        for(JSONObject x:stories)if(!review(x)&&seen.add(kind(x)))rotation.add(x);
+        for(JSONObject x:stories)if(!review(x)&&!rotation.contains(x))rotation.add(x);
+        if(rotation.isEmpty())for(JSONObject x:stories)if(seen.add(kind(x)))rotation.add(x);
         if(rotation.isEmpty()||!previous.equals(rotation.get(0).optString("id"))||index>=rotation.size())index=0;
         String state=!show?"News hidden in Settings":old?(news.has("checked")?"Saved reports":!NetMode.online(a)?"Offline · waiting for a connection":NetMode.limited(a)?"Paused on limited connection":news.has("error")?"Feeds unavailable":Engine.prefs(a).getInt("refresh_minutes",1)==0?"Manual refresh selected":"Checking news feeds…"):news.optString("coverage","Limited coverage");
         summary=state+(news.has("checked")?"   ·   "+time(news.optString("checked")):"");
-        StringBuilder detail=new StringBuilder("English-language news. Checks every 15 minutes while active on a normal connection. Android may delay scheduled background checks. Times are local. A keyword match is not verification.\n");
+        StringBuilder detail=new StringBuilder("English-language news. Checks every 15 minutes while active on a normal connection. Android may delay scheduled background checks. Times are local. Dedicated digital/technology and regional feeds supplement general news. Digital, transport, conflict and utilities reports may remain visible for seven days as recent history, not live warnings. Counts can overlap. A keyword match is not verification.\n");
         JSONObject providers=news.optJSONObject("providers");
         if(providers!=null)for(Iterator<String> it=providers.keys();it.hasNext();){
             String name=it.next();detail.append("\n").append(name).append("   ").append(providers.optString(name));
@@ -125,7 +128,7 @@ final class NewsDesk {
     int[] counts(){
         int[] counts=new int[GROUPS.length];
         for(JSONObject x:stories)for(int i=0;i<GROUPS.length;i++)
-            if(kind(x)==GROUPS[i][0]||kind(x)==GROUPS[i][1])counts[i]++;
+            if(matches(x,GROUPS[i][0])||matches(x,GROUPS[i][1]))counts[i]++;
         return counts;
     }
     int group=-1;
@@ -182,7 +185,7 @@ final class NewsDesk {
         position.setText("All intel  ›");
         headline.setText(x==null?summary:x.optString("title"));
         if(x!=null&&!x.optString("mentions").isEmpty())category.setText("MENTIONS "+x.optString("mentions").toUpperCase(Locale.ROOT));
-        byline.setText(x==null?"Automatic safety scan   ·   View sources in Intel":(old?"Saved · ":"")+"Unverified   ·   "+x.optString("source")+"   ·   "+(x.optBoolean("indexed")?"Indexed ":"")+time(x.optString("observed")));
+        byline.setText(x==null?"Automatic safety scan   ·   View sources in Intel":(review(x)?"Recent history · ":old||x.optBoolean("providerSaved")?"Saved · ":"")+"Unverified   ·   "+x.optString("source")+"   ·   "+(x.optBoolean("indexed")?"Indexed ":"")+time(x.optString("observed")));
     }
     void render(){
         list.removeAllViews();
@@ -195,15 +198,15 @@ final class NewsDesk {
         }
         List<JSONObject> rows=new ArrayList<>();
         for(JSONObject x:official?notices:stories){
-            if(!official&&topic!=0&&topic!=kind(x))continue;
-            if(!official&&group>=0&&kind(x)!=GROUPS[group][0]&&kind(x)!=GROUPS[group][1])continue;
+            if(!official&&topic!=0&&!matches(x,topic))continue;
+            if(!official&&group>=0&&!matches(x,GROUPS[group][0])&&!matches(x,GROUPS[group][1]))continue;
             rows.add(x);
         }
         if(latest)rows.sort((x,y)->y.optString("observed").compareTo(x.optString("observed")));
         if(rows.isEmpty())list.addView(a.text("No current reports here. Check source status and local warnings.",14,a.MUTED));
         for(int i=0;i<Math.min(shown,rows.size());i++){
             JSONObject x=rows.get(i);
-            boolean agency=official,saved=agency?x.optBoolean("saved"):old;
+            boolean agency=official,saved=agency?x.optBoolean("saved"):old||x.optBoolean("providerSaved")||review(x);
             String cat=agency?x.optString("agencyName"):x.optString("newsCategory");
             int accent=saved?a.MUTED:COLORS[kind(x)];
             LinearLayout card=a.card(list,accent);

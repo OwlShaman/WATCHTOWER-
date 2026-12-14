@@ -8,15 +8,19 @@ import java.util.*;
 import java.util.concurrent.*;
 final class NewsIntel {
  static final String SOURCE="World news intelligence";
- static final String[] RSS={"https://news.un.org/feed/subscribe/en/news/all/rss.xml","https://www.ungeneva.org/news-media/press-items-list/rss.xml","https://feeds.bbci.co.uk/news/world/rss.xml","https://www.aljazeera.com/xml/rss/all.xml","https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml","https://feeds.npr.org/1003/rss.xml","https://feeds.bbci.co.uk/news/health/rss.xml"};
- static final String[] RSS_NAMES={"UN News","UN Geneva","BBC World","Al Jazeera","OPB","NPR US","BBC Health"};
- static final String QUERY="(earthquake OR wildfire OR flooding OR tsunami OR hurricane OR cyclone OR typhoon OR tornado OR landslide OR \"volcanic eruption\" OR \"power outage\" OR \"chemical spill\" OR \"boil water\" OR \"disease outbreak\" OR \"terrorist attack\" OR \"mass shooting\" OR evacuation OR \"armed conflict\" OR cyberattack OR \"airport closure\" OR famine OR ransomware OR \"active shooter\" OR \"gas leak\" OR \"factory explosion\" OR \"train derailment\" OR \"shelter in place\" OR \"civil unrest\" OR \"water contamination\")";
+ static final String[] RSS={"https://news.un.org/feed/subscribe/en/news/all/rss.xml","https://www.ungeneva.org/news-media/press-items-list/rss.xml","https://feeds.bbci.co.uk/news/world/rss.xml","https://www.aljazeera.com/xml/rss/all.xml","https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml","https://feeds.npr.org/1003/rss.xml","https://feeds.bbci.co.uk/news/health/rss.xml","https://feeds.bbci.co.uk/news/technology/rss.xml","https://www.bleepingcomputer.com/feed/","https://therecord.media/feed/","https://feeds.bbci.co.uk/news/world/europe/rss.xml","https://feeds.bbci.co.uk/news/world/asia/rss.xml","https://feeds.bbci.co.uk/news/business/rss.xml"};
+ static final String[] RSS_NAMES={"UN News","UN Geneva","BBC World","Al Jazeera","OPB","NPR US","BBC Health","BBC Technology","BleepingComputer","The Record","BBC Europe","BBC Asia","BBC Business"};
+ static final String QUERY="(earthquake OR wildfire OR flooding OR tsunami OR hurricane OR cyclone OR typhoon OR tornado OR landslide OR \"volcanic eruption\" OR \"power outage\" OR \"chemical spill\" OR \"boil water\" OR \"disease outbreak\" OR \"terrorist attack\" OR \"mass shooting\" OR evacuation OR \"armed conflict\" OR cyberattack OR \"airport closure\" OR \"flight restrictions\" OR \"drone attack\" OR \"cybersecurity incident\" OR \"data breach\" OR \"military coup\" OR famine OR ransomware OR \"active shooter\" OR \"gas leak\" OR \"factory explosion\" OR \"train derailment\" OR \"shelter in place\" OR \"civil unrest\" OR \"water contamination\")";
  static long retryDelay(String value,long now,int failures){
   long base=Math.min(21600000L,3600000L*(1L<<Math.min(3,Math.max(0,failures-1))));
   if(value!=null){try{long seconds=Long.parseLong(value.trim());if(seconds>0)base=Math.max(base,Math.multiplyExact(seconds,1000L));}catch(Exception ex){try{long until=ZonedDateTime.parse(value,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli();base=Math.max(base,until-now);}catch(Exception ignored){}}}
   return Math.min(base,Long.MAX_VALUE-now);
  }
  static final String CACHE="world_news_cache";
+ static final int MAX_STORIES=160, MAX_PER_TOPIC=20;
+ static final long REVIEW_AGE=7*86400L;
+ static boolean extended(int topic){return topic==5||topic==8||topic==9||topic==3;}
+ static String providerCache(int i){return "intel_provider_v2:"+i;}
  private static FutureTask<Void> active;
  static synchronized Future<?> start(Context ctx){
   if(active!=null&&!active.isDone())return active;
@@ -36,13 +40,13 @@ final class NewsIntel {
   if(!NetMode.bulk(c))return;
   prefs.edit().putLong("news_attempt",now).apply();
   final int total=RSS.length+1;
-  ExecutorService pool=Executors.newFixedThreadPool(5);
+  ExecutorService pool=Executors.newFixedThreadPool(Math.min(total,8));
   List<Callable<JSONArray>> jobs=new ArrayList<>();
   boolean cooling=now<prefs.getLong("gdelt_next",0);
   jobs.add(()->cooling?null:fetch());
   for(int i=0;i<RSS.length;i++){
    final int n=i;
-   jobs.add(()->NetMode.bulk(c)?parseRss(boundedGet(RSS[n]),RSS_NAMES[n],Instant.now()):null);
+   jobs.add(()->NetMode.bulk(c)?parseRss(boundedGet(RSS[n]),RSS_NAMES[n],Instant.now(),true):null);
   }
   // Publish the first provider with results while slower services are still being checked.
   // Synchronization prevents a timed-out worker from overwriting the completed scan.
@@ -60,11 +64,11 @@ final class NewsIntel {
   List<Callable<JSONArray>> streaming=new ArrayList<>();
   for(Callable<JSONArray> job:jobs)streaming.add(()->{JSONArray items=job.call();first.publish(items);return items;});
   List<Future<JSONArray>> replies;
-  try{replies=pool.invokeAll(streaming,18,TimeUnit.SECONDS);}
+  try{replies=pool.invokeAll(streaming,40,TimeUnit.SECONDS);}
   catch(InterruptedException e){Thread.currentThread().interrupt();return;}
   finally{first.close();pool.shutdownNow();}
   List<JSONArray> feeds=new ArrayList<>();
-  JSONObject providers=new JSONObject();
+  JSONObject providers=new JSONObject();int responded=0;
   for(int i=0;i<total;i++){
    String name=i==0?"GDELT":RSS_NAMES[i];
    String status=i==0&&cooling?"Retry pending":"Unavailable";
@@ -78,7 +82,7 @@ final class NewsIntel {
      http=(Engine.HttpFailure)ex.getCause();status="HTTP "+http.code;
     }
    }
-   if(data!=null){feeds.add(data);status="Received · "+data.length()+" matches";}
+   if(data!=null){responded++;JSONArray retained=retain(data,Engine.load(c,providerCache(i)).optJSONArray("items"),Instant.now());feeds.add(retained);Engine.save(c,providerCache(i),new JSONObject().put("items",retained).put("checked",Instant.now().toString()));status="Received · "+data.length()+" current matches";}else{JSONObject prior=Engine.load(c,providerCache(i));JSONArray saved=retain(null,prior.optJSONArray("items"),Instant.now());if(saved.length()>0){for(int j=0;j<saved.length();j++)saved.getJSONObject(j).put("providerSaved",true);feeds.add(saved);status+=" · "+saved.length()+" saved";}}
    if(i==0&&!cooling){
     int failures=data==null?Math.min(10,prefs.getInt("gdelt_failures",0)+1):0;
     long delay=failures==0?900000L:retryDelay(http==null?null:http.retryAfter,now,failures);
@@ -87,13 +91,14 @@ final class NewsIntel {
    providers.put(name,status);
   }
   JSONObject result;
-  if(!feeds.isEmpty()){
+  if(responded>0){
    result=new JSONObject().put("items",merge(feeds)).put("checked",Instant.now().toString());
   }else{
    result=cache.has("items")?cache:new JSONObject().put("items",new JSONArray());
+   if(!feeds.isEmpty())result.put("items",merge(feeds));
    result.put("error","No news feed responded. Showing saved reports.");
   }
-  result.put("coverage",feeds.size()+"/"+total+" feeds received").put("providers",providers)
+  result.put("coverage",responded+"/"+total+" feeds received").put("providers",providers)
         .put("gdeltStatus",providers.optString("GDELT")).put("attempted",Instant.now().toString());
   Engine.save(c,CACHE,result);
  }
@@ -101,7 +106,7 @@ final class NewsIntel {
  static JSONArray merge(List<JSONArray> feeds)throws JSONException {
   ArrayList<JSONObject> rows=new ArrayList<>();
   for(JSONArray feed:feeds)for(int i=0;i<feed.length();i++)rows.add(feed.getJSONObject(i));
-  rows.sort(Comparator.comparing((JSONObject x)->x.optBoolean("indexed")));
+  rows.sort(Comparator.comparing((JSONObject x)->x.optBoolean("providerSaved")).thenComparing(x->x.optBoolean("indexed")));
   HashSet<String> titles=new HashSet<>(),links=new HashSet<>();
   ArrayList<JSONObject> unique=new ArrayList<>();
   for(JSONObject x:rows){
@@ -113,8 +118,25 @@ final class NewsIntel {
   unique.sort(Comparator.comparingInt((JSONObject x)->x.optInt("readRank"))
       .thenComparing(x->x.optString("observed")).reversed());
   JSONArray out=new JSONArray();
-  for(JSONObject x:unique){if(out.length()>=60)break;out.put(x);}
+  // Reserve space for every topic before filling remaining slots from the ranked list.
+  int[] counts=new int[SafetySignals.TOPICS.length];
+  HashSet<String> added=new HashSet<>();
+  for(JSONObject x:unique){int k=Arrays.asList(SafetySignals.TOPICS).indexOf(x.optString("newsCategory"));if(k<1||counts[k]>=12||out.length()>=MAX_STORIES)continue;out.put(x);counts[k]++;added.add(x.optString("id"));}
+  for(JSONObject x:unique){if(out.length()>=MAX_STORIES)break;int k=Arrays.asList(SafetySignals.TOPICS).indexOf(x.optString("newsCategory"));if(k<1||counts[k]>=MAX_PER_TOPIC||!added.add(x.optString("id")))continue;out.put(x);counts[k]++;}
   return out;
+ }
+ // Keep unexpired prior reports even when a publisher rotates its front page.
+ static JSONArray retain(JSONArray fresh,JSONArray previous,Instant now)throws JSONException{
+  JSONArray rows=new JSONArray();HashSet<String> ids=new HashSet<>();
+  for(JSONArray list:new JSONArray[]{fresh,previous})if(list!=null)for(int i=0;i<list.length();i++){
+    JSONObject old=list.optJSONObject(i);if(old==null)continue;
+    try{if(!Instant.parse(old.getString("expiry")).isAfter(now))continue;}catch(Exception ex){continue;}
+    if(!ids.add(old.optString("id")))continue;
+    JSONObject row=new JSONObject(old.toString());row.remove("providerSaved");
+    if(list==previous)row.put("providerSaved",true);
+    rows.put(row);
+  }
+  return merge(Collections.singletonList(rows));
  }
  static String boundedGet(String url)throws Exception{
   Integer old=Engine.LIMIT.get();
@@ -136,9 +158,11 @@ final class NewsIntel {
     .put("observedType",indexed?"Indexed by GDELT":"Published")
     .put("sourceUrl",link).put("newsCategory",category).put("mediaReport",true)
     .put("excerpt",plain(summary,320)).put("match",signal.match).put("fromSummary",signal.fromSummary)
-    .put("background",signal.reason.equals("Background")).put("reason",signal.reason).put("readRank",signal.rank);
+    .put("background",signal.reason.equals("Background")).put("reason",signal.reason).put("readRank",signal.rank)
+    .put("relatedTopics",new JSONArray(SafetySignals.additional(title,summary,category).keySet()));
  }
- static JSONArray parseRss(String xml,String publisher,Instant now)throws Exception{
+ static JSONArray parseRss(String xml,String publisher,Instant now)throws Exception{return parseRss(xml,publisher,now,false);}
+ static JSONArray parseRss(String xml,String publisher,Instant now,boolean review)throws Exception{
   xml=xml.replaceFirst("^\ufeff","").trim();
   if(xml.toUpperCase(Locale.ROOT).contains("<!DOCTYPE")||xml.toUpperCase(Locale.ROOT).contains("<!ENTITY"))throw new java.io.IOException("Unsafe feed");
   org.xmlpull.v1.XmlPullParser p=android.util.Xml.newPullParser();
@@ -163,10 +187,10 @@ final class NewsIntel {
     Instant when;
     try{when=ZonedDateTime.parse(date,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();}
     catch(Exception ex){try{when=Instant.parse(date);}catch(Exception ignored){continue;}}
-    if(when.isBefore(now.minusSeconds(172800))||when.isAfter(now.plusSeconds(600)))continue;
+    if(when.isBefore(now.minusSeconds(review?REVIEW_AGE:172800))||when.isAfter(now.plusSeconds(600)))continue;
     JSONObject row=article(title,summary,url,publisher,when,false);
-    if(row!=null)out.put(row);
-    if(out.length()>=60)break;
+    if(row!=null){int topic=Arrays.asList(SafetySignals.TOPICS).indexOf(row.optString("newsCategory"));if(review&&extended(topic)){row.put("expiry",when.plusSeconds(REVIEW_AGE).toString());}else if(when.isBefore(now.minusSeconds(172800)))continue;out.put(row);}
+    if(out.length()>=160)break;
    }
   }
   if(!channel)throw new java.io.IOException("Unexpected RSS document");

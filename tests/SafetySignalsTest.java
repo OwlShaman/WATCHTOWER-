@@ -54,6 +54,15 @@ public final class SafetySignalsTest {
         if(!links.containsKey("Health")||!links.containsKey("Transport")||links.containsKey("Industrial"))throw new AssertionError("Missing cascading impacts");
         expect("Volunteers give food to displaced families","Families have been forced to flee",6,0);
         expect("How refugees rebuilt their lives in 2021","",6,0);
+        // Previously unseen editorial phrasing, not hardcoded incident names.
+        expect("Four airports halt flights amid drone threats","",5,2);
+        expect("Air traffic suspended after drone strikes","",5,2);
+        expect("Flight restrictions lifted at two airports","",5,0);
+        expect("Passenger data stolen after unauthorized access","",8,2);
+        expect("Airport operator reports cybersecurity incident","",8,1);
+        expect("Military coup reported","",9,1);
+        expect("Basketball shooting percentage improves","",0,0);
+        if(!SafetySignals.additional("Airports halt flights amid drone threats","","Transport").containsKey("Conflict"))throw new AssertionError("Cross-topic conflict context");
         System.out.println("SafetySignalsTest passed");
     }
 }
