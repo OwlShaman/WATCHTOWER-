@@ -28,6 +28,7 @@ node tests/family_dialogues.cjs
 node tests/phase2/replay.cjs
 node tests/evolving.cjs
 python3 tests/resources.py
+python3 tests/strix_multimodal.py --self-test
 python3 tests/release_gate.py --self-test
 
 python3 audit/field/test_trial.py
