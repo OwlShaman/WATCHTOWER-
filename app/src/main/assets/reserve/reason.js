@@ -202,7 +202,7 @@ function decideScenario(q,opt,h){
  fire=st.indoorFire||/evacuat\w* order|(?:ordered|told) to evacuate|wildfire|forest fire|brush fire|(?:apartment|home|house) (is )?(burning|on fire)|building (is )?on fire|smoke alarm|smoke (?:is )?(?:in|inside|filling|fills) (?:my |our |a |the )?(?:home|house|apartment|building|room)/.test(t),
  lightning=/lightning|thunder/.test(t),
  co=/co detector|carbon monoxide|co alarm|(?:garage|indoors|basement|inside|tent).{0,35}generator|generator.{0,45}(garage|apartment|porch|tent|basement|inside|indoors)|fumes (inside|indoors)|(?:grill|charcoal|camp stove).{0,26}(?:indoors|inside|tent|garage)/.test(t),
- lost=/\blost\b(?! (power|electricity|my phone|water))|stranded|cant find (my|our) way/.test(navigation.replace(/\b(?:not|never|arent|isnt|no longer) (?:lost|stranded)\b/g,'')),
+ lost=/\b(?:no (?:idea|clue) where (?:we are|i am|the trail|the trailhead)|(?:cant|cannot|unable to) (?:find|locate) (?:the |our |my )?(?:trail|path|trailhead)|(?:lost|lose) (?:the |our )?trail)\b/.test(navigation)||/\blost\b(?! (power|electricity|my phone|water))|stranded|cant find (my|our) way/.test(navigation.replace(/\b(?:not|never|arent|isnt|no longer) (?:lost|stranded)\b/g,'')),
  noBreath=st.breath,
  coughing=/chok\w+|food stuck (in |down )?(the |his |my |her )?throat|cant cry/.test(t.replace(/\b(?:not|no|never|isnt|no longer) (?:choking|choked)\b/g,'')),
  blood=/bleed\w*|blood (wont stop|pouring|spurting)|deep cut|gash|cut (?:his|her|their|my) (?:leg|arm|hand|finger)/.test(t.replace(/\b(?:no|not|isnt|without|no 1 is|no one is|no longer) (?:any )?(?:bleeding|blood)\b/g,"")),
@@ -375,7 +375,7 @@ function askLocal(s){
  const prior=chatRows(),turns=[...prior,...(currentQuery?[currentNote()]:[])];
  let r=scenario(s,{...mergedConditions(prior,context),turns}),box=$('#guideResults');
  if(r.mode==='coverage'){
-    box.innerHTML='<section class="panel"><h2>'+r.days+' full days</h2><p>'+esc(r.volume)+' usable US gallons divided by '+esc(r.rate)+' gallons per day for the whole group. Partial days are excluded.</p><p>Estimate only. Recheck the amount after any loss. This is not an individual drinking recommendation.</p></section>'+citations(['water']);
+    box.innerHTML='<section class="panel"><h2>'+r.days+' full days</h2>'+(r.goal?'<p>'+esc(r.goal)+'</p>':'')+'<p>'+esc(r.volume)+' usable US gallons divided by '+esc(r.rate)+' gallons per day for the whole group. Partial days are excluded.</p><p>Estimate only. Recheck the amount after any loss. This is not an individual drinking recommendation.</p></section>'+citations(['water']);
     return true
  }
  if(r.mode==='lookup')return false;

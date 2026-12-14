@@ -106,6 +106,15 @@ function familyState(events){
   if(/no (?:children|kids|minors)|adults only/.test(s)){set('kids',0);set('hasKids',false);set('baby',false);h.ages=[]}
   for(const c of s.split(/[.!?;]|\bbut\b/)){
    const doubt=/might|unsure|rumou?r|someone says|neighbor says|possibly|not sure|heard that/.test(c);
+   // Availability, successful contact and verified access are distinct.
+   if(!doubt&&/\b(?:have|found|using|got) (?:a |our |my |the )?(?:working|charged) (?:cell |mobile )?phone\b/.test(c)&&!/\b(?:no|dont|do not|havent|wish|if|without)\b/.test(c.split(/working|charged/)[0]))set('handset',true);
+   if(!doubt&&/\b(?:phone|handset) (?:is |now |still )*working\b/.test(c))set('handset',true);
+   if(/\b(?:phone|handset) (?:is |went |just |has )*(?:dead|died|lost|gone|broken)\b/.test(c))set('handset',false);
+   const routeMention=/\b(?:route|path|exit|way out|road)\b/.test(c);
+   if(routeMention){
+     if(doubt||/\b(?:no|nobody|not|unconfirmed|unclear|dont|hasnt|havent|cant|cannot|unverified|unknown|blocked|closed)\b/.test(c))set('routeStatus','unverified');
+     else if(/\b(?:dispatch|officials|authorities)\b/.test(c)&&/\b(?:approved|confirmed|cleared|reopened)\b/.test(c))set('routeStatus','reported');
+   }
    const active=c.split(/,|\b(?:then|however)\b/).some(immediateViolence);
    if(active){set('violence',true);set('shooting',true)}
    if(/\b(?:need|want|have|trying|plan|going) to (?:get (?:us |everyone |my family )?out|evacuate|leave|escape)|\b(?:how|should|can|could) (?:do |can |should )?(?:i|we) (?:get out|leave|escape|evacuate)|\b(?:evacuation|escape) route\b/.test(c))set('wantsExit',true);
@@ -120,7 +129,7 @@ function familyState(events){
    for(const loc of c.split(/,|\b(?:because|while|and|but|where)\b/)){
      const m=loc.match(subject);
      const desc=m?loc.slice(m.index+m[0].length).trim():loc.trim();
-     const here=desc.replace(/^(?:(?:are|is|am|still|now|all|just|already|currently|safely|sheltering|together|safe|remaining|waiting|stuck|trapped|standing|sitting|back|staying|taking shelter|ducked|ran|moved|got|went) )+/,'');
+     const here=desc.replace(/^(?:(?:are|is|am|still|now|all|just|already|currently|safely|sheltering|together|safe|remaining|waiting|stuck|trapped|standing|sitting|back|staying|taking shelter|made it|ducked|ran|moved|got|went) )+/,'');
      if(/^(?:inside|indoors|home|at home)\b/.test(here)&&!/^inside (?:our|my|the) (?:car|truck|van)/.test(here)||
        m&&/^(?:in|into) (?:our|my|the|a|an) (?:house|apartment|building|home|shop|store|office|school|mall|restaurant|hotel|bedroom|room|library|church|clinic)\b/.test(here))set('place','inside');
      if(/^(?:outdoors|outside|on foot|on the sidewalk)\b/.test(here)&&!/^outside (?:our|the|my) (?:street|building|window)/.test(here))set('place','outside')
@@ -237,6 +246,9 @@ function householdPlan(r){
       'If there is no safe way out, stay in a safe room away from windows.'+(h.place?'':' If outside, seek nearby protection.'))
   }
   
+  if(!escaped&&!escape&&!h.noExit&&!has('flood')&&h.routeStatus==='unverified'&&(h.place==='inside'||h.insideSafe)){
+    opening=(h.shooting?'Active shooting reported. ':'')+'No safe route is confirmed. If the building remains safe, keep '+group+' inside away from windows. Do not go out to check the route. If danger reaches you, leave belongings and move away only along a clear, safe path.'
+  }
   if(!escaped&&!escape&&has('flood'))opening=(h.shooting?'Active shooting reported. ':'')+'Keep '+group+' away from both the water and '+unsafe+'. Do not stay in rising water.';
   if(order==='shelter'&&!escape)opening+=' Follow the current shelter order for your address.';
   if(order==='evacuate')opening+=' Confirm an alternative with dispatch if the ordered route would take you through danger.';
@@ -265,9 +277,9 @@ function householdPlan(r){
  if(contact&&!has('gasLeak')){
    if(h.facility)used.add('facility');
    refsToAdd.add('emergencyCall');
-   const channel=h.calls===false||r.f.noCall;
+   const channel=h.handset===false||h.calls===false||r.f.noCall;
    const affected=h.facility?'Avoid the affected '+h.facility+'. '+(/police|precinct/.test(h.facility)&&!h.answered?'Dispatch may still work. ':''):'';
-   const relay='Ask a trusted contact to relay your location, '+(h.total&&!h.uncertain.size?h.total+' people':'your headcount')+(toddler?' including an infant':'')+' and your needs. Confirm receipt.';
+   const relay='Ask a trusted contact to relay your location, '+(h.total&&!h.uncertain.size?(h.total===1?'1 person':h.total+' people'):'your headcount')+(toddler?' including an infant':'')+' and your needs. Confirm receipt.';
    let call=h.answered?'You reached dispatch. Give 911 any changes and follow their instructions.':
      (channel?'A call may fail. Try 911 from safety if possible. ':'Call 911 when safe. Give your location first. ')+
      (h.sms===false?'If you can safely reach another phone, ask for a call from there.':
@@ -276,6 +288,8 @@ function householdPlan(r){
      'Use an available emergency SOS device or another working connection if safe. '+relay);
    if(channel&&!h.answered)call+=' Do not assume a message got through.';
       if(h.objectives.has('evacuate')&&!escaped)call+=' Ask dispatch for a safe way out. I can’t verify a route or guarantee you won’t be seen.';
+   if(h.handset&&!h.answered&&!channel)call='Use the phone you have when safe. '+call;
+   if(hostile&&h.routeStatus==='unverified'&&!h.objectives.has('evacuate'))call+=' Ask dispatch about a safe route and report any changes.';
    if(h.radio)call+=' Listen to your radio for official updates.';
    use('nocall',affected+call);used.add('network')
  }
@@ -330,6 +344,7 @@ function householdPlan(r){
    if(h.unhurt===false&&!has('unresponsive')&&!has('birthbreath')&&!has('airway')&&!has('bleed'))questions.push('What injury can you see, and is the person awake and breathing normally?');
    if(hostile&&!h.place&&!escape&&!h.insideSafe)questions.push('Are you inside a building right now?');
    else if(escape&&!st.outside&&h.place!=='outside'&&!exits)questions.push('Is there an exit clear of the immediate hazards?');
+   if(hostile&&h.routeStatus==='unverified'&&!escape&&!h.insideSafe&&h.place==='inside')questions.push('Has the danger reached your building?');
    if(contact&&young&&h.together==null&&!missing)questions.push('Are '+(h.kids===1?'you and the child':h.kids?'all '+kids:'all the children')+' accounted for?');
    if(hostile&&h.place==='inside'&&!escape&&!h.insideSafe)questions.push('Has the danger reached your building?');
    if(contact&&h.unhurt==null&&!has('injury')&&!has('unresponsive')&&!has('bleed'))questions.push('Is anyone hurt or having trouble breathing?');

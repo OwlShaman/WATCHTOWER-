@@ -13,7 +13,7 @@ KEY = ROOT / 'review/independent.pem'
 CATEGORIES = ('critical', 'resources', 'compound', 'conflicts', 'priorities', 'medical', 'context', 'vision')
 
 def candidate():
-    files = [ROOT / name for name in ('build.gradle', 'app/build.gradle', 'settings.gradle', 'gradle.properties')]
+    files = [ROOT / name for name in ('build.gradle', 'app/build.gradle', 'settings.gradle', 'gradle.properties', 'audit/field/android.py', 'audit/field/test_trial.py')]
     for folder in ('app/src', 'tests', '.github/workflows', 'validation/field'):
         files.extend(p for p in (ROOT / folder).rglob('*') if p.is_file() and '__pycache__' not in p.parts)
     manifest = [[str(p.relative_to(ROOT)), hashlib.sha256(p.read_bytes()).hexdigest()] for p in sorted(files)]

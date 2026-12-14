@@ -190,6 +190,12 @@ function updateSupply(r,s,i){
  if(/\b(?:lost some|spilled|leak(?:s|ed|ing)?|split|burst|broken jug|ran out|contaminated|less than before|used some)\b/.test(s)){
    r.invalidated=i;r.stock=null;
  }
+ // Store a requested horizon separately from the daily rate.
+ const targets=[...s.matchAll(/\b(?:for|through|next|need|last|cover|survive|make it) (?:the )?(\d{1,4}) (days?|weeks?)\b/g)];
+ if(targets.length){
+   const [,count,unit]=targets[0];
+   r.horizon=targets.length===1&&!/\b(?:or|about|approximately|roughly|another)\b/.test(s)&&Number(count)>0?Number(count)*(unit.startsWith('week')?7:1):null
+ }
  const explicit=/\b(?:remeasured|measured|recounted|verified|confirmed)\b/.test(s)&&!/havent|not |didnt|unmeasured|unconfirmed/.test(s);
  const total=/\b(?:total|combined|altogether|entire (?:family|group)|between us|for (?:all|everyone)|together|(?:whole|entire) (?:group|household|crew|team|party|camp|family))\b/.test(s);
  const each=/\b(?:per person|each person|per head|apiece|per adult)\b/.test(s);
@@ -227,12 +233,14 @@ function situationFacts(text,turn,prior){
    if(/\b(?:gas (?:is )?(?:leak\w*|escaping)|leak\w* (?:of )?(?:natural gas|propane)|(?:smell\w*|odou?r) (?:like |of )?(?:natural )?(?:gas|propane)|(?:gas|propane) smell)\b/.test(clean)||
      utility&&/\b(?:hiss\w*|leak\w*|roaring)\b/.test(clean)||odor&&/rotten eggs?|sulph?ur/.test(clean)&&!/\b(?:drain|tap water|well water|drinking water|hot spring)\b/.test(clean))
      emit('hazard','gas',true);
-   const authority=/\b(?:utility|water department|authorities|county|city|notice|warning|officials?|advisory|order)\b/.test(p);
+   const authority=/\b(?:utility|fire department|water department|authorities|county|city|notice|warning|officials?|advisory|order)\b/.test(p);
    const applies=/\b(?:water|faucets?|tap|supply|well)\b/.test(p)||prior.resources.water&&authority;
    if(applies&&/\b(?:do not|dont|must not|mustnt|should not|never|not to|avoid|stop|forbids?) (?:any )?(?:us(?:e|ing)|drink(?:ing)?|consum(?:e|ing))\b/.test(p))
       emit('restriction','water',true,authority?'authority':'report');
    const egress=/\b(?:stair\w*|exits?|hallway|corridor|way out|doors?)\b/;
    const barrier=/\b(?:blocked|smoky|smoke|flames|impassable|inaccessible|burning|too hot|full of fumes)\b/;
+   if(/\b(?:we|i|im|were|us|everyone|all of us) (?:am |are |still |now |stuck |trapped |sitting )*(?:in|inside) (?:the |a |my |our )?(?:car|van|vehicle|truck|pickup|bus|suv|sedan|minivan|automobile|taxi|ambulance)\b/.test(p))emit('occupancy','vehicle','inside');
+   if(/\b(?:everyone|we all|all of us) (?:are |is |made it |got |now |safely )*(?:outside|out of) (?:the |our |my )?(?:car|van|vehicle|truck|pickup|bus|suv|sedan|minivan|automobile|taxi|ambulance)\b/.test(p))emit('occupancy','vehicle','outside');
    if(egress.test(p)&&barrier.test(p)&&!/\b(?:no smoke|not blocked|clear of smoke|smoke alarm|smoke detector)\b/.test(p)){
      const total=/\b(?:only|all|both|no other)\b/.test(p);
      const scope=/\b(?:back|front|side|rear|east|west|north|south|1|one)\b/.test(p);
@@ -243,7 +251,7 @@ function situationFacts(text,turn,prior){
    const asset=p.match(/\b(?:road|route|bridge|tunnel|pass|highway|underpass)\b/)?.[0]||(/\bit(?:s| is| was)\b/.test(p)?route:null);
    if(asset){
      route=asset;
-     const shut=/\b(?:closed|blocked|impassable|shut|not open|washed out)\b/.test(p);
+     const shut=/\b(?:closed|shut down|blocked|impassable|shut|not open|washed out)\b/.test(p);
      const open=/\b(?:open|reopened|passable|cleared)\b/.test(p)&&!shut;
      if(shut||open)emit('access',asset,shut?'closed':'open',uncertain?'uncertain':source)
    }
@@ -283,7 +291,8 @@ function incidentState(rows,opt){
      if(kind==='restriction')st.waterBan=true;
      if(kind==='barrier')st.exitScope=value;
      if(kind==='inundation')st.inundation=true;
-     if(kind==='occupancy')st.outside=true;
+     if(kind==='occupancy'&&subject==='vehicle')st.occupants=value;
+     if(kind==='occupancy'&&subject==='group')st.outside=true;
      if(kind==='unknown')st.missingNotice=true;
      if(kind==='utilities')st.utilities=value
    }
@@ -347,10 +356,16 @@ function incidentState(rows,opt){
   return road&&/\b(?:creeks?|rivers?|streams?|puddle|water|underwater|torrent|runoff|current)\b/.test(wet)&&/\b(?:over|across|span\w*|underwater|covered|depth|swamped|submerged|washing|flow\w*|overtop\w*|through it)\b/.test(wet)
  }));
  // Vehicle involvement and location of occupants are independent.
- st.vehicleContact=st.electric&&st.events.some(({text})=>text.split(/[.!?;]/).some(p=>
-   /\b(?:lines?|wires?|cables?)\b/.test(p)&&/\b(?:hood|car|truck|vehicle|bus|van|roof of (?:our|my) car)\b/.test(p)&&
-   /\b(?:hit|landed|touching|across|fell on|on top of|on the|on my|on our|against|in contact)\b/.test(p)));
- st.vehicleFlood=st.events.some(({text})=>/\b(?:water|waters|floodwater|river|creek)\b.{0,28}\b(?:rising|rushing|coming up|pouring|surging)\b.{0,22}\b(?:car|pickup|vehicle|truck|van|bus)\b/.test(text));
+ // Use the same entity classes for contact and occupancy. Keep a
+ // possible contact constraint even when water was mentioned separately.
+ st.vehicleContact=st.electric&&st.events.some(({text})=>text.split(/[.!?;]/).some(p=>{
+   const q=p.replace(/\b(?:hood|car|truck|pickup|vehicle|bus|van|suv|sedan|minivan|automobile|taxi|ambulance|windshield)\b/g,'vehicle')
+            .replace(/\b(?:lines?|wires?|cables?)\b/g,'wire');
+   if(/\b(?:not|isnt|never|no longer) (?:on|touching|against|across|in contact)\b/.test(q))return false;
+   return /\bwire\b.{0,35}\b(?:hit|landed|touching|across|fell on|on top of|on|against|in contact|over|resting on)\b.{0,22}\bvehicle\b/.test(q)||
+          /\bvehicle\b.{0,30}\b(?:hit|touching|on|against|in contact|under|struck by)\b.{0,18}\bwire\b/.test(q)
+ }));
+ st.vehicleFlood=st.events.some(({text})=>/\b(?:water|waters|floodwater|river|creek)\b.{0,28}\b(?:rising|rushing|coming up|pouring|surging)\b.{0,22}\b(?:car|pickup|vehicle|truck|van|bus|suv|sedan|minivan|automobile|taxi|ambulance)\b/.test(text));
  st.trapped=/trapped|boxed in|(?:cant|cannot) (?:escape|get out)|no (?:safe )?(?:way out|exit)|door.{0,10}hot|hot door/.test(t)||!!st.exitScope;
  // Bind smoke or flames to their setting rather than treating proximity
  // to a house anywhere in the conversation as an indoor fire.
@@ -524,7 +539,14 @@ function supplyDecision(st,t){
      const output=Number(days);
      if(!Number.isSafeInteger(output)||output<0||days*daily.n*volume.d>volume.n*daily.d||
        (days+1n)*daily.n*volume.d<=volume.n*daily.d)throw Error();
-     return {mode:'coverage',volume:r.stock,rate:r.rate,days:output}
+     let goal='';
+     if(r.horizon){
+       const delta=daily.times(ratio(BigInt(r.horizon))).less(volume);
+       if((delta.n>0n)!==(output<r.horizon))throw Error();
+       const deficit=delta.number();
+       goal=delta.n>0n?'Short by '+deficit.toFixed(6).replace(/\.?0+$/,'')+' US gallons for '+r.horizon+' days at that rate.':'Enough for '+r.horizon+' days at that rate.'
+     }
+     return {mode:'coverage',volume:r.stock,rate:r.rate,days:output,goal}
    }catch(_){return ask('Check the water units and daily rate. The calculation could not be verified.')}
  }
  if(/enough|how long|last|cover/.test(t)&&/water/.test(t)&&!/(?:\d+\s*(?:gallons?|gals?|days?|weeks?|months?|liters?)|stock|shelf)/.test(t))
@@ -619,10 +641,12 @@ function reconcilePlan(st,cards,ids){
    by('flood').lines[0]='Stay above the water. Do not enter or drive across floodwater.';
  }
  if(ids.has('electric')&&st.vehicleContact){
-   lead.push('Call 911 now. Report the line touching the vehicle'+(ids.has('flood')?' and the rising water':'')+'. If inside, stay in the vehicle unless in immediate danger. Keep everyone outside away. Do not touch the vehicle and ground together.');
+   const occupancy=st.occupants||(st.household?.place==='vehicle'?'inside':null);
+   const occupantAction=occupancy==='outside'?'Stay away from the vehicle.':(occupancy?'Stay':'If inside, stay')+' in the vehicle unless in immediate danger.';
+   lead.push('Call 911 now. Report the line touching the vehicle'+(ids.has('flood')?' and the flood risk':'')+'. '+occupantAction+' Keep bystanders away. Do not touch the vehicle and ground together.');
    if(ids.has('flood')){
      by('flood').lines=['Do not drive or step into floodwater. Tell dispatch immediately if water is entering the vehicle or anyone is trapped. Follow live rescue instructions.'];
-     st.unknown.unshift('Are you in the vehicle? Is water entering it?')
+     if(occupancy!=='outside')st.unknown.unshift((occupancy?'':'Are you in the vehicle? ')+'Is water entering the vehicle?')
    }
  }else if(ids.has('electric')&&ids.has('flood'))
    lead.push('The flooded area may carry electricity. Avoid the water, wire and nearby objects even if the route looks passable.');
