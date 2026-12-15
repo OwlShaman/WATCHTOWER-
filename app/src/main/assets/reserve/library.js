@@ -83,12 +83,17 @@ let pendingKey='',replyTo='',earlier=[],draft='',lastQuestion='',currentTime=nul
 function chatRows(){return [...observations,...earlier]}
 function currentNote(){return {text:currentQuery,replyTo,time:currentTime??Date.now(),conditions:cleanConditions(context)}}
 function resetChat(){replyTo=pendingKey='';earlier=[];draft='';lastQuestion='';currentTime=null}
-let advancedPilot=false;
-function enableAdvancedPilot(){advancedPilot=true;if(page==='ask')draw()}
-function advancedResult(ticket,photoTicket,ok,answer){
- if(ticket!==askSequence||photoTicket!==imageTicket||page!=='ask')return;
+let advancedPilot=false,advancedInstalled=false,advancedSequence=0,advancedTurn=null;
+function enableAdvancedPilot(installed){advancedPilot=true;advancedInstalled=installed===true;if(page==='ask')draw()}
+function advancedCurrent(){return advancedTurn&&advancedTurn.time===currentTime&&advancedTurn.photo===imageTicket&&advancedTurn.question===currentQuery}
+function renderAdvancedResult(){
  const panel=$('#advancedResponse');if(!panel)return;
- panel.textContent=(ok?'Experimental model response — verify independently.\n\n':'')+answer;
+ panel.textContent=advancedCurrent()?advancedTurn.answer:'';
+}
+function advancedResult(ticket,photoTicket,ok,answer){
+ if(!advancedCurrent()||ticket!==advancedTurn.ticket||photoTicket!==imageTicket)return;
+ advancedTurn.answer=(ok?'STRIX Advanced · generated locally — verify independently.\n\n':'Advanced runtime error ·\n\n')+answer;
+ if(page==='ask')renderAdvancedResult();
 }
 // Ordinary knowledge questions need not contain a camping keyword. Keep
 // deterministic emergency and resource decisions separate from generated advice.
@@ -101,25 +106,28 @@ function advancedRestriction(mode,text){
  return '';
 }
 actions.advanced=()=>{
- if(!advancedPilot||!native)return;
+ if(!advancedPilot||!native||!advancedInstalled)return;
+ if(draft.trim()){actions.best();return}
  const q=currentQuery||chatRows().at(-1)?.text||'';
- if(!q||draft.trim())return toast('Send your question first.');
+ if(!q)return;
+ if(advancedCurrent())return;
  const rows=chatRows(),text=joined(currentQuery,rows);
  const r=scenario(text,{...mergedConditions(rows,context),turns:[...rows,...(currentQuery?[currentNote()]:[])]});
  const restriction=advancedRestriction(r.mode,text);
- if(restriction)return toast(restriction);
+ if(restriction)return;
  const reference=searchGuides(text).filter(b=>b.category!=='First aid').slice(0,2)
    .map(b=>b.label+' ('+b.agency+'): '+b.urgent+' '+b.steps.join(' ')).join('\n').slice(0,2500);
  const promptText='User-reported context (not verified):\n'+text.slice(0,1800)+
    '\nCurrent question: '+q.slice(0,2000)+'\nOptional reference (verify relevance):\n'+reference;
- const payload={ticket:++askSequence,photoTicket:imageTicket,q:promptText};
+ const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText};
  if(siteImage){
    const canvas=document.createElement('canvas'),scale=Math.min(1,768/Math.max(siteImage.width,siteImage.height));
    canvas.width=Math.max(1,Math.round(siteImage.width*scale));canvas.height=Math.max(1,Math.round(siteImage.height*scale));
    canvas.getContext('2d').drawImage(siteImage,0,0,canvas.width,canvas.height);
    payload.data=canvas.toDataURL('image/jpeg',.87).split(',')[1];
  }
- $('#advancedResponse').textContent='Processing on this device…';
+ advancedTurn={ticket:payload.ticket,time:currentTime,photo:imageTicket,question:currentQuery,answer:'STRIX Advanced · processing on this device…'};
+ renderAdvancedResult();
  prompt('kit:advanced',JSON.stringify(payload));
 };
 function chatUI(){
@@ -138,8 +146,9 @@ function chatUI(){
    '<small>US emergency? Call 911 when safe. I can’t send help. Offline preview. STRIX cannot diagnose or replace professional medical advice.</small></div>';
  return '<div class="chatShell">'+(active?history+'<div class="yourTurn">'+esc(recent)+'</div>'+
     '<div class="replyLabel"><i></i>STRIX <span>· Offline</span></div>':intro)+(siteImage?'<canvas id="askPhotoPreview" aria-label="Attached photo" style="max-width:100%;max-height:160px;object-fit:contain;border-radius:8px"></canvas><small>Photo stays in this chat on your device.</small>':'')+
+    (advancedPilot&&advancedInstalled&&active?'<section class="panel"><p id="advancedResponse" style="white-space:pre-wrap" aria-live="polite"></p></section>':'')+
     '<div class="stack" id="guideResults" aria-live="polite"></div><div id="similar"></div>'+
-    (advancedPilot?'<section class="panel"><h3>Advanced · experimental local model</h3><small>Download once directly into WATCHTOWER (3.65 GB). No separate model file is required. Ask general preparedness, equipment, outdoor skills and photo questions. Emergency guidance and calculations stay separate.</small><div class="row">'+btn('open','Download Advanced','primary','advancedDownload')+btn('open','Remove model','tiny','advancedRemove')+(active?btn('advanced','Advanced preview','tiny'):'')+'</div><p id="advancedResponse" style="white-space:pre-wrap" aria-live="polite"></p></section>':'')+tools+
+    (advancedPilot?'<details class="panel"><summary>STRIX Advanced · '+(advancedInstalled?'Model installed':'Not installed')+'</summary><small>'+(advancedInstalled?'Ordinary questions use the local AI automatically. Emergency guidance and calculations stay separate.':'Download the model once (3.65 GB). No separate file required.')+'</small><div class="row">'+(!advancedInstalled?btn('open','Download Advanced','primary','advancedDownload'):'')+btn('open','Remove model','tiny','advancedRemove')+'</div></details>':'')+tools+
     '<div class="composer"><div class="row" style="flex-wrap:wrap;gap:8px">'+(native?btn('open','Camera','tiny','sitephoto'):'')+'<label for="askPhotoFile" style="cursor:pointer">Attach photo</label><input id="askPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Attach photo to STRIX">'+(siteImage?btn('detach','Remove photo','tiny'):'')+'</div><div class="chatInput"><button type="button" data-act="context" class="conditions" aria-label="Change conditions">'+(conditionLabels(context)?'●':'+')+'</button>'+
     '<textarea id="query" rows="1" maxlength="2000" enterkeyhint="send" aria-label="Message STRIX" placeholder="'+(active?'Reply or tell me what changed…':'Message STRIX…')+'">'+esc(draft)+'</textarea>'+
     '<button type="button" class="send" data-act="best" aria-label="Send message"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'+
@@ -173,18 +182,20 @@ views.ask=()=>{
    q.style.height='auto';q.style.height=Math.min(q.scrollHeight||46,112)+'px'
  };
  q.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();actions.best()}};
- showAnswer()
+ showAnswer();
+ renderAdvancedResult()
 };
 actions.best=()=>{
  const next=draft.trim();
  if(next){
     if(currentQuery)earlier.push({...currentNote(),question:lastQuestion});
-    replyTo=pendingKey;currentQuery=next;currentTime=Date.now();draft='';topic='';
+    advancedTurn=null;replyTo=pendingKey;currentQuery=next;currentTime=Date.now();draft='';topic='';
     $('#query').blur();draw()
  }else if(currentQuery||chatRows().length)showAnswer();
  else return toast('Type a message first.');
  $('#query').blur();$('#guideResults').scrollIntoView({block:'start'});
- if($('#clarify'))refineIntent()
+ if($('#clarify'))refineIntent();
+ if(advancedPilot&&advancedInstalled&&next)actions.advanced();
 };
 actions.reply=label=>{draft=label;actions.best()};
 actions.forgetTurn=i=>{
