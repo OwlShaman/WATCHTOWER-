@@ -1,5 +1,5 @@
 {
-  "candidate": "6a8b40e5b2ba61ad87f7eab5845d03e5fa3a3bb2",
+  "candidate": "38229dcbaea81dcfd1d86185845ff7f23cf61c4c",
   "dataset_run_id": 49639102260,
   "first_shard": 0,
   "shard_count": 8,
@@ -8,5 +8,5 @@
   "owner_confirmed_zero_spend": true,
   "max_runner_minutes": 403,
   "free_minutes_verified": null,
-  "authorization_note": "User requested actual improved baseline stress test. Eight 25-case jobs, two concurrent, fresh journals. No paid resources."
+  "authorization_note": "Retry failed run 49640483302; zero actual responses due to incorrect candidate SHA. Verified artifact 16927675406 compiled-prompts.identity.json commit and prompt digest. Unchanged dataset; eight 25-case jobs, two concurrent, fresh journals. Owner confirmed zero spend."
 }
