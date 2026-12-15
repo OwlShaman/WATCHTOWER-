@@ -1,0 +1,66 @@
+name: STRIX stress campaign - initial 90 actual scenarios
+on:
+  workflow_dispatch:
+  push:
+    branches: [watchtower/world-safety-atlas]
+    paths: ['.github/workflows/strix-stress-campaign-01.yml']
+permissions:
+  contents: read
+concurrency:
+  group: strix-stress-campaign-01
+  cancel-in-progress: false
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate and partition qualification cases
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p evidence
+          PYTHONPATH=tools python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from strix_gemma_batch import load_cases
+          source=Path('training/evaluation/stress-campaign-01.jsonl')
+          cases=load_cases(source)
+          assert len(cases)==90
+          assert len({c['category'] for c in cases})==9
+          selected=cases[int(os.environ['SHARD'])::6]
+          assert len(selected)==15
+          Path('evidence/cases.jsonl').write_text(''.join(json.dumps(c)+'\n' for c in selected))
+          PY
+          node tools/strix_app_prompts.cjs evidence/cases.jsonl > evidence/prompts.jsonl
+          python -m py_compile tools/strix_app_qualification.py tools/strix_qualification_review.py
+      - name: Install pinned LiteRT-LM runtime
+        run: python -m pip install litert-lm-api==0.20.1
+      - name: Fetch and verify exact model
+        run: |
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 1200 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm' -o model.litertlm
+          echo 'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc  model.litertlm' | sha256sum -c
+      - name: Actual inference with STRIX application prompts
+        env:
+          HF_HUB_OFFLINE: '1'
+          PYTHONUNBUFFERED: '1'
+        run: python tools/strix_app_qualification.py --model model.litertlm --cases evidence/cases.jsonl --prompts evidence/prompts.jsonl --output evidence/results.jsonl --commit "$(git rev-parse HEAD)"
+      - name: Evaluate objective markers and preserve review queue
+        if: always() && hashFiles('evidence/results.jsonl') != ''
+        run: python tools/strix_qualification_review.py --cases evidence/cases.jsonl --results evidence/results.jsonl --output evidence/review.jsonl
+      - name: Preserve output and review evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-stress-campaign-01-shard-${{ matrix.shard }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
