@@ -105,42 +105,78 @@ public final class ReserveActivity extends GateActivity {
             }finally{busy.set(false);}
         });
     }
+    private void advancedImportReport(String title,String message){
+        runOnUiThread(()->{
+            if(!isDestroyed()&&!isFinishing())
+                new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message)
+                    .setPositiveButton("OK",null).show();
+        });
+    }
     private void importAdvanced(Uri uri){
         if(!advancedEnabled()||uri==null)return;
         if(!busy.compareAndSet(false,true)){notice("Model is busy. Try again.");return;}
         notice("Copying and verifying the 3.65 GB model. Keep WATCHTOWER open.");
         inference.execute(()->{
             java.nio.file.Path staged=null;
+            String stage="Prepare private storage";
             try{
                 java.nio.file.Path root=getFilesDir().toPath().resolve("strix-advanced");
                 java.nio.file.Files.createDirectories(root);
                 if(java.nio.file.Files.isSymbolicLink(root))throw new IOException("Unsafe directory");
-                long size=3654467584L;
-                String name="gemma-4-E4B-it.litertlm";
-                StrixPackage.Asset asset=new StrixPackage.Asset(name,size,"f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc");
+                final long size=3654467584L;
+                final String name="gemma-4-E4B-it.litertlm";
+                final String sha="f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc";
+                StrixPackage.Asset asset=new StrixPackage.Asset(name,size,sha);
                 java.nio.file.Path target=root.resolve(name);
                 if(java.nio.file.Files.exists(target)){
+                    stage="Verify existing installed model";
                     StrixPackage.verifyAssets(root,java.util.Collections.singletonList(asset));
-                    runOnUiThread(()->notice("Verified Advanced model is already installed."));return;
+                    advancedImportReport("Advanced model installed","The existing model passed verification. Send a camping question and select Advanced preview.");return;
                 }
-                if(java.nio.file.Files.getFileStore(root).getUsableSpace()<size+268435456L)throw new IOException("Not enough free space");
+                stage="Read selected file metadata";
+                long reported=-1;
+                try(android.database.Cursor cursor=getContentResolver().query(uri,
+                        new String[]{android.provider.OpenableColumns.SIZE},null,null,null)){
+                    if(cursor!=null&&cursor.moveToFirst()&&!cursor.isNull(0))reported=cursor.getLong(0);
+                }catch(Exception ignored){/* Some providers do not supply file size. Verify streamed bytes instead. */}
+                if(reported>=0&&reported!=size)throw new IOException("Selected file is "+reported+" bytes; expected "+size+" bytes. Check that the download completed and is the pinned model, not another revision.");
+                stage="Check available storage";
+                long free=new android.os.StatFs(root.toString()).getAvailableBytes();
+                if(free<size+268435456L)throw new IOException("Available private storage: "+free+" bytes. Need at least "+(size+268435456L)+" additional free bytes after downloading the model.");
+                stage="Copy selected model";
                 staged=java.nio.file.Files.createTempDirectory(root,"import-");
                 java.nio.file.Path partial=staged.resolve(name);
-                long count=0;
-                try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=java.nio.file.Files.newOutputStream(partial)){
-                    if(in==null)throw new IOException();
-                    byte[] buf=new byte[65536];
+                long count=0,lastProgress=0;
+                java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+                try(InputStream in=getContentResolver().openInputStream(uri);
+                    FileOutputStream out=new FileOutputStream(partial.toFile())){
+                    if(in==null)throw new IOException("Android could not open the selected file");
+                    byte[] buf=new byte[1024*1024];
                     for(int n;(n=in.read(buf))!=-1;){
-                        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-                        count+=n;if(count>size)throw new IOException("Wrong file size");
-                        out.write(buf,0,n);
+                        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Import interrupted");
+                        count+=n;if(count>size)throw new IOException("Selected file exceeds expected "+size+" bytes.");
+                        out.write(buf,0,n);digest.update(buf,0,n);
+                        if(count-lastProgress>=512L*1024*1024){
+                            lastProgress=count;final int percent=(int)(100L*count/size);
+                            runOnUiThread(()->{if(!isDestroyed()&&!isFinishing())notice("Importing Advanced: "+percent+"%");});
+                        }
                     }
+                    out.getFD().sync();
                 }
-                StrixPackage.verifyAssets(staged,java.util.Collections.singletonList(asset));
-                java.nio.file.Files.move(partial,target,java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-                runOnUiThread(()->notice("Model verified. Use Advanced preview to test local inference."));
+                stage="Verify model size and checksum";
+                if(count!=size)throw new IOException("Read "+count+" bytes; expected "+size+" bytes. Download may be incomplete.");
+                if(!sha.equals(StrixPackage.hex(digest.digest())))throw new IOException("SHA-256 checksum mismatch. The selected file is not the pinned model or is damaged.");
+                stage="Activate verified local file";
+                // Both files are in the private app directory on the same filesystem.
+                // Android's rename syscall is atomic; no copying or public path involved.
+                if(java.nio.file.Files.exists(target,java.nio.file.LinkOption.NOFOLLOW_LINKS))throw new IOException("A model already exists; refusing to overwrite.");
+                android.system.Os.rename(partial.toString(),target.toString());
+                advancedImportReport("Advanced model installed","Model verified and saved locally. Send a camping question and select Advanced preview. Actual inference has not yet been tested.");
             }catch(Exception e){
-                runOnUiThread(()->notice("Advanced import failed. Select the exact pinned model file and check free space."));
+                String detail=e.getMessage();
+                // Avoid exposing provider paths or document identifiers.
+                if(detail==null||detail.contains("content://")||detail.contains("/"))detail=e.getClass().getSimpleName();
+                advancedImportReport("Advanced import failed",stage+"\n\n"+detail+"\n\nKeep the downloaded file. Report this message before downloading it again.");
             }finally{
                 if(staged!=null)try{
                     java.nio.file.Files.deleteIfExists(staged.resolve("gemma-4-E4B-it.litertlm"));
