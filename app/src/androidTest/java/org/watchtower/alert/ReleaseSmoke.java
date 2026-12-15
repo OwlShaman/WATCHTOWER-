@@ -9,7 +9,64 @@ import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 public final class ReleaseSmoke extends Instrumentation {
  private boolean audit;
- @Override public void onCreate(Bundle b){super.onCreate(b);audit=b!=null&&"yes".equals(b.getString("strixAudit"));start();}
+ private String installerPhase;
+ @Override public void onCreate(Bundle b){super.onCreate(b);audit=b!=null&&"yes".equals(b.getString("strixAudit"));installerPhase=b==null?null:b.getString("strixInstaller");start();}
+ // Exercise the actual Android installer, not a simulated copy of the transfer loop.
+ private void installerTest(Bundle result)throws Exception{
+    Context ctx=getTargetContext();
+    check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
+    java.io.File root=new java.io.File(ctx.getFilesDir(),"strix-advanced");
+    java.io.File target=new java.io.File(root,"gemma-4-E4B-it.litertlm");
+    java.io.File partial=new java.io.File(root,target.getName()+".partial");
+    java.io.File receipt=new java.io.File(ctx.getFilesDir(),"strix-installer-test-prefix");
+    boolean initial="interrupt".equals(installerPhase);
+    check(initial||"resume".equals(installerPhase),"Unknown installer phase");
+    long prefix=32L*1024*1024;
+    check(!target.exists(),"Unexpected completed model at start");
+    if(initial)check(!partial.exists()&&!receipt.exists(),"Requires clean installer storage");
+    else check(partial.length()>=prefix&&receipt.isFile(),"Saved partial missing after process restart");
+    long before=partial.length();
+    ReserveActivity kit=(ReserveActivity)launch(ReserveActivity.class);
+    java.lang.reflect.Method method=ReserveActivity.class.getDeclaredMethod("downloadAdvanced");
+    method.setAccessible(true);
+    long started=SystemClock.elapsedRealtime();
+    ui(()->{try{method.invoke(kit);}catch(Exception e){throw new AssertionError(e);}});
+    long deadline=started+(initial?180000L:1800000L);
+    long last=before;
+    while(SystemClock.elapsedRealtime()<deadline){
+        long size=partial.length();
+        if(initial&&size>=prefix){
+            byte[] digest=prefixHash(partial,prefix);
+            java.nio.file.Files.write(receipt.toPath(),digest);
+            check(!target.exists(),"Duplicate final file before verification");
+            result.putString("stream","\nSTRIX_INSTALLER_INTERRUPT bytes="+size+" elapsed_ms="+(SystemClock.elapsedRealtime()-started)+"\n");
+            // CI immediately force-stops the process before starting a new instrumentation run.
+            return;
+        }
+        if(!initial&&target.isFile()){
+            check(target.length()==3654467584L,"Wrong final size");
+            check(!partial.exists(),"Duplicate partial file");
+            String[] files=root.list();
+            check(files!=null&&files.length==1&&files[0].equals(target.getName()),"Model directory contains extra files");
+            check(java.util.Arrays.equals(java.nio.file.Files.readAllBytes(receipt.toPath()),prefixHash(target,prefix)),"Saved prefix changed");
+            StrixPackage.verifyAssets(root.toPath(),java.util.Collections.singletonList(new StrixPackage.Asset(target.getName(),3654467584L,"f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc")));
+            result.putString("stream","\nSTRIX_INSTALLER_RESUME_COMPLETE saved_bytes="+before+" final_bytes="+target.length()+" elapsed_ms="+(SystemClock.elapsedRealtime()-started)+" single_copy=true sha256_verified=true\n");
+            return;
+        }
+        if(!initial&&size>0)check(size>=last,"Saved partial shrank");
+        if(size>last)last=size;
+        SystemClock.sleep(200);
+    }
+    throw new AssertionError("Installer phase timed out: "+installerPhase+" saved="+before+" current="+partial.length());
+ }
+ private byte[] prefixHash(java.io.File f,long bytes)throws Exception{
+    java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+    try(java.io.InputStream in=new java.io.FileInputStream(f)){
+        byte[] buf=new byte[65536];
+        while(bytes>0){int n=in.read(buf,0,(int)Math.min(bytes,buf.length));check(n>0,"Missing prefix bytes");hash.update(buf,0,n);bytes-=n;}
+    }
+    return hash.digest();
+ }
  void check(boolean condition,String name){if(!condition)throw new AssertionError(name);}
  void ui(Runnable r){AtomicReference<Throwable> error=new AtomicReference<>();runOnMainSync(()->{try{r.run();}catch(Throwable t){error.set(t);}});if(error.get()!=null)throw new AssertionError(error.get());waitForIdleSync();}
  Activity visibleScreen;
@@ -46,6 +103,7 @@ public final class ReleaseSmoke extends Instrumentation {
     throw new AssertionError("Reserve check "+test+" failed. "+script(kit,"document.body && document.body.innerText.slice(0,190)"));
  }
  @Override public void onStart(){Bundle result=new Bundle();try{
+ if(installerPhase!=null){installerTest(result);finish(Activity.RESULT_OK,result);return;}
  if(audit){StrixAudit.run(this);result.putString("stream","\nSTRIX_AUDIT_COMPLETE\n");finish(Activity.RESULT_OK,result);return;}
  Context ctx=getTargetContext();check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
  check(!new PasscodeStore(ctx).configured()&&!Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Requires clean disposable emulator data");
