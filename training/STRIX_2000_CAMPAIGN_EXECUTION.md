@@ -4,13 +4,13 @@ This is a development stress campaign, not an independently certified release ga
 All 1,800 text cases are draft, derived from 180 scenario families with structured
 challenge variants. 200 distinct real-image questions are acquired from VQA v2 and
 COCO by the assembly script. Public benchmarks may overlap base-model pretraining.
-Medical/semantic review and final Android verification remain separate requirements.
+No external reviewer is required to execute this development stress test. Clinical safety certification and final Android verification are not inferred from automated execution.
 
 ## Compute partition
 
 - 80 fixed shards, exactly 25 cases per shard.
-- 20 waves of four shards (100 cases per wave).
-- Two workers at most per wave, each handling two shards sequentially (50 cases).
+- 10 batches of eight shards (200 cases per batch).
+- Four jobs per batch, at most two jobs concurrently. Each job handles two shards (50 cases).
 - 50-minute hard job cap per worker; inference stops at 38 minutes to preserve journals.
 - No automatic next-wave trigger. Check included minutes, billing limit, artifacts,
   missing IDs, candidate fingerprint and failure evidence before the next wave.
@@ -21,7 +21,7 @@ Medical/semantic review and final Android verification remain separate requireme
   2,000 at that historical average. Longer dialogue, photo inference, model
   initialization, download, independent scoring and retries add time. Two workers
   reduce elapsed time, not the aggregate billed minutes.
-- Worst-case hosted cap: 103 runner-minutes per 100-case wave including plan job.
+- Worst-case hosted cap: 203 runner-minutes per 200-case batch including plan job.
   Actual usage may be lower. Private GitHub repository free quota is unverified.
 
 ## Local assembly (no cloud compute)
@@ -36,10 +36,10 @@ On an already authorized local machine, with the exact pinned Gemma installed
 and `litert-lm-api==0.20.1`:
 
 ```sh
-python tools/strix_full_stress_launch.py --draft-campaign --manifest campaign/draft-2000.jsonl --prepared-prompts campaign/compiled-prompts.jsonl --model /path/to/gemma-4-E4B-it.litertlm --output-dir evidence --shards 80 --workers 1 --start-shard 0 --shard-count 4
+python tools/strix_full_stress_launch.py --draft-campaign --manifest campaign/draft-2000.jsonl --prepared-prompts campaign/compiled-prompts.jsonl --model /path/to/gemma-4-E4B-it.litertlm --output-dir evidence --shards 80 --workers 1 --start-shard 0 --shard-count 8
 ```
 
-Subsequent wave starts: 4, 8, 12, ... 76. Use the same manifest, checkout and
+Subsequent batch starts: 8, 16, 24, ... 72. Use the same manifest, checkout and
 evidence directory. Set workers=2 only if there is sufficient RAM. No cloud
 resources are required for this local route.
 
@@ -56,7 +56,7 @@ Download/save the prepared artifact and preserve its source commit.
 After preparation succeeds, each wave uses a committed
 `training/evaluation/full-draft-wave-control.json` with keys:
 `candidate` (exact 40-character preparation commit), `dataset_run_id` (numeric
-preparation run ID), `first_shard` (0, 4, ... 76), `shard_count` (4 or fewer),
+preparation run ID), `first_shard` (0, 8, ... 72), `shard_count` (8),
 `free_minutes_verified` (actual current verified included-minute allowance),
 and optional `resume_run_ids` (map block start to previous run ID). Never invent
 a run ID or free-quota value. The same source commit is checked out for all waves,

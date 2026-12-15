@@ -6,165 +6,96 @@
     {
       "wave": 1,
       "first_shard": 0,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 200,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 2,
-      "first_shard": 4,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 8,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 400,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 3,
-      "first_shard": 8,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 16,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 600,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 4,
-      "first_shard": 12,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 24,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 800,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 5,
-      "first_shard": 16,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 32,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 1000,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 6,
-      "first_shard": 20,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 40,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 1200,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 7,
-      "first_shard": 24,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 48,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 1400,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 8,
-      "first_shard": 28,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 56,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 1600,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 9,
-      "first_shard": 32,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "first_shard": 64,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 1800,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     },
     {
       "wave": 10,
-      "first_shard": 36,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 11,
-      "first_shard": 40,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 12,
-      "first_shard": 44,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 13,
-      "first_shard": 48,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 14,
-      "first_shard": 52,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 15,
-      "first_shard": 56,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 16,
-      "first_shard": 60,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 17,
-      "first_shard": 64,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 18,
-      "first_shard": 68,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 19,
       "first_shard": 72,
-      "shard_count": 4,
-      "assigned_cases": 100,
+      "shard_count": 8,
+      "assigned_cases": 200,
+      "cumulative_target": 2000,
       "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
-    },
-    {
-      "wave": 20,
-      "first_shard": 76,
-      "shard_count": 4,
-      "assigned_cases": 100,
-      "max_parallel_workers": 2,
-      "max_hosted_runner_minutes": 103
+      "max_hosted_runner_minutes": 203
     }
   ],
   "historical_inference_seconds_per_case": 36.553533333333334,
   "hosted_free_quota": "unverified",
-  "status": "pending complete draft manifest and authorized compute"
+  "status": "pending complete draft manifest and authorized compute",
+  "batch_size": 200
 }
