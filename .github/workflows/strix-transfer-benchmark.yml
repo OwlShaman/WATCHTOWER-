@@ -1,0 +1,21 @@
+name: STRIX model transfer benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [watchtower/world-safety-atlas]
+    paths:
+      - '.github/workflows/strix-transfer-benchmark.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test the actual pinned model CDN with bounded byte ranges
+        run: |
+          set -euo pipefail
+          python3 -u tools/strix_download_benchmark.py --chunk-mib 8 | tee transfer-benchmark.txt
+          cat transfer-benchmark.txt >> "$GITHUB_STEP_SUMMARY"
+          echo 'Hosted runner results are not Android handset performance.' >> "$GITHUB_STEP_SUMMARY"
