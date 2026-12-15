@@ -45,6 +45,9 @@ jobs:
           python3 tests/bundle_earth.py
       - name: Run offline regression checks
         run: bash tests/run.sh
+      - name: Test strict download resume response validation
+        run: |
+          python3 tests/strix_download_range.py
       - name: Compile and package the opt-in Android build
         run: gradle --no-daemon -PstrixAdvanced=true :app:assembleDebug
       - name: Verify Advanced APK contents and signature
@@ -68,12 +71,16 @@ jobs:
           cat > TESTING.txt <<'TXT'
           EXPERIMENTAL DEBUG APK. Not approved for emergency or medical reliance.
           Open STRIX and select Download Advanced. Confirm the 3.65 GB download.
-          Keep the app open on Wi-Fi. Allow at least 4 GB free plus runtime cache.
+          Wi-Fi recommended. The download dialog keeps the screen awake while visible.
+          Allow at least 4 GB free plus runtime cache for a fresh download.
           No separate browser download or imported duplicate is needed.
           Model size: 3,654,467,584 bytes. SHA256:
           f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc
           The pinned model is downloaded, verified and renamed in private storage.
-          Cancel or Remove model reclaims model files; an interrupted download must restart.
+          Pause or reopen STRIX and tap Download Advanced to resume retained bytes.
+          Remove model discards saved bytes; checksum failures discard corrupt data.
+          A server that refuses HTTP range requests will not overwrite saved progress.
+          Background continuation and transfer speed are not yet device-tested.
           Once verified and installed, enable airplane mode and disable Wi-Fi. Restart the app.
           Ask a low-risk camping equipment question, then attach a campsite photo
           and send a question about it. Tap Advanced preview to request native inference.
