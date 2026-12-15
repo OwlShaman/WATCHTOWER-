@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/strix-advanced-pilot.yml'
       - 'app/src/advanced/**'
+      - 'app/src/main/assets/reserve/library.js'
       - 'app/build.gradle'
       - 'app/src/main/java/org/watchtower/alert/ReserveActivity.java'
 permissions:
@@ -57,7 +58,8 @@ jobs:
               for name in ("assets/world.json", "assets/cities.json", "assets/reserve/index.html", "assets/reserve/library.js", "lib/arm64-v8a/liblitertlm_jni.so"):
                   assert name in names, "Missing " + name
               assert any(b"Lorg/watchtower/alert/StrixAdvancedRuntime;" in apk.read(n) for n in names if n.startswith("classes") and n.endswith(".dex")), "Advanced adapter absent"
-              assert b"enableAdvancedPilot" in apk.read("assets/reserve/library.js")
+              chat = apk.read("assets/reserve/library.js")
+              assert b"enableAdvancedPilot" in chat and b"advancedDownload" in chat and b"advancedRemove" in chat
           print("Advanced adapter, ARM64 runtime and offline assets present; inference not tested")
           PY
           cd advanced-test
@@ -65,12 +67,14 @@ jobs:
           sha256sum WATCHTOWER-STRIX-Advanced-test.apk > SHA256SUMS.txt
           cat > TESTING.txt <<'TXT'
           EXPERIMENTAL DEBUG APK. Not approved for emergency or medical reliance.
-          Model file (3,654,467,584 bytes), download separately:
-          https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm
-          SHA256: f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc
-          Open STRIX, choose Import model, and select the downloaded file.
-          Allow space for both the downloaded and imported copies (at least 8 GB free).
-          Once imported, enable airplane mode and disable Wi-Fi. Restart the app.
+          Open STRIX and select Download Advanced. Confirm the 3.65 GB download.
+          Keep the app open on Wi-Fi. Allow at least 4 GB free plus runtime cache.
+          No separate browser download or imported duplicate is needed.
+          Model size: 3,654,467,584 bytes. SHA256:
+          f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc
+          The pinned model is downloaded, verified and renamed in private storage.
+          Cancel or Remove model reclaims model files; an interrupted download must restart.
+          Once verified and installed, enable airplane mode and disable Wi-Fi. Restart the app.
           Ask a low-risk camping equipment question, then attach a campsite photo
           and send a question about it. Tap Advanced preview to request native inference.
           Report loading time, output, and any failure. The runtime and model have
