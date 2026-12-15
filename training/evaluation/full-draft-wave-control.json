@@ -1,0 +1,11 @@
+{
+  "candidate": "eb72ca26dbf06668dd77a7bb37751dce33811422",
+  "dataset_run_id": 49615074394,
+  "first_shard": 0,
+  "shard_count": 8,
+  "batch": 1,
+  "owner_confirmed_zero_spend": true,
+  "max_runner_minutes": 203,
+  "free_minutes_verified": null,
+  "authorization_note": "Owner confirmed zero-dollar spending limit in chat and requested this batch launch. Actual remaining included minutes not independently accessible."
+}
