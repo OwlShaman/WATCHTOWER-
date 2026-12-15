@@ -29,6 +29,7 @@ node tests/phase2/replay.cjs
 node tests/evolving.cjs
 python3 tests/resources.py
 python3 tests/strix_multimodal.py --self-test
+python3 tools/strix_advanced_package.py self-test
 javac -d "$build" app/src/main/java/org/watchtower/alert/StrixPackage.java tests/StrixPackageTest.java
 java -cp "$build" org.watchtower.alert.StrixPackageTest
 python3 tools/strix_training.py --self-test
