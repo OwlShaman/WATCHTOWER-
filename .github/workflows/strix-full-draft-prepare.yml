@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: strix-full-draft-prepare
   cancel-in-progress: false
@@ -15,11 +16,13 @@ jobs:
     # This single preparation run is bounded to 20 minutes.
     # Only the push of this exact workflow revision authorizes the run.
     if: >-
-      ${{ (github.event_name == 'push' && github.event.head_commit.message == 'STRIX improve emergency priority arithmetic and visual grounding for baseline replay') || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
+      ${{ (github.event_name == 'push' && github.event.head_commit.message == 'STRIX authorize read-only baseline artifact restoration') || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: 38229dcbaea81dcfd1d86185845ff7f23cf61c4c
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
