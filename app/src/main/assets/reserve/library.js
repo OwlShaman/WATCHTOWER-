@@ -96,15 +96,11 @@ function advancedResult(ticket,photoTicket,ok,answer){
  advancedTurn.answer=(ok?'STRIX Advanced · generated locally — verify independently.\n\n':'Advanced runtime error ·\n\n')+answer;
  if(page==='ask')renderAdvancedResult();
 }
-// Ordinary knowledge questions need not contain a camping keyword. Keep
-// deterministic emergency and resource decisions separate from generated advice.
-function advancedRestriction(mode,text){
- if(mode==='safety')return 'The existing emergency guidance takes priority for this situation.';
- if(mode==='unknown')return 'The situation needs clarification before Advanced can provide reliable general guidance.';
- if(/\b(injur\w*|bleed\w*|wound\w*|poison\w*|dose|medic\w*|sick\w*|chok\w*|weapon\w*|gun\w*|shoot\w*|attack\w*|combat|firearm\w*|explos\w*|invasion|evad\w*)\b/i.test(text))
-   return 'Use the existing safety and medical references for this question.';
- if(!['lookup','garden','meals'].includes(mode))return 'Using the existing offline calculation for this question.';
- return '';
+// Route by the purpose of the local tool, not by a topic keyword.
+function advancedTask(mode){
+ if(mode==='safety'||mode==='unknown')return 'explain';
+ if(['water','coverage','stock'].includes(mode))return 'calculate';
+ return 'conversation';
 }
 actions.advanced=()=>{
  if(!advancedPilot||!native||!advancedInstalled)return;
@@ -114,20 +110,27 @@ actions.advanced=()=>{
  if(advancedCurrent()&&!advancedTurn.failed)return;
  const rows=chatRows(),text=joined(currentQuery,rows);
  const r=scenario(text,{...mergedConditions(rows,context),turns:[...rows,...(currentQuery?[currentNote()]:[])]});
- const restriction=advancedRestriction(r.mode,text);
- if(restriction){advancedTurn={ticket:++advancedSequence,time:currentTime,photo:imageTicket,question:currentQuery,answer:'STRIX · '+restriction};renderAdvancedResult();return;}
+ const task=advancedTask(r.mode);
+ const localResult=($('#guideResults')?.innerText||'').slice(0,2400);
+ const instruction=task==='explain'
+   ? 'Explain the existing civilian safety guidance in terms of the reported situation. Identify uncertainties, unmet communication needs and relevant questions. Do not invent new emergency procedures, medical treatment, combat or evasion instructions. Do not override the separate safety guidance.'
+   :task==='calculate'
+   ? 'Explain the local calculation or missing inputs. Do not replace the calculated numbers or invent inventory.'
+   :'Answer the actual question, including complex and multi-part questions. Explain assumptions and uncertainty. Do not invent saved records or give hazardous instructions.';
  const reference=searchGuides(text).filter(b=>b.category!=='First aid').slice(0,2)
    .map(b=>b.label+' ('+b.agency+'): '+b.urgent+' '+b.steps.join(' ')).join('\n').slice(0,2500);
- const promptText='User-reported context (not verified):\n'+text.slice(0,1800)+
-   '\nCurrent question: '+q.slice(0,2000)+'\nOptional reference (verify relevance):\n'+reference;
- const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText+(r.mode==='garden'||r.mode==='meals'?'\nGive general guidance only. Do not invent saved inventory, plant records, ingredients, allergies or safe cooking conditions. The separate local tool handles those records.':'')};
+ const promptText=instruction+'\nCurrent question: '+q.slice(0,2000)+
+   '\nEarlier user reports (not independently verified):\n'+text.slice(-1800)+
+   '\nLocal tool output (reference, not new user evidence):\n'+(task==='conversation'?'':localResult)+
+   '\nOptional offline reference:\n'+reference.slice(0,800);
+ const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText.slice(0,7600)};
  if(siteImage){
    const canvas=document.createElement('canvas'),scale=Math.min(1,768/Math.max(siteImage.width,siteImage.height));
    canvas.width=Math.max(1,Math.round(siteImage.width*scale));canvas.height=Math.max(1,Math.round(siteImage.height*scale));
    canvas.getContext('2d').drawImage(siteImage,0,0,canvas.width,canvas.height);
    payload.data=canvas.toDataURL('image/jpeg',.87).split(',')[1];
  }
- advancedTurn={ticket:payload.ticket,time:currentTime,photo:imageTicket,question:currentQuery,answer:'STRIX Advanced · processing on this device…'};
+ advancedTurn={ticket:payload.ticket,time:currentTime,photo:imageTicket,question:currentQuery,task,answer:'STRIX Advanced · processing on this device…'};
  renderAdvancedResult();
  prompt('kit:advanced',JSON.stringify(payload));
 };
@@ -147,8 +150,8 @@ function chatUI(){
    '<small>US emergency? Call 911 when safe. I can’t send help. Offline preview. STRIX cannot diagnose or replace professional medical advice.</small></div>';
  return '<div class="chatShell">'+(active?history+'<div class="yourTurn">'+esc(recent)+'</div>'+
     '<div class="replyLabel"><i></i>STRIX <span>· Offline</span></div>':intro)+(siteImage?'<canvas id="askPhotoPreview" aria-label="Attached photo" style="max-width:100%;max-height:160px;object-fit:contain;border-radius:8px"></canvas><small>Photo stays in this chat on your device.</small>':'')+
-    (advancedPilot&&advancedInstalled&&active?'<section class="panel"><p id="advancedResponse" style="white-space:pre-wrap" aria-live="polite"></p></section>':'')+
-    '<div class="stack" id="guideResults" aria-live="polite"></div><div id="similar"></div>'+
+    '<div class="stack" id="guideResults" aria-live="polite"></div>'+
+    (advancedPilot&&advancedInstalled&&active?'<section class="panel"><p id="advancedResponse" style="white-space:pre-wrap" aria-live="polite"></p></section>':'')+'<div id="similar"></div>'+
     (advancedPilot?'<details class="panel"><summary>STRIX Advanced · '+(advancedInstalled?'Model installed':'Not installed')+'</summary><small>'+(advancedInstalled?'Ordinary questions use the local AI automatically. Emergency guidance and calculations stay separate.':'Download the model once (3.65 GB). No separate file required.')+'</small><div class="row">'+(!advancedInstalled?btn('open','Download Advanced','primary','advancedDownload'):'')+btn('open','Remove model','tiny','advancedRemove')+'</div></details>':'')+tools+
     '<div class="composer"><div class="row" style="flex-wrap:wrap;gap:8px">'+(native?btn('open','Camera','tiny','sitephoto'):'')+'<label for="askPhotoFile" style="cursor:pointer">Attach photo</label><input id="askPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Attach photo to STRIX">'+(siteImage?btn('detach','Remove photo','tiny'):'')+'</div><div class="chatInput"><button type="button" data-act="context" class="conditions" aria-label="Change conditions">'+(conditionLabels(context)?'●':'+')+'</button>'+
     '<textarea id="query" rows="1" maxlength="2000" enterkeyhint="send" aria-label="Message STRIX" placeholder="'+(active?'Reply or tell me what changed…':'Message STRIX…')+'">'+esc(draft)+'</textarea>'+
