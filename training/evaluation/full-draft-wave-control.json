@@ -1,12 +1,12 @@
 {
   "candidate": "38229dcbaea81dcfd1d86185845ff7f23cf61c4c",
   "dataset_run_id": 49639102260,
-  "first_shard": 0,
+  "first_shard": 8,
   "shard_count": 8,
-  "batch": 1,
+  "batch": 2,
   "block_size": 1,
   "owner_confirmed_zero_spend": true,
   "max_runner_minutes": 403,
   "free_minutes_verified": null,
-  "authorization_note": "Retry failed run 49640483302; zero actual responses due to incorrect candidate SHA. Verified artifact 16927675406 compiled-prompts.identity.json commit and prompt digest. Unchanged dataset; eight 25-case jobs, two concurrent, fresh journals. Owner confirmed zero spend."
+  "authorization_note": "Owner approved continuing remaining 1800 scenarios after completed 200-case replay 49642352229. Identical candidate and prepared inputs. Eight jobs of 25, two concurrent. Zero-spend limit; remaining allowance not independently verified."
 }
