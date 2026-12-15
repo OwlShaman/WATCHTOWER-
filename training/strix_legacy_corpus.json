@@ -1,0 +1,4417 @@
+{
+  "schema": 1,
+  "status": "source-derived reference corpus; not reviewed training data",
+  "reviewed": false,
+  "license_status": "Confirm rights and reviewer approval per record before training",
+  "source_inventory": [
+    {
+      "path": "app/src/main/assets/reserve/manual.js",
+      "git_blob": "bad446240f238e2597185fd40008b0e8a0a91846"
+    },
+    {
+      "path": "app/src/main/assets/reserve/library.js",
+      "git_blob": "5c4c09005823c07638b46f34d6e1c5b4e1a8a15b"
+    },
+    {
+      "path": "app/src/main/assets/reserve/reason.js",
+      "git_blob": "97c80ba56bf5eed45374b803bc32e4813eb13344"
+    },
+    {
+      "path": "app/src/main/assets/reserve/sentinel.js",
+      "git_blob": "528390d1d865267f97ea6855e92065cbc34a9d21"
+    },
+    {
+      "path": "app/src/main/assets/reserve/capacity.js",
+      "git_blob": "b4d67692402965c8c6a1f4ec9e7b1fccc56ed58b"
+    },
+    {
+      "path": "app/src/main/assets/reserve/incident.js",
+      "git_blob": "abf0b8d0b57062a1ba12cc299407791d0fe01d66"
+    },
+    {
+      "path": "app/src/main/assets/reserve/household.js",
+      "git_blob": "f0d9f976ca474cf6d6b340c8dfe575026d6adce8"
+    },
+    {
+      "path": "app/src/main/assets/reserve/survey.js",
+      "git_blob": "3d9195a24b272efdeb3050b61660700e8912dfb4"
+    },
+    {
+      "path": "app/src/main/assets/reserve/topics.js",
+      "git_blob": "6e4f42606d3f7e04c2755f5065b9353f0b6b697d"
+    },
+    {
+      "path": "app/src/main/assets/reserve/stores.js",
+      "git_blob": "65112555fc485b9e9e8f8fc31d53eb7da7c3b7b3"
+    },
+    {
+      "path": "app/src/main/assets/reserve/garden.js",
+      "git_blob": "737c92f70e70a8356df2665cf5054779b40dd57e"
+    },
+    {
+      "path": "app/src/main/assets/reserve/fieldbook.js",
+      "git_blob": "2f0c5dc75c85e225707d46f860e8fde9b088bf78"
+    }
+  ],
+  "counts": {
+    "guides": 32,
+    "recipes": 197,
+    "capacity_tools": 13,
+    "crop_options": 14
+  },
+  "guides": [
+    {
+      "id": "0",
+      "category": "Disaster response",
+      "label": "House fire",
+      "urgent": "Get everyone out immediately. Call 911 from outside.",
+      "art": "exit",
+      "agency": "Ready.gov / FEMA",
+      "url": "https://www.ready.gov/home-fires",
+      "steps": [
+        "Leave using a safe exit; use stairs rather than elevators. Stay low under smoke. If a door is hot, use another exit.",
+        "Close doors behind you if possible. Meet at your agreed outdoor meeting place. Never return for belongings or pets.",
+        "If trapped, close the door, call for help, block smoke gaps if possible and signal from a window. If clothes catch fire, stop, drop and roll."
+      ],
+      "keys": "smoke alarm house burning exit",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "1",
+      "category": "Disaster response",
+      "label": "Wildfire",
+      "urgent": "Leave early when told to evacuate; do not wait for a visible flame front.",
+      "art": "exit",
+      "agency": "Ready.gov / FEMA",
+      "url": "https://www.ready.gov/wildfires",
+      "steps": [
+        "Monitor evacuation notices. Take people, pets, essential medication, identification and your go-bag if immediately accessible.",
+        "Follow official evacuation routes and never drive into heavy smoke or flames. Keep alternate exits in mind.",
+        "If unable to evacuate safely, call emergency services and follow their directions. Return only when officials authorize it."
+      ],
+      "keys": "forest fire brush evacuation wildfire smoke",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "2",
+      "category": "Disaster response",
+      "label": "Blackout and carbon monoxide",
+      "urgent": "Never run generators, charcoal grills or camping stoves indoors.",
+      "art": "power",
+      "agency": "Ready.gov / FEMA",
+      "url": "https://www.ready.gov/power-outages",
+      "steps": [
+        "Use battery lanterns. Unplug sensitive electronics and keep refrigerator and freezer doors shut. An unopened refrigerator generally stays cold about four hours.",
+        "Operate generators outdoors at least 20 feet from buildings, with exhaust directed away from openings. Never connect one directly to household wiring without approved transfer equipment.",
+        "Arrange backup power for essential medical equipment. If a CO alarm sounds or people develop headache, dizziness or nausea, get outside and call emergency services."
+      ],
+      "keys": "power out electricity black out generator blackout fumes",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "3",
+      "category": "Disaster response",
+      "label": "Earthquake",
+      "urgent": "Drop, cover and hold on until the shaking stops.",
+      "art": "cover",
+      "agency": "Ready.gov / FEMA",
+      "url": "https://www.ready.gov/earthquakes",
+      "steps": [
+        "Indoors, get under sturdy furniture if nearby, shield your head and neck, and hold on. Stay away from windows; do not run outside during shaking.",
+        "Outside, move away from buildings, power lines and other falling hazards. If driving, pull over safely and remain in the vehicle.",
+        "Expect aftershocks. If near the coast and shaking is strong or prolonged, move to high ground as soon as shaking stops; do not wait for a tsunami warning."
+      ],
+      "keys": "ground shaking quake earthquake",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "4",
+      "category": "Disaster response",
+      "label": "Flood and flash flood",
+      "urgent": "Go to higher ground. Never enter moving floodwater.",
+      "art": "water",
+      "agency": "Ready.gov / FEMA",
+      "url": "https://www.ready.gov/floods",
+      "steps": [
+        "Evacuate if directed. Do not walk, swim or drive through flooded roads.",
+        "Avoid bridges over fast water and damaged electrical equipment. If trapped in a building, move to the highest safe level and call for rescue; avoid enclosed attics without an escape.",
+        "Treat floodwater as contaminated. Use safe drinking water and wait for official clearance before returning."
+      ],
+      "keys": "rising water flood flash",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "5",
+      "category": "Disaster response",
+      "label": "Tornado and severe storm",
+      "urgent": "Get to a basement or small interior room on the lowest floor.",
+      "art": "cover",
+      "agency": "Ready.gov / FEMA",
+      "url": "https://www.ready.gov/tornadoes",
+      "steps": [
+        "Stay away from windows. Protect your head and neck with your arms or a sturdy covering.",
+        "Leave mobile homes for a designated sturdy shelter before the storm arrives. Follow official local instructions if outdoors.",
+        "Wait for warnings to expire and watch for damaged lines, gas leaks and debris."
+      ],
+      "keys": "twister tornado storm wind",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "6",
+      "category": "Disaster response",
+      "label": "Emergency supply checklist",
+      "urgent": "Prepare supplies before disruption; adapt them for children, pets and medical needs.",
+      "art": "pack",
+      "agency": "Ready.gov / FEMA",
+      "url": "https://www.ready.gov/kit",
+      "steps": [
+        "Store drinking water, shelf-stable food, medications, sanitation supplies and a manual can opener. Plan for at least several days.",
+        "Pack flashlight, spare batteries, power bank, radio, first aid supplies, whistle, local maps, warm layers and copies of essential documents.",
+        "Plan family contacts and meeting locations. Keep supplies accessible and check expiration dates regularly."
+      ],
+      "keys": "emergency bag checklist supplies",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "7",
+      "category": "First aid",
+      "label": "First actions and emergency assessment",
+      "urgent": "Ensure scene safety; call 911 for life-threatening illness or injury.",
+      "art": "aid",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/first-aid/performing-first-aid/first-aid-steps",
+      "steps": [
+        "Check for responsiveness, normal breathing and major bleeding quickly (within 10 seconds). Use gloves when available.",
+        "Send someone for an AED and emergency assistance. Follow the dispatcher. Start CPR if unresponsive and not breathing normally.",
+        "Keep monitoring breathing. Avoid moving someone with a suspected spinal injury unless necessary for safety or lifesaving care."
+      ],
+      "keys": "unresponsive injured first aid triage",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "8",
+      "category": "First aid",
+      "label": "Adult CPR and AED",
+      "urgent": "Unresponsive and not breathing normally or only gasping: call 911 and start CPR.",
+      "art": "cpr",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/cpr/performing-cpr/cpr-steps",
+      "steps": [
+        "Put the adult on a firm, flat surface. Place the heel of one hand at the center of the chest, the other on top.",
+        "Push hard and fast: 100–120 compressions per minute, about 2 inches deep, allowing the chest to fully rise between compressions.",
+        "If trained and able, give 30 compressions followed by 2 breaths. Otherwise continue compressions. Use an AED promptly and obey its voice instructions.",
+        "Continue until professionals take over, normal breathing returns, the scene becomes unsafe or you cannot continue. Children, infants and drowning require age- or situation-specific CPR; follow the dispatcher."
+      ],
+      "keys": "adult unconscious CPR not breathing gasping resuscitation collapsed",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "9",
+      "category": "First aid",
+      "label": "Severe bleeding",
+      "urgent": "Call 911. Apply firm, continuous direct pressure immediately.",
+      "art": "pressure",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/resources/learn-first-aid/bleeding-life-threatening-external",
+      "steps": [
+        "Use gloves or a barrier and press a clean dressing against the wound. Keep pressing; do not repeatedly lift it to inspect the wound.",
+        "For life-threatening limb bleeding, use a commercial tourniquet if trained or directed by emergency personnel. Do not remove an embedded object; press around it.",
+        "Keep the person warm, watch breathing and responsiveness, and get urgent medical care."
+      ],
+      "keys": "blood bleeding cut leg bad gash hand wound pressure",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "10",
+      "category": "First aid",
+      "label": "Burns",
+      "urgent": "Stop exposure to the heat source if safe. Seek urgent care for serious burns.",
+      "art": "water",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/resources/learn-first-aid/burns",
+      "steps": [
+        "Cool a thermal burn with clean, cool running water, ideally for about 20 minutes. Keep the rest of the person warm.",
+        "Remove nearby jewelry or tight items before swelling, unless stuck to skin. Cover loosely with a clean nonstick dressing.",
+        "No ice, butter, ointments or blister popping. Call 911 for major burns, breathing difficulty, electrical burns or suspected inhalation injury."
+      ],
+      "keys": "hot scald burned burns fire skin",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "11",
+      "category": "First aid",
+      "label": "Choking",
+      "urgent": "If unable to breathe, speak or cough effectively, call 911 immediately.",
+      "art": "aid",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/resources/learn-first-aid/adult-child-choking",
+      "steps": [
+        "If the person can cough forcefully, encourage coughing and monitor.",
+        "For a conscious adult or child with severe choking, alternate 5 back blows and 5 abdominal thrusts; use chest thrusts if pregnant or abdomen cannot be encircled.",
+        "For infants under one year, never use abdominal thrusts; use 5 back blows and 5 chest thrusts. Follow dispatcher instructions.",
+        "If unresponsive, lower safely and begin CPR. Remove only an object you can see; never perform a blind finger sweep."
+      ],
+      "keys": "choking food stuck throat heimlich",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "12",
+      "category": "First aid",
+      "label": "Hypothermia",
+      "urgent": "Confusion, severe shivering or drowsiness in cold conditions: seek emergency help.",
+      "art": "shelter",
+      "agency": "National Park Service",
+      "url": "https://www.nps.gov/grsm/planyourvisit/hikingsafety.htm",
+      "steps": [
+        "Move out of wind and rain. Replace wet clothing with dry layers. Insulate from the ground and cover the head.",
+        "Warm the trunk gently; handle the person carefully. Give warm sweet nonalcoholic fluid only if fully alert and able to swallow.",
+        "Do not rub cold limbs or apply intense heat. If unresponsive or not breathing normally, follow emergency dispatcher CPR guidance."
+      ],
+      "keys": "freezing cold shaking hypothermia",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "13",
+      "category": "First aid",
+      "label": "Heat illness",
+      "urgent": "Confusion, collapse or altered behavior in heat may be heat stroke: call 911 and cool immediately.",
+      "art": "water",
+      "agency": "National Park Service",
+      "url": "https://www.nps.gov/grsm/planyourvisit/hikingsafety.htm",
+      "steps": [
+        "Move into shade or a cooler place. Remove unnecessary clothing and rapidly cool with cold water, wet cloths and airflow. Cold-water immersion if safe and feasible.",
+        "For mild heat exhaustion only, rest and sip water if fully alert and able to swallow.",
+        "Do not give fluids to someone confused, unconscious or unable to swallow. Continue cooling while emergency assistance is arranged."
+      ],
+      "keys": "overheated heatstroke heat exhaustion",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "14",
+      "category": "Wilderness survival",
+      "label": "Choosing a campsite",
+      "urgent": "Avoid flood channels, falling trees, exposed ridges and unstable terrain.",
+      "art": "campsite",
+      "agency": "National Park Service",
+      "url": "https://www.nps.gov/articles/camp-safety-before-the-trip.htm",
+      "steps": [
+        "Choose firm, reasonably flat, well-drained ground above flood channels. Inspect overhead limbs and dead trees; avoid sites exposed to wind or lightning.",
+        "Pitch the tent or tarp, secure anchors and use a sleeping pad for ground insulation. Keep ventilation open.",
+        "Store food and scented items according to local wildlife regulations. Keep cooking outside your shelter and follow local distance requirements for water and sanitation."
+      ],
+      "keys": "camp tent campsite",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "15",
+      "category": "Wilderness survival",
+      "label": "Emergency tarp shelter",
+      "urgent": "Prioritize staying dry, wind protection and insulation from the ground.",
+      "art": "tent",
+      "agency": "National Park Service",
+      "url": "https://www.nps.gov/articles/10essentials.htm",
+      "steps": [
+        "Use a tarp, cord and stakes or suitable existing anchors. Choose a safe, well-drained site.",
+        "Stretch a ridge line, drape the tarp into an A-frame, and secure both sides. Adjust the opening away from prevailing wind; maintain airflow.",
+        "Place a sleeping pad or dry insulating material under your body. Keep all flames, grills and stoves outside the shelter."
+      ],
+      "keys": "shelter tarp rain wet",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "16",
+      "category": "Wilderness survival",
+      "label": "Building and extinguishing a campfire",
+      "urgent": "Prevent a second emergency: do not light a fire in high wind or dry combustible surroundings.",
+      "art": "fire",
+      "agency": "Smokey Bear / USDA Forest Service",
+      "url": "https://smokeybear.com/how-to-build-a-campfire",
+      "steps": [
+        "When conditions are safe and fire is necessary, use an established fire ring on cleared mineral ground. Keep water and a shovel nearby. Avoid wind, overhanging branches and fire restrictions imposed because of dangerous conditions.",
+        "Gather dry tinder, small kindling and larger sticks. Use a match or lighter to ignite tinder, then feed kindling gradually. Keep the fire small and attended; never add fuel or accelerants.",
+        "To extinguish, soak the embers with water, stir, soak again and verify everything is cool before leaving. If no water is available, do not start a fire."
+      ],
+      "keys": "campfire flames embers",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "17",
+      "category": "Wilderness survival",
+      "label": "Lost or stranded",
+      "urgent": "Stop, assess immediate hazards and avoid wandering farther.",
+      "art": "pack",
+      "agency": "National Park Service",
+      "url": "https://www.nps.gov/articles/hiking-safety.htm",
+      "steps": [
+        "If possible, contact rescuers and share your last known position, route and condition. Stay where you can be located unless the spot is unsafe.",
+        "Find shelter and protect against weather. Use a whistle, bright clothing or flashlight to signal. Conserve phone power.",
+        "Use a map and compass only if you can identify a safe route. Do not blindly follow a straight-line bearing over hazardous terrain."
+      ],
+      "keys": "lost woods hiking stranded rescue",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "18",
+      "category": "Water and sanitation",
+      "label": "Collecting and filtering water",
+      "urgent": "Clear-looking water can still carry dangerous germs. Avoid suspected chemical contamination.",
+      "art": "filter",
+      "agency": "CDC",
+      "url": "https://www.cdc.gov/drinking-water/prevention/water-treatment-hiking-camping-traveling.html",
+      "steps": [
+        "Prefer sealed drinking water. If you must collect water, avoid sources near sewage, mines, fuel spills or agricultural runoff.",
+        "Let sediment settle or pass cloudy water through clean cloth. This removes particles, not all germs.",
+        "Use a certified portable filter as directed. Most ordinary filters do not remove viruses; follow with boiling or an appropriate disinfectant according to its label.",
+        "Keep dirty and treated containers separate. No improvised cloth, sand or charcoal filter makes water reliably safe."
+      ],
+      "keys": "purify filter creek river safe water drinking",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "19",
+      "category": "Water and sanitation",
+      "label": "Boiling drinking water",
+      "urgent": "Boiling kills germs, but does not remove fuel, toxic chemicals or radioactive contamination.",
+      "art": "boil",
+      "agency": "CDC",
+      "url": "https://www.cdc.gov/water-emergency/about/",
+      "steps": [
+        "If cloudy, settle or strain the water first. Use a clean pot and safe outdoor cooking setup where required.",
+        "Bring clear water to a rolling boil for one minute; above 6,500 feet, boil for three minutes.",
+        "Let it cool and store in a clean, covered container. Follow local water advisories; use another source if chemical contamination is suspected."
+      ],
+      "keys": "boil bacteria clean drinking water",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "20",
+      "category": "Water and sanitation",
+      "label": "Sanitation and hygiene",
+      "urgent": "Separate waste from drinking water, food and living areas.",
+      "art": "hygiene",
+      "agency": "CDC",
+      "url": "https://www.cdc.gov/water-emergency/safety/",
+      "steps": [
+        "Wash hands with safe water and soap, particularly before preparing food and after toilet use.",
+        "Use approved toilets or waste disposal methods. In the wilderness, follow land-manager sanitation rules and protect water sources.",
+        "Use safe water for food, brushing teeth and washing infant feeding equipment. Follow public health instructions during a water advisory."
+      ],
+      "keys": "handwashing soap waste toilet sanitation",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/manual.js"
+    },
+    {
+      "id": "trauma",
+      "category": "First aid",
+      "label": "Gunshot or penetrating injury",
+      "keys": "shot gunshot penetrating puncture bullet stab chest injury",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/resources/learn-first-aid/chest-injury",
+      "urgent": "Only approach when safe. Call 911 immediately, even if the wound looks small.",
+      "steps": [
+        "Report the injury and location. Put the dispatcher on speaker. Watch breathing and responsiveness.",
+        "For major external limb bleeding, press firmly with a clean dressing. Leave embedded objects in place and press around them.",
+        "Tell the dispatcher immediately about an open chest wound, trouble breathing or a change in alertness. Follow their specific instructions. Do not probe the wound.",
+        "Keep the person warm and still unless safety or lifesaving care requires movement. Give no food or drink."
+      ],
+      "art": "aid",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "baby",
+      "category": "First aid",
+      "label": "Choking • infant under 1",
+      "keys": "infant baby choking cannot cry milk airway",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/resources/learn-first-aid/infant-choking",
+      "urgent": "If a baby cannot cough, cry or breathe effectively, call 911 on speaker.",
+      "steps": [
+        "If coughing strongly, let the baby cough and watch closely. For severe choking, support the head and jaw, face down along your forearm, head below the chest.",
+        "Give five firm blows between the shoulder blades. Roll face up while supporting the head, still lower than the chest.",
+        "Give five quick chest thrusts at the center of the chest just below the nipple line. Repeat the sets until the object clears or the baby becomes unresponsive. Never use abdominal thrusts on a baby.",
+        "If unresponsive, lower to a firm surface and begin infant CPR. Check for a visible object before breaths and remove it only if visible. Never sweep blindly."
+      ],
+      "art": "baby",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "child",
+      "category": "First aid",
+      "label": "CPR • child or infant",
+      "keys": "baby infant child toddler collapsed unconscious gasping resuscitate breathing",
+      "agency": "American Red Cross",
+      "url": "https://www.redcross.org/take-a-class/cpr/performing-cpr/child-baby-cpr",
+      "urgent": "If unresponsive and not breathing normally, call 911 on speaker, send for an AED and start CPR. For a newborn at delivery, follow the dispatcher.",
+      "steps": [
+        "Use a firm flat surface. A single rescuer gives 30 compressions at 100–120 per minute. Let the chest rise fully between compressions.",
+        "Child • press the center of the chest about 2 inches using one or two hands. Infant • encircle the chest with both hands and press both thumbs together just below the nipple line in the center, about 1½ inches.",
+        "Give 2 gentle breaths of about 1 second each, enough for chest rise. For a baby, cover the mouth and nose with your mouth. If unable to give breaths, keep compressing.",
+        "Repeat. Use an AED as soon as available and follow its prompts. Continue until normal breathing returns, help takes over, you cannot continue or the scene becomes unsafe."
+      ],
+      "art": "cpr",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "birth",
+      "category": "First aid",
+      "label": "Unexpected childbirth",
+      "keys": "labor labour pregnancy giving birth delivery contractions baby coming pregnant cord",
+      "agency": "NHS • Royal Cornwall Hospitals",
+      "url": "https://doclibrary-rcht.cornwall.nhs.uk/DocumentsLibrary/RoyalCornwallHospitalsTrust/Clinical/MidwiferyAndObstetrics/BornBeforeArrivalBBAClinicalGuideline.pdf",
+      "urgent": "If birth seems imminent, call 911 on speaker now. Give your precise location and follow the dispatcher.",
+      "steps": [
+        "Send someone to meet the ambulance. Help the parent rest somewhere warm and safe. Wash hands if possible. Gather clean dry towels.",
+        "Do not pull on the baby, cord or placenta. Tell the dispatcher about heavy bleeding or an unusual presentation immediately.",
+        "If the baby has arrived, dry gently, replace wet towels and keep warm against the alert parent’s bare chest with the face uncovered and airway clear. Leave the cord intact.",
+        "If the newborn is limp or not breathing normally, tell the dispatcher immediately for newborn-specific help. Watch both parent and baby until professionals take over."
+      ],
+      "art": "shelter",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "waterstore",
+      "category": "Water and sanitation",
+      "label": "Emergency water storage",
+      "keys": "gallons bottled water storage supply drinking family household",
+      "agency": "CDC",
+      "url": "https://www.cdc.gov/water-emergency/about/how-to-create-and-store-an-emergency-water-supply.html",
+      "urgent": "Allow at least one US gallon per person per day for drinking and basic uses.",
+      "steps": [
+        "Store at least three days of water. Work toward two weeks if possible. Add more for pets, illness, hot weather and pregnancy.",
+        "Prefer unopened commercial water. For filling at home, use sanitized food-grade containers with tight lids. Never reuse containers that held toxic products.",
+        "Label the filling date. Keep away from heat, chemicals and sunlight. Replace self-filled water every six months. Follow the label on commercial water."
+      ],
+      "art": "water",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "radiation",
+      "category": "Disaster response",
+      "label": "Radiation emergency",
+      "keys": "radiation radioactive fallout nuclear dust shelter",
+      "agency": "CDC",
+      "url": "https://www.cdc.gov/radiation-emergencies/response/get-inside.html",
+      "urgent": "Enter a sturdy building quickly. Move to a basement or the center, away from windows, exterior walls and the roof.",
+      "steps": [
+        "Bring pets in if immediately possible. Close windows and doors. Stop outside air intake if safe.",
+        "If exposed outdoors, remove outer clothing carefully without shaking it. Isolate it in a bag away from others. Gently wash exposed skin with soap and water.",
+        "Stay sheltered for at least 24 hours unless the building is unsafe or authorities instruct you otherwise. Monitor official messages. Take potassium iodide only if public health officials direct it."
+      ],
+      "art": "cover",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "generator",
+      "category": "Power & communication",
+      "label": "Generator and CO safety",
+      "keys": "power outage generator exhaust carbon monoxide fumes headache dizzy",
+      "agency": "CDC",
+      "url": "https://www.cdc.gov/natural-disasters/psa-toolkit/avoiding-carbon-monoxide-poisoning.html",
+      "urgent": "If an alarm sounds or poisoning is suspected, get everyone into fresh air and call 911 from outside.",
+      "steps": [
+        "Keep portable generators outdoors at least 20 feet from the home, away from doors, windows and vents, with exhaust directed away.",
+        "Never run one in a garage, shed or enclosed porch, even with open doors. Use working battery-backed CO alarms.",
+        "Stay out of the affected building until emergency personnel clear it."
+      ],
+      "art": "power",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "coldfood",
+      "category": "Power & communication",
+      "label": "Food during a blackout",
+      "keys": "fridge refrigerator freezer spoil power failure outage food safety",
+      "agency": "FoodSafety.gov",
+      "url": "https://www.foodsafety.gov/food-safety-charts/food-safety-during-power-outage",
+      "urgent": "Keep both doors closed. Never taste food to test its safety.",
+      "steps": [
+        "An unopened refrigerator generally stays cold for about four hours. Move perishables to a cooler with ice to hold 40°F or below if needed.",
+        "After four hours without safe cooling, discard refrigerated meat, fish, milk, eggs and leftovers. Follow item-specific official guidance.",
+        "A closed full freezer can stay cold about 48 hours, a half-full one about 24 hours. Check for ice crystals or a measured temperature of 40°F or less. When in doubt, discard."
+      ],
+      "art": "power",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "radio",
+      "category": "Power & communication",
+      "label": "Weather radio",
+      "keys": "radio frequencies NOAA weather station scanner alert",
+      "agency": "National Weather Service",
+      "url": "https://www.weather.gov/iln/nwr_faq",
+      "urgent": "Use a battery-powered NOAA weather receiver when data service is unavailable.",
+      "steps": [
+        "Scan 162.400, 162.425, 162.450, 162.475, 162.500, 162.525 and 162.550 MHz for a clear local broadcast.",
+        "Confirm the announced service area. Reception varies with terrain. Save your local channel and maintain spare batteries.",
+        "Record the issuer, time, affected places and protective action. Recheck for updates and cancellations."
+      ],
+      "art": "radio",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "family",
+      "category": "Power & communication",
+      "label": "Household safety plan",
+      "keys": "people protection defense family meeting place contacts reunite separated security safety",
+      "agency": "FEMA • Ready.gov",
+      "url": "https://www.ready.gov/sites/default/files/2020-03/family-emergency-communication-planning-document.pdf",
+      "urgent": "Agree on two meeting places and a contact outside the local area.",
+      "steps": [
+        "Keep a paper copy of emergency numbers, school pickup procedures, medical needs and accessible transport options.",
+        "Choose a place near home and another outside the neighborhood. Practice with everyone, including caregivers.",
+        "If separated, send a short check-in when safe. Confirm who received it. Follow official instructions before traveling."
+      ],
+      "art": "exit",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    },
+    {
+      "id": "planting",
+      "category": "Garden",
+      "label": "Starting a vegetable bed",
+      "keys": "plant seeds growing frost soil sunlight garden crops",
+      "agency": "Oregon State University Extension",
+      "url": "https://extension.oregonstate.edu/catalog/pub/ec-871-vegetable-gardening-oregon",
+      "urgent": "Use the regional planting chart, local weather and the packet for your variety.",
+      "steps": [
+        "Choose a sunny, well-drained location with a reliable water supply. Measure the bed before choosing plant spacing.",
+        "Cool-season peas and lettuce tolerate cooler weather than cucumber and tomato. Check frost risk and soil temperature before setting out warm-season plants.",
+        "Set the start date and maturity interval from the packet. Record watering and actual harvest to refine next season’s plan."
+      ],
+      "art": "garden",
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/library.js"
+    }
+  ],
+  "recipes": [
+    {
+      "name": "Tomato & basil rice bowl",
+      "keys": [
+        "rice",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Simmer until the tomato juices thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn rice bowl",
+      "keys": [
+        "rice",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Warm with a spoon of water and the paprika.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut rice bowl",
+      "keys": [
+        "rice",
+        "peanut"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean rice bowl",
+      "keys": [
+        "rice",
+        "beans"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea rice bowl",
+      "keys": [
+        "rice",
+        "peas"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil rice bowl",
+      "keys": [
+        "rice",
+        "lentils"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Simmer with ¼ cup water until thick.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb rice bowl",
+      "keys": [
+        "rice",
+        "veg"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna rice bowl",
+      "keys": [
+        "rice",
+        "fish"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken rice bowl",
+      "keys": [
+        "rice",
+        "chicken"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil rice bowl",
+      "keys": [
+        "rice",
+        "oil"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn rice bowl",
+      "keys": [
+        "rice",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili rice bowl",
+      "keys": [
+        "rice",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea rice bowl",
+      "keys": [
+        "rice",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce rice bowl",
+      "keys": [
+        "rice",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil rice bowl",
+      "keys": [
+        "rice",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato rice bowl",
+      "keys": [
+        "rice",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn rice bowl",
+      "keys": [
+        "rice",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea rice bowl",
+      "keys": [
+        "rice",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens rice bowl",
+      "keys": [
+        "rice",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest rice bowl",
+      "keys": [
+        "rice",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Peanut raisin rice bowl",
+      "keys": [
+        "rice",
+        "peanut",
+        "raisin"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "2 tbsp peanut butter + 2 tbsp raisins"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Soften the raisins in hot water and mix with the peanut butter.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cinnamon fruit rice bowl",
+      "keys": [
+        "rice",
+        "fruit"
+      ],
+      "ingredients": [
+        "½ cup dry rice",
+        "½ can fruit in juice + ¼ tsp cinnamon"
+      ],
+      "steps": [
+        "Cook in safe water according to the rice package. Fluff with a fork.",
+        "Dice fruit and simmer with a little juice and cinnamon.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil pasta",
+      "keys": [
+        "pasta",
+        "tomato"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Simmer until the tomato juices thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn pasta",
+      "keys": [
+        "pasta",
+        "sweet"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Warm with a spoon of water and the paprika.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut pasta",
+      "keys": [
+        "pasta",
+        "peanut"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean pasta",
+      "keys": [
+        "pasta",
+        "beans"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea pasta",
+      "keys": [
+        "pasta",
+        "peas"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil pasta",
+      "keys": [
+        "pasta",
+        "lentils"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Simmer with ¼ cup water until thick.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb pasta",
+      "keys": [
+        "pasta",
+        "veg"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna pasta",
+      "keys": [
+        "pasta",
+        "fish"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken pasta",
+      "keys": [
+        "pasta",
+        "chicken"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil pasta",
+      "keys": [
+        "pasta",
+        "oil"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn pasta",
+      "keys": [
+        "pasta",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili pasta",
+      "keys": [
+        "pasta",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea pasta",
+      "keys": [
+        "pasta",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce pasta",
+      "keys": [
+        "pasta",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil pasta",
+      "keys": [
+        "pasta",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato pasta",
+      "keys": [
+        "pasta",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn pasta",
+      "keys": [
+        "pasta",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea pasta",
+      "keys": [
+        "pasta",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens pasta",
+      "keys": [
+        "pasta",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest pasta",
+      "keys": [
+        "pasta",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "4 oz short pasta",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Boil in safe water as directed on the packet. Drain, saving a splash of the cooking water.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil potato mash",
+      "keys": [
+        "potato",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Simmer until the tomato juices thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn potato mash",
+      "keys": [
+        "potato",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Warm with a spoon of water and the paprika.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut potato mash",
+      "keys": [
+        "potato",
+        "peanut"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean potato mash",
+      "keys": [
+        "potato",
+        "beans"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea potato mash",
+      "keys": [
+        "potato",
+        "peas"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil potato mash",
+      "keys": [
+        "potato",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Simmer with ¼ cup water until thick.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb potato mash",
+      "keys": [
+        "potato",
+        "veg"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna potato mash",
+      "keys": [
+        "potato",
+        "fish"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken potato mash",
+      "keys": [
+        "potato",
+        "chicken"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil potato mash",
+      "keys": [
+        "potato",
+        "oil"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn potato mash",
+      "keys": [
+        "potato",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili potato mash",
+      "keys": [
+        "potato",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea potato mash",
+      "keys": [
+        "potato",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce potato mash",
+      "keys": [
+        "potato",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil potato mash",
+      "keys": [
+        "potato",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato potato mash",
+      "keys": [
+        "potato",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn potato mash",
+      "keys": [
+        "potato",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea potato mash",
+      "keys": [
+        "potato",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens potato mash",
+      "keys": [
+        "potato",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest potato mash",
+      "keys": [
+        "potato",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup instant potato flakes",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Prepare the flakes with hot safe water per the label. Fork into a soft mash.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil couscous",
+      "keys": [
+        "couscous",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Simmer until the tomato juices thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn couscous",
+      "keys": [
+        "couscous",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Warm with a spoon of water and the paprika.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut couscous",
+      "keys": [
+        "couscous",
+        "peanut"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean couscous",
+      "keys": [
+        "couscous",
+        "beans"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea couscous",
+      "keys": [
+        "couscous",
+        "peas"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil couscous",
+      "keys": [
+        "couscous",
+        "lentils"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Simmer with ¼ cup water until thick.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb couscous",
+      "keys": [
+        "couscous",
+        "veg"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna couscous",
+      "keys": [
+        "couscous",
+        "fish"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken couscous",
+      "keys": [
+        "couscous",
+        "chicken"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil couscous",
+      "keys": [
+        "couscous",
+        "oil"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn couscous",
+      "keys": [
+        "couscous",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili couscous",
+      "keys": [
+        "couscous",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea couscous",
+      "keys": [
+        "couscous",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce couscous",
+      "keys": [
+        "couscous",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil couscous",
+      "keys": [
+        "couscous",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato couscous",
+      "keys": [
+        "couscous",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn couscous",
+      "keys": [
+        "couscous",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea couscous",
+      "keys": [
+        "couscous",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens couscous",
+      "keys": [
+        "couscous",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest couscous",
+      "keys": [
+        "couscous",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Peanut raisin couscous",
+      "keys": [
+        "couscous",
+        "peanut",
+        "raisin"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "2 tbsp peanut butter + 2 tbsp raisins"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Soften the raisins in hot water and mix with the peanut butter.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cinnamon fruit couscous",
+      "keys": [
+        "couscous",
+        "fruit"
+      ],
+      "ingredients": [
+        "½ cup quick couscous",
+        "½ can fruit in juice + ¼ tsp cinnamon"
+      ],
+      "steps": [
+        "Hydrate in boiling safe water following package directions. Cover, then fluff.",
+        "Dice fruit and simmer with a little juice and cinnamon.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil polenta",
+      "keys": [
+        "corn",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Simmer until the tomato juices thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn polenta",
+      "keys": [
+        "corn",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Warm with a spoon of water and the paprika.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut polenta",
+      "keys": [
+        "corn",
+        "peanut"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean polenta",
+      "keys": [
+        "corn",
+        "beans"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea polenta",
+      "keys": [
+        "corn",
+        "peas"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil polenta",
+      "keys": [
+        "corn",
+        "lentils"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Simmer with ¼ cup water until thick.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb polenta",
+      "keys": [
+        "corn",
+        "veg"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna polenta",
+      "keys": [
+        "corn",
+        "fish"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken polenta",
+      "keys": [
+        "corn",
+        "chicken"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil polenta",
+      "keys": [
+        "corn",
+        "oil"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn polenta",
+      "keys": [
+        "corn",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili polenta",
+      "keys": [
+        "corn",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea polenta",
+      "keys": [
+        "corn",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce polenta",
+      "keys": [
+        "corn",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil polenta",
+      "keys": [
+        "corn",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato polenta",
+      "keys": [
+        "corn",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn polenta",
+      "keys": [
+        "corn",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea polenta",
+      "keys": [
+        "corn",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens polenta",
+      "keys": [
+        "corn",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest polenta",
+      "keys": [
+        "corn",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Peanut raisin polenta",
+      "keys": [
+        "corn",
+        "peanut",
+        "raisin"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "2 tbsp peanut butter + 2 tbsp raisins"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Soften the raisins in hot water and mix with the peanut butter.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cinnamon fruit polenta",
+      "keys": [
+        "corn",
+        "fruit"
+      ],
+      "ingredients": [
+        "½ cup cornmeal",
+        "½ can fruit in juice + ¼ tsp cinnamon"
+      ],
+      "steps": [
+        "Whisk into 2 cups of simmering safe water. Stir often until fully cooked per package. Add water if needed.",
+        "Dice fruit and simmer with a little juice and cinnamon.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil savory oats",
+      "keys": [
+        "oats",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Simmer until the tomato juices thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn savory oats",
+      "keys": [
+        "oats",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Warm with a spoon of water and the paprika.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut savory oats",
+      "keys": [
+        "oats",
+        "peanut"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean savory oats",
+      "keys": [
+        "oats",
+        "beans"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea savory oats",
+      "keys": [
+        "oats",
+        "peas"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil savory oats",
+      "keys": [
+        "oats",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Simmer with ¼ cup water until thick.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb savory oats",
+      "keys": [
+        "oats",
+        "veg"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna savory oats",
+      "keys": [
+        "oats",
+        "fish"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken savory oats",
+      "keys": [
+        "oats",
+        "chicken"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil savory oats",
+      "keys": [
+        "oats",
+        "oil"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn savory oats",
+      "keys": [
+        "oats",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili savory oats",
+      "keys": [
+        "oats",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea savory oats",
+      "keys": [
+        "oats",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce savory oats",
+      "keys": [
+        "oats",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil savory oats",
+      "keys": [
+        "oats",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato savory oats",
+      "keys": [
+        "oats",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn savory oats",
+      "keys": [
+        "oats",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea savory oats",
+      "keys": [
+        "oats",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens savory oats",
+      "keys": [
+        "oats",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest savory oats",
+      "keys": [
+        "oats",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Peanut raisin oats",
+      "keys": [
+        "oats",
+        "peanut",
+        "raisin"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "2 tbsp peanut butter + 2 tbsp raisins"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Soften the raisins in hot water and mix with the peanut butter.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cinnamon fruit oats",
+      "keys": [
+        "oats",
+        "fruit"
+      ],
+      "ingredients": [
+        "1 cup rolled oats",
+        "½ can fruit in juice + ¼ tsp cinnamon"
+      ],
+      "steps": [
+        "Cook with safe water per package, stirring until creamy.",
+        "Dice fruit and simmer with a little juice and cinnamon.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil lentil stew",
+      "keys": [
+        "lentils",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Simmer until the tomato juices thicken.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn lentil stew",
+      "keys": [
+        "lentils",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Warm with a spoon of water and the paprika.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut lentil stew",
+      "keys": [
+        "lentils",
+        "peanut"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean lentil stew",
+      "keys": [
+        "lentils",
+        "beans"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea lentil stew",
+      "keys": [
+        "lentils",
+        "peas"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb lentil stew",
+      "keys": [
+        "lentils",
+        "veg"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna lentil stew",
+      "keys": [
+        "lentils",
+        "fish"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken lentil stew",
+      "keys": [
+        "lentils",
+        "chicken"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil lentil stew",
+      "keys": [
+        "lentils",
+        "oil"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn lentil stew",
+      "keys": [
+        "lentils",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili lentil stew",
+      "keys": [
+        "lentils",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea lentil stew",
+      "keys": [
+        "lentils",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce lentil stew",
+      "keys": [
+        "lentils",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato lentil stew",
+      "keys": [
+        "lentils",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn lentil stew",
+      "keys": [
+        "lentils",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea lentil stew",
+      "keys": [
+        "lentils",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens lentil stew",
+      "keys": [
+        "lentils",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest lentil stew",
+      "keys": [
+        "lentils",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked lentils",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Drain and add ½ cup safe water. Simmer until piping hot and mash a spoonful to thicken.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil bean skillet",
+      "keys": [
+        "beans",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Simmer until the tomato juices thicken.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn bean skillet",
+      "keys": [
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Warm with a spoon of water and the paprika.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut bean skillet",
+      "keys": [
+        "beans",
+        "peanut"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea bean skillet",
+      "keys": [
+        "beans",
+        "peas"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil bean skillet",
+      "keys": [
+        "beans",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Simmer with ¼ cup water until thick.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb bean skillet",
+      "keys": [
+        "beans",
+        "veg"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna bean skillet",
+      "keys": [
+        "beans",
+        "fish"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken bean skillet",
+      "keys": [
+        "beans",
+        "chicken"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil bean skillet",
+      "keys": [
+        "beans",
+        "oil"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn bean skillet",
+      "keys": [
+        "beans",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea bean skillet",
+      "keys": [
+        "beans",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce bean skillet",
+      "keys": [
+        "beans",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil bean skillet",
+      "keys": [
+        "beans",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato bean skillet",
+      "keys": [
+        "beans",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn bean skillet",
+      "keys": [
+        "beans",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea bean skillet",
+      "keys": [
+        "beans",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens bean skillet",
+      "keys": [
+        "beans",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "1 can cooked beans",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Drain and rinse. Heat with a splash of safe water. Crush a few against the pan.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Divide the base between two bowls. Spoon the topping over each."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil chickpea spread",
+      "keys": [
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Simmer until the tomato juices thicken.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn chickpea spread",
+      "keys": [
+        "peas",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Warm with a spoon of water and the paprika.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut chickpea spread",
+      "keys": [
+        "peas",
+        "peanut"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean chickpea spread",
+      "keys": [
+        "peas",
+        "beans"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil chickpea spread",
+      "keys": [
+        "peas",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Simmer with ¼ cup water until thick.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garden herb chickpea spread",
+      "keys": [
+        "peas",
+        "veg"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can mixed vegetables + ½ tsp Italian herbs"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Drain and warm with the herbs and a splash of water.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna chickpea spread",
+      "keys": [
+        "peas",
+        "fish"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken chickpea spread",
+      "keys": [
+        "peas",
+        "chicken"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil chickpea spread",
+      "keys": [
+        "peas",
+        "oil"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn chickpea spread",
+      "keys": [
+        "peas",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili chickpea spread",
+      "keys": [
+        "peas",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce chickpea spread",
+      "keys": [
+        "peas",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Thyme & lentil chickpea spread",
+      "keys": [
+        "peas",
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can vegetables + ½ can cooked lentils + ¼ tsp thyme"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Rinse and heat both with thyme in ¼ cup water.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato chickpea spread",
+      "keys": [
+        "peas",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn chickpea spread",
+      "keys": [
+        "peas",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic greens chickpea spread",
+      "keys": [
+        "peas",
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can vegetables + 1 tbsp oil + garlic powder"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Drain well. Sauté with the oil and a pinch of garlic powder.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest chickpea spread",
+      "keys": [
+        "peas",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can cooked chickpeas",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Drain and mash with 2 tbsp safe water, adding a little more until spreadable.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Spoon over the spread. Serve with crackers if available."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Tomato & basil vegetable soup",
+      "keys": [
+        "veg",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can tomatoes + ½ tsp dried basil"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Simmer until the tomato juices thicken.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Smoky corn vegetable soup",
+      "keys": [
+        "veg",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can drained corn + ¼ tsp smoked paprika"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Warm with a spoon of water and the paprika.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Ginger peanut vegetable soup",
+      "keys": [
+        "veg",
+        "peanut"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "2 tbsp peanut butter + ¼ tsp ground ginger"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Whisk with 3 tbsp hot water until smooth.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Cumin bean vegetable soup",
+      "keys": [
+        "veg",
+        "beans"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can cooked beans + ½ tsp cumin"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Drain, crush half the beans and heat with a splash of water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Lemon chickpea vegetable soup",
+      "keys": [
+        "veg",
+        "peas"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can chickpeas + 1 tbsp bottled lemon juice"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Rinse, warm, and toss with the lemon juice.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Curried lentil vegetable soup",
+      "keys": [
+        "veg",
+        "lentils"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can cooked lentils + ½ tsp curry powder"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Simmer with ¼ cup water until thick.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Dill tuna vegetable soup",
+      "keys": [
+        "veg",
+        "fish"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "1 can ready-to-eat tuna + ¼ tsp dried dill"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Drain, flake with a fork and add dill just before serving.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Garlic chicken vegetable soup",
+      "keys": [
+        "veg",
+        "chicken"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can cooked chicken + ¼ tsp garlic powder"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Drain and break into small pieces. Heat through with garlic and 2 tbsp water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Rosemary oil vegetable soup",
+      "keys": [
+        "veg",
+        "oil"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "1 tbsp oil + ¼ tsp rosemary"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Crush the dried rosemary fine and stir into the oil.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Salsa corn vegetable soup",
+      "keys": [
+        "veg",
+        "tomato",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can tomatoes + ½ can corn + ¼ tsp chili powder"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Simmer the tomatoes and chili until thick. Fold in drained corn.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Red bean chili vegetable soup",
+      "keys": [
+        "veg",
+        "tomato",
+        "beans"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can tomatoes + ½ can cooked beans + ¼ tsp cumin"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Add the rinsed beans to simmering tomatoes. Mash to thicken.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Golden chickpea vegetable soup",
+      "keys": [
+        "veg",
+        "sweet",
+        "peas"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can corn + ½ can chickpeas + ¼ tsp turmeric"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Warm the drained ingredients with turmeric and 2 tbsp water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Groundnut sauce vegetable soup",
+      "keys": [
+        "veg",
+        "peanut",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "2 tbsp peanut butter + ½ can tomatoes"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Warm the tomatoes, then whisk in the peanut butter off heat.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Coastal tomato vegetable soup",
+      "keys": [
+        "veg",
+        "fish",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "1 can ready-to-eat tuna + ½ can tomatoes + dried oregano"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Simmer tomatoes with oregano. Fold in drained tuna.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Chicken & corn vegetable soup",
+      "keys": [
+        "veg",
+        "chicken",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can cooked chicken + ½ can corn + ¼ tsp sage"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Drain both and simmer with sage in ¼ cup water.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Spiced chickpea vegetable soup",
+      "keys": [
+        "veg",
+        "peas",
+        "tomato"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can chickpeas + ½ can tomatoes + ¼ tsp coriander"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Simmer drained chickpeas with coriander and tomatoes.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    },
+    {
+      "name": "Southwest vegetable soup",
+      "keys": [
+        "veg",
+        "beans",
+        "sweet"
+      ],
+      "ingredients": [
+        "1 can mixed vegetables",
+        "½ can cooked beans + ½ can corn + dried chiles"
+      ],
+      "steps": [
+        "Drain and add 1 cup safe water. Bring to a boil and simmer until very hot.",
+        "Rinse and simmer in a little water. Season with a pinch of chile.",
+        "Stir into the pot. Heat through, then serve."
+      ],
+      "reviewed": false,
+      "source_file": "app/src/main/assets/reserve/stores.js"
+    }
+  ],
+  "capacity_tools": {
+    "water": [
+      "Water and sanitation",
+      [
+        "People • all ages",
+        "Days",
+        "Storage gal/person/day",
+        "Extra sanitation gal/day",
+        "Other extra gal/day",
+        "Safe US gal on hand"
+      ],
+      "Storage × people plus extra uses, multiplied by days. Count only additional sanitation beyond the baseline. Never a drinking dose."
+    ],
+    "food": [
+      "Food and individual energy",
+      [
+        "People in group",
+        "Days",
+        "kcal/person/day",
+        "Accessible kcal"
+      ],
+      "Use a label or a personally appropriate energy target. For separate age groups use Supplies."
+    ],
+    "treatment": [
+      "Treatment throughput",
+      [
+        "Rated liters/hour",
+        "Hours available/day",
+        "Remaining rated liters",
+        "Source liters/day",
+        "Days"
+      ],
+      "Limited by source volume, flow and remaining capacity. Does not establish potability or suitability for a contaminant."
+    ],
+    "fuel": [
+      "Fuel and runtime",
+      [
+        "Fuel liters",
+        "Protected reserve liters",
+        "Liters/hour",
+        "Hours/day"
+      ],
+      "Use measured consumption at the intended load. Keep generators outside."
+    ],
+    "battery": [
+      "Battery and loads",
+      [
+        "Rated Wh",
+        "Usable charge %",
+        "System efficiency %",
+        "Constant load W",
+        "Other load W",
+        "Other load h/day"
+      ],
+      "Daily demand includes 24 hours of constant load. Check start-up surge, cutoff and actual battery health."
+    ],
+    "solar": [
+      "Solar generation",
+      [
+        "Panel W",
+        "Peak sun hours/day",
+        "System yield %",
+        "Load Wh/day"
+      ],
+      "Peak sun hours reflect irradiance, not daylight duration. Actual output depends on weather and shading."
+    ],
+    "medical": [
+      "Medical inventory",
+      [
+        "Usable units",
+        "Reserve units",
+        "Recorded units/day",
+        "Days"
+      ],
+      "Counts stock only. Use the care plan from a professional. Never change treatment to fit stock."
+    ],
+    "transport": [
+      "Travel range",
+      [
+        "Fuel liters",
+        "Reserve liters",
+        "Liters per 100 km",
+        "Route km"
+      ],
+      "Assumes measured economy. Detours, idling and road conditions can reduce range. Verify the route separately."
+    ],
+    "carry": [
+      "Carrying capacity",
+      [
+        "Pack kg",
+        "Item kg each",
+        "Number of items",
+        "Personal limit kg"
+      ],
+      "Use a limit established for your condition. Recheck balance, terrain and ability to walk."
+    ],
+    "storage": [
+      "Container space",
+      [
+        "Amount to store L",
+        "Usable L/container",
+        "External L/container",
+        "Space available L"
+      ],
+      "Volume alone cannot verify fit, stack limits or allowable floor load."
+    ],
+    "stock": [
+      "Depletion and resupply",
+      [
+        "Usable units",
+        "Protected reserve",
+        "Units used/day",
+        "Confirmed units in/day",
+        "Days"
+      ],
+      "Continuous rates are assumed. A delayed delivery may cause a shortage earlier. Do not count unconfirmed deliveries."
+    ],
+    "reserve": [
+      "Emergency reserve",
+      [
+        "Daily use",
+        "Days",
+        "Reserve %",
+        "Usable stock"
+      ],
+      "Adds the percentage to the full period, then subtracts usable inventory."
+    ],
+    "cooking": [
+      "Cooking water and fuel",
+      [
+        "Meals/day",
+        "Days",
+        "Safe L/meal",
+        "Fuel L/meal",
+        "Available safe L",
+        "Available fuel L"
+      ],
+      "Use measured cooking needs. Add water here only if not counted elsewhere. Never burn fuel in a closed space."
+    ]
+  },
+  "crop_options": [
+    "Cucumber",
+    "Tomato",
+    "Snap bean",
+    "Sweet corn",
+    "Summer squash",
+    "Lettuce",
+    "Carrot",
+    "Spinach",
+    "Radish",
+    "Peas",
+    "Kale",
+    "Pepper",
+    "Potato",
+    "Other"
+  ],
+  "training_note": "Use source-derived knowledge for review and retrieval. Do not turn scripted regression tests or independent holdouts into training data. Do not assume guide provenance proves clinical validity or redistribution rights. No model weights have been modified."
+}
