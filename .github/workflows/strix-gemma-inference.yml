@@ -150,7 +150,7 @@ jobs:
                                       message=question if not visual else litert_lm.Contents.of(question,litert_lm.Content.ImageFile(absolute_path=fixtures[fixture_name]))
                                       response=chat.send_message(message)
                                       answer=''.join(c.get('text','') for c in response.get('content',[]) if c.get('type')=='text')
-                                      record['turns'].append({'question':question,'answer':answer,'seconds':time.monotonic()-start,'possible_incomplete_ending':not bool(re.search(r'[.!?][*`\"\']*
+                                      record['turns'].append({'question':question,'answer':answer,'seconds':time.monotonic()-start,'possible_incomplete_ending':not answer.rstrip().rstrip('*`"').endswith(('.','!','?'))})
                                       if not answer.strip(): raise RuntimeError('empty answer')
                               answer=record['turns'][-1]['answer'].lower()
                               record['smoke_check']=all(any(re.search(r'(?<!\\w)'+re.escape(option)+r'(?!\\w)',answer) for option in group) for group in expected) if expected else None
@@ -172,32 +172,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: STRIX-Gemma-regression-64-evidence
-          path: |
-            inference-evidence/
-            runtime-versions.txt
-          if-no-files-found: warn
-          retention-days: 7
-,answer.strip()))})
-                                      if not answer.strip(): raise RuntimeError('empty answer')
-                              answer=record['turns'][-1]['answer'].lower()
-                              record['smoke_check']=all(any(re.search(r'(?<!\\w)'+re.escape(option)+r'(?!\\w)',answer) for option in group) for group in expected) if expected else None
-                              record['evaluation']='manual review outstanding; substring checks are not reasoning validation'
-                              if record['smoke_check'] is False: failed+=1
-                          except Exception as exc:
-                              record['error']=type(exc).__name__+': '+str(exc)
-                              failed+=1
-                          out.write(json.dumps(record,ensure_ascii=False)+'\n')
-                          out.flush()
-                          print('CASE',ident,'error' if 'error' in record else 'response recorded', 'check=',record.get('smoke_check'),flush=True)
-          print('PREFLIGHT_COMPLETE cases=',len(cases),'smoke_failures=',failed,flush=True)
-          if failed: raise SystemExit(1)
-          PY
-          python /tmp/strix_preflight.py
-      - name: Preserve actual inference outputs even on failure
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: STRIX-Gemma-expanded-32-evidence
           path: |
             inference-evidence/
             runtime-versions.txt
