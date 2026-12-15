@@ -8,6 +8,8 @@ on:
       - 'app/src/advanced/**'
       - 'app/src/androidTest/java/org/watchtower/alert/ReleaseSmoke.java'
       - 'app/src/main/assets/reserve/library.js'
+      - 'app/src/main/assets/reserve/survey.js'
+      - 'app/src/main/assets/reserve/sentinel.js'
       - 'app/build.gradle'
       - 'app/src/main/java/org/watchtower/alert/ReserveActivity.java'
 permissions:
@@ -59,12 +61,13 @@ jobs:
           from zipfile import ZipFile
           with ZipFile("advanced-test/WATCHTOWER-STRIX-Advanced-test.apk") as apk:
               names = set(apk.namelist())
+              assert not {"assets/strix.onnx", "assets/strix.tokens"} & names, "Legacy model must not be packaged in Advanced"
               for name in ("assets/world.json", "assets/cities.json", "assets/reserve/index.html", "assets/reserve/library.js", "lib/arm64-v8a/liblitertlm_jni.so"):
                   assert name in names, "Missing " + name
               assert any(b"Lorg/watchtower/alert/StrixAdvancedRuntime;" in apk.read(n) for n in names if n.startswith("classes") and n.endswith(".dex")), "Advanced adapter absent"
               chat = apk.read("assets/reserve/library.js")
               assert b"enableAdvancedPilot" in chat and b"advancedDownload" in chat and b"advancedRemove" in chat
-          print("Advanced adapter, ARM64 runtime and offline assets present; inference not tested")
+          print("Advanced adapter and offline assets present, legacy model absent; inference not tested")
           PY
           cd advanced-test
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs WATCHTOWER-STRIX-Advanced-test.apk | tee APK-SIGNATURE.txt
