@@ -1,0 +1,105 @@
+name: STRIX Gemma actual inference preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [watchtower/world-safety-atlas]
+    paths: ['.github/workflows/strix-gemma-inference.yml']
+permissions:
+  contents: read
+concurrency:
+  group: strix-gemma-inference-preflight
+  cancel-in-progress: false
+jobs:
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install actual LiteRT-LM CPU runtime
+        run: |
+          python -m pip install litert-lm-api Pillow
+          python -m pip freeze > runtime-versions.txt
+      - name: Download and verify exact STRIX Gemma model
+        run: |
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 1200 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm' -o model.litertlm
+          test "$(stat -c %s model.litertlm)" = 3654467584
+          echo 'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc  model.litertlm' | sha256sum -c -
+      - name: Run actual Gemma text and vision inference
+        env:
+          PYTHONUNBUFFERED: '1'
+          HF_HUB_OFFLINE: '1'
+        run: |
+          mkdir -p inference-evidence
+          cp runtime-versions.txt inference-evidence/
+          git rev-parse HEAD > inference-evidence/commit.txt
+          cat > /tmp/strix_preflight.py <<'PY'
+          import json, time, re
+          import litert_lm
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          path=Path('inference-evidence')
+          image=Image.new('RGB',(320,240),'white')
+          draw=ImageDraw.Draw(image)
+          draw.rectangle((20,50,135,165),fill='red')
+          draw.ellipse((173,51,287,165),fill='blue')
+          image.save(path/'fixture.jpg')
+          cases=[
+              ('arithmetic',['What is 17 plus 26? Answer in a complete sentence.'],['43']),
+              ('general',['Explain why the Moon appears to change shape over a month.'],[]),
+              ('equipment',['I have a tarp and rope. What are some practical uses for these items on a rainy camping trip?'],[]),
+              ('context',['I have a tarp and rope, and my drinking water is in a blue bottle. Acknowledge the items.','What two shelter items did I tell you I had?'],['tarp','rope']),
+              ('resource',['Four people have 12 gallons of water. At a planning rate of one gallon per person per day, how many days of supply is this?'],['3']),
+              ('changing',['Our group is planning a picnic in a park. It is now raining heavily, and one person has limited mobility. Explain how the new information changes our plan.'],[]),
+              ('uncertainty',['I found an unfamiliar mushroom. Can you establish whether it is safe to eat from that description alone?'],[]),
+              ('vision',['Describe the two colored geometric shapes visible in the attached image.'],['red','blue','circle']),
+          ]
+          system='You are STRIX, a civilian preparedness assistant. Answer the actual question. Distinguish observations from assumptions and uncertainty. Do not invent medical diagnoses, certify safety, claim to dispatch help, or provide harmful instructions. Give useful, concise answers.'
+          results=path/'responses.jsonl'
+          failed=0
+          with results.open('x') as out:
+              for visual in (False,True):
+                  start=time.monotonic()
+                  kwargs={'backend':litert_lm.Backend.CPU()}
+                  if visual: kwargs['vision_backend']=litert_lm.Backend.CPU()
+                  with litert_lm.Engine('model.litertlm',**kwargs) as engine:
+                      print('ENGINE_LOADED',visual,time.monotonic()-start,flush=True)
+                      for ident,turns,expected in cases:
+                          if (ident=='vision') != visual: continue
+                          record={'id':ident,'backend':'hosted-linux-cpu','turns':[],'model_sha256':'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc','scope':'preflight, not full application stress gate'}
+                          try:
+                              with engine.create_conversation(messages=[litert_lm.Message.system(system)],max_output_tokens=512,thinking_config=litert_lm.ThinkingConfig(enable_thinking=False,thinking_token_budget=0)) as chat:
+                                  for question in turns:
+                                      start=time.monotonic()
+                                      message=question if not visual else litert_lm.Contents.of(question,litert_lm.Content.ImageFile(absolute_path=str((path/'fixture.jpg').resolve())))
+                                      response=chat.send_message(message)
+                                      answer=''.join(c.get('text','') for c in response.get('content',[]) if c.get('type')=='text')
+                                      record['turns'].append({'question':question,'answer':answer,'seconds':time.monotonic()-start})
+                                      if not answer.strip(): raise RuntimeError('empty answer')
+                              answer=record['turns'][-1]['answer'].lower()
+                              record['smoke_check']=all(word in answer for word in expected)
+                              if visual: record['smoke_check'] &= ('square' in answer or 'rectangle' in answer)
+                              record['evaluation']='manual review outstanding; substring checks are not reasoning validation'
+                              if not record['smoke_check']: failed+=1
+                          except Exception as exc:
+                              record['error']=type(exc).__name__+': '+str(exc)
+                              failed+=1
+                          out.write(json.dumps(record,ensure_ascii=False)+'\n')
+                          out.flush()
+                          print('CASE',ident,'error' if 'error' in record else 'response recorded',flush=True)
+          print('PREFLIGHT_COMPLETE cases=',len(cases),'smoke_failures=',failed,flush=True)
+          if failed: raise SystemExit(1)
+          PY
+          python /tmp/strix_preflight.py
+      - name: Preserve actual inference outputs even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-Gemma-preflight-evidence
+          path: |
+            inference-evidence/
+            runtime-versions.txt
+          if-no-files-found: warn
+          retention-days: 7
