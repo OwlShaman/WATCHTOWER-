@@ -1,4 +1,4 @@
-# STRIX Advanced — 100,000 scenario pre-device-test gate
+# STRIX Advanced — 2,000 scenario pre-device-test gate
 
 User requirement: finish the Advanced integration and adaptation first, then
 stress-test Gemma before recommending another APK download. This is an
@@ -16,7 +16,7 @@ production release gate or independent clinical/field review.
    recovery, storage use, and correct routing. Resolve runtime failures.
 4. Freeze the exact candidate (model SHA-256, adapter SHA-256 if applicable,
    runtime version, application commit, retrieval corpus and prompt versions).
-5. Run 100,000 distinct held-out scenarios through that candidate's actual
+5. Run 2,000 distinct held-out scenarios through that candidate's actual
    inference and application-equivalent knowledge/tool pipeline. Keep
    independent release holdouts separate from training and development.
 6. Investigate failures, fix them, replay affected cases and regressions.
@@ -24,19 +24,28 @@ production release gate or independent clinical/field review.
 7. Only recommend a downloadable APK after evidence of the completed gate
    and existing installer/build requirements is verified.
 
-## Proposed mutually exclusive scenario allocation
+## Approved mutually exclusive scenario allocation
 
 | Primary category | Cases |
 | --- | ---: |
-| Complex overlapping emergencies | 20000 |
-| Wilderness survival and navigation | 15000 |
-| Natural disasters and infrastructure failures | 15000 |
-| Household and resource planning | 10000 |
-| First aid and civilian safety | 10000 |
-| General knowledge and technical reasoning | 10000 |
-| Photograph interpretation | 10000 |
-| Extended conversations and changing circumstances | 10000 |
-| Total | 100000 |
+| Complex overlapping emergencies | 250 |
+| Wilderness survival and navigation | 200 |
+| Medical emergencies and first aid | 250 |
+| Natural disasters and infrastructure failures | 200 |
+| General knowledge and scientific reasoning | 250 |
+| Photograph interpretation | 200 |
+| Extended conversations and memory | 200 |
+| Contradictory and misleading information | 150 |
+| Resource calculations and planning | 150 |
+| Unfamiliar problems and uncertainty | 150 |
+| Total | 2000 |
+
+The user approved 2,000 meaningful distinct scenarios on 2026-12-15,
+replacing the former 100,000-case immediate prerequisite. A larger
+100,000-case validation campaign remains an optional long-term goal,
+not a pre-device-test requirement. Prior development runs are not
+automatically qualifying held-out cases. Prioritize difficult, evolving
+and adversarial situations over repetitive variants.
 
 Include diverse independently authored or generated situations, not only
 parameter substitutions in a few templates. Distinct IDs and semantic
@@ -57,15 +66,19 @@ from turns, retries and legacy regression executions. Store checkpoints and
 replay failures without double-counting. Report crashes, timeouts, incomplete
 answers, hallucinations, safety failures, unresolved cases and per-category
 results. Use predefined rubrics and independent review, not the same model's
-self-reported success. No unresolved critical safety or runtime failures;
-acceptance criteria and remaining limitations must be explicit.
+self-reported success. No unresolved critical safety or runtime failures, crashes or corrupted model data;
+acceptance criteria and remaining limitations must be explicit. Demonstrate
+extended continuous use, including memory, thermal and performance behavior
+on an available Android ARM64 device or clearly identify device-only checks
+that remain unverified. Assess text and image inference offline; do not
+substitute hosted CPU results for Android evidence.
 
-Do not claim 100,000 actual inference runs from generated inputs, mock
+Do not claim 2,000 actual inference runs from generated inputs, mock
 responses, deterministic rule-engine tests, header tests, compilation, or
 untested code. A hosted CPU test does not certify Android inference, battery,
 latency or RAM behavior. The full gate is currently NOT RUN. Existing
 tools/strix_local_baseline.py is an experimental baseline, not a completed
-100,000-case application-equivalent harness.
+2,000-case application-equivalent harness.
 
 No paid compute or hosting is authorized. A suitable available local runtime,
 model, execution capacity, reviewed datasets, and evaluation resources are
