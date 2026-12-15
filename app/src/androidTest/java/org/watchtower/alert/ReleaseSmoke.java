@@ -10,7 +10,8 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class ReleaseSmoke extends Instrumentation {
  private boolean audit;
  private String installerPhase;
- @Override public void onCreate(Bundle b){super.onCreate(b);audit=b!=null&&"yes".equals(b.getString("strixAudit"));installerPhase=b==null?null:b.getString("strixInstaller");start();}
+ private boolean inferenceSmoke;
+ @Override public void onCreate(Bundle b){super.onCreate(b);audit=b!=null&&"yes".equals(b.getString("strixAudit"));installerPhase=b==null?null:b.getString("strixInstaller");inferenceSmoke=b!=null&&"yes".equals(b.getString("strixInference"));start();}
  // Exercise the actual Android installer, not a simulated copy of the transfer loop.
  private void installerTest(Bundle result)throws Exception{
     Context ctx=getTargetContext();
@@ -102,8 +103,67 @@ public final class ReleaseSmoke extends Instrumentation {
     }
     throw new AssertionError("Reserve check "+test+" failed. "+script(kit,"document.body && document.body.innerText.slice(0,190)"));
  }
+ // Run only on a disposable ARM64 device with the verified model already
+ // installed. This exercises the real WebView send action and native runtime.
+ // No download, mocked inference, or legacy classifier is permitted.
+ private void advancedInferenceTest(Bundle result)throws Exception{
+    Context ctx=getTargetContext();
+    check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
+    check(java.util.Arrays.asList(Build.SUPPORTED_64_BIT_ABIS).contains("arm64-v8a"),"ARM64 device required");
+    android.net.ConnectivityManager net=ctx.getSystemService(android.net.ConnectivityManager.class);
+    check(net!=null&&net.getActiveNetwork()==null,"Disconnect networking before inference smoke test");
+    ReserveActivity kit=(ReserveActivity)launch(ReserveActivity.class);
+    waitKit(kit,"typeof advancedInstalled!=='undefined' && advancedPilot && advancedInstalled");
+    script(kit,"observations=[];resetChat();currentQuery='';context={};discardPhoto();go('ask')");
+    JSONArray records=new JSONArray();
+    runAdvancedTurn(kit,records,"text-arithmetic","What is 17 plus 26? Answer in a complete sentence.",false,"43");
+    runAdvancedTurn(kit,records,"context-start","For this exercise, I have a tarp and rope. Explain one use of these items.",false,null);
+    runAdvancedTurn(kit,records,"context-followup","What two items did I tell you I had?",false,null);
+    String reply=records.getJSONObject(2).getString("answer").toLowerCase(java.util.Locale.ROOT);
+    check(reply.contains("tarp")&&reply.contains("rope"),"Context recall smoke failed");
+    android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(320,240,android.graphics.Bitmap.Config.ARGB_8888);
+    android.graphics.Canvas canvas=new android.graphics.Canvas(image);
+    canvas.drawColor(android.graphics.Color.WHITE);
+    android.graphics.Paint paint=new android.graphics.Paint();
+    paint.setColor(android.graphics.Color.RED);canvas.drawRect(20,50,135,165,paint);
+    paint.setColor(android.graphics.Color.BLUE);canvas.drawCircle(230,108,57,paint);
+    java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+    image.compress(android.graphics.Bitmap.CompressFormat.JPEG,95,bytes);image.recycle();
+    String photo=android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP);
+    script(kit,"resetChat();currentQuery='';context={};discardPhoto();draw();cameraPreview('data:image/jpeg;base64,"+photo+"')");
+    waitKit(kit,"!!siteImage && !loadingImage");
+    runAdvancedTurn(kit,records,"visual-shapes","Describe the two colored shapes in the attached image.",true,null);
+    String visual=records.getJSONObject(3).getString("answer").toLowerCase(java.util.Locale.ROOT);
+    check(visual.contains("red")&&visual.contains("blue")&&visual.contains("circle")&&(visual.contains("square")||visual.contains("rectangle")),"Visual fixture recognition smoke failed");
+    result.putString("stream","\nSTRIX_NATIVE_SMOKE_COMPLETE turns=4 offline=true actual_inference=true\n"+records.toString()+"\n");
+ }
+ private void runAdvancedTurn(ReserveActivity kit,JSONArray records,String id,String question,boolean visual,String expected)throws Exception{
+    long started=SystemClock.elapsedRealtime();
+    script(kit,"draft="+JSONObject.quote(question)+";actions.best()");
+    long deadline=started+600000L;
+    while(SystemClock.elapsedRealtime()<deadline){
+        if("true".equals(script(kit,"!!advancedTurn && advancedTurn.question==="+JSONObject.quote(question)+" && typeof advancedTurn.failed==='boolean'")))break;
+        SystemClock.sleep(1000);
+    }
+    String raw=script(kit,"JSON.stringify(advancedTurn)");
+    check(raw!=null&&!"null".equals(raw),"No Advanced response state: "+id);
+    JSONObject turn=new JSONObject(new JSONArray("["+raw+"]").getString(0));
+    check(question.equals(turn.optString("question")),"Stale response: "+id);
+    String answer=turn.optString("answer");
+    JSONObject record=new JSONObject().put("id",id).put("question",question).put("visual",visual)
+        .put("answer",answer).put("elapsed_ms",SystemClock.elapsedRealtime()-started)
+        .put("ok",turn.has("failed")&&!turn.optBoolean("failed",true));
+    records.put(record);
+    // Preserve output for diagnosis even if a later assertion fails.
+    try(java.io.FileOutputStream out=getTargetContext().openFileOutput("strix-native-smoke.json",Context.MODE_PRIVATE)){
+        out.write(records.toString(2).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    check(record.getBoolean("ok")&&answer.startsWith("STRIX Advanced · generated locally"),"Native inference failed: "+id+" "+answer);
+    check(expected==null||answer.contains(expected),"Expected fact absent: "+id+" "+answer);
+ }
  @Override public void onStart(){Bundle result=new Bundle();try{
  if(installerPhase!=null){installerTest(result);finish(Activity.RESULT_OK,result);return;}
+ if(inferenceSmoke){advancedInferenceTest(result);finish(Activity.RESULT_OK,result);return;}
  if(audit){StrixAudit.run(this);result.putString("stream","\nSTRIX_AUDIT_COMPLETE\n");finish(Activity.RESULT_OK,result);return;}
  Context ctx=getTargetContext();check((ctx.getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,"Debug only");
  check(!new PasscodeStore(ctx).configured()&&!Engine.prefs(ctx).getBoolean("welcome_choice_v1",false),"Requires clean disposable emulator data");
