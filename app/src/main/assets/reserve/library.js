@@ -82,7 +82,7 @@ const firstAid='First aid';
 let pendingKey='',replyTo='',earlier=[],draft='',lastQuestion='',currentTime=null;
 function chatRows(){return [...observations,...earlier]}
 function currentNote(){return {text:currentQuery,replyTo,time:currentTime??Date.now(),conditions:cleanConditions(context)}}
-function resetChat(){replyTo=pendingKey='';earlier=[];draft='';lastQuestion='';currentTime=null}
+function resetChat(){replyTo=pendingKey='';earlier=[];draft='';lastQuestion='';currentTime=null;advancedTurn=null}
 let advancedPilot=false,advancedInstalled=false,advancedSequence=0,advancedTurn=null;
 function enableAdvancedPilot(installed){advancedPilot=true;advancedInstalled=installed===true;if(page==='ask')draw()}
 function advancedCurrent(){return advancedTurn&&advancedTurn.time===currentTime&&advancedTurn.photo===imageTicket&&advancedTurn.question===currentQuery}
@@ -92,6 +92,7 @@ function renderAdvancedResult(){
 }
 function advancedResult(ticket,photoTicket,ok,answer){
  if(!advancedCurrent()||ticket!==advancedTurn.ticket||photoTicket!==imageTicket)return;
+ advancedTurn.failed=!ok;
  advancedTurn.answer=(ok?'STRIX Advanced · generated locally — verify independently.\n\n':'Advanced runtime error ·\n\n')+answer;
  if(page==='ask')renderAdvancedResult();
 }
@@ -102,7 +103,7 @@ function advancedRestriction(mode,text){
  if(mode==='unknown')return 'The situation needs clarification before Advanced can provide reliable general guidance.';
  if(/\b(injur\w*|bleed\w*|wound\w*|poison\w*|dose|medic\w*|sick\w*|chok\w*|weapon\w*|gun\w*|shoot\w*|attack\w*|combat|firearm\w*|explos\w*|invasion|evad\w*)\b/i.test(text))
    return 'Use the existing safety and medical references for this question.';
- if(mode!=='lookup')return 'Use the existing offline calculation or planning result for this question.';
+ if(!['lookup','garden','meals'].includes(mode))return 'Using the existing offline calculation for this question.';
  return '';
 }
 actions.advanced=()=>{
@@ -110,16 +111,16 @@ actions.advanced=()=>{
  if(draft.trim()){actions.best();return}
  const q=currentQuery||chatRows().at(-1)?.text||'';
  if(!q)return;
- if(advancedCurrent())return;
+ if(advancedCurrent()&&!advancedTurn.failed)return;
  const rows=chatRows(),text=joined(currentQuery,rows);
  const r=scenario(text,{...mergedConditions(rows,context),turns:[...rows,...(currentQuery?[currentNote()]:[])]});
  const restriction=advancedRestriction(r.mode,text);
- if(restriction)return;
+ if(restriction){advancedTurn={ticket:++advancedSequence,time:currentTime,photo:imageTicket,question:currentQuery,answer:'STRIX · '+restriction};renderAdvancedResult();return;}
  const reference=searchGuides(text).filter(b=>b.category!=='First aid').slice(0,2)
    .map(b=>b.label+' ('+b.agency+'): '+b.urgent+' '+b.steps.join(' ')).join('\n').slice(0,2500);
  const promptText='User-reported context (not verified):\n'+text.slice(0,1800)+
    '\nCurrent question: '+q.slice(0,2000)+'\nOptional reference (verify relevance):\n'+reference;
- const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText};
+ const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText+(r.mode==='garden'||r.mode==='meals'?'\nGive general guidance only. Do not invent saved inventory, plant records, ingredients, allergies or safe cooking conditions. The separate local tool handles those records.':'')};
  if(siteImage){
    const canvas=document.createElement('canvas'),scale=Math.min(1,768/Math.max(siteImage.width,siteImage.height));
    canvas.width=Math.max(1,Math.round(siteImage.width*scale));canvas.height=Math.max(1,Math.round(siteImage.height*scale));
@@ -194,8 +195,8 @@ actions.best=()=>{
  }else if(currentQuery||chatRows().length)showAnswer();
  else return toast('Type a message first.');
  $('#query').blur();$('#guideResults').scrollIntoView({block:'start'});
- if($('#clarify'))refineIntent();
- if(advancedPilot&&advancedInstalled&&next)actions.advanced();
+ if(advancedPilot&&advancedInstalled)actions.advanced();
+ else if($('#clarify'))refineIntent();
 };
 actions.reply=label=>{draft=label;actions.best()};
 actions.forgetTurn=i=>{
