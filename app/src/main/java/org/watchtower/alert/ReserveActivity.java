@@ -231,7 +231,7 @@ public final class ReserveActivity extends GateActivity {
                 }
             }catch(Exception e){
                 if(cancelled.get()||Thread.currentThread().isInterrupted()){
-                    title="Download paused";message="Saved bytes are retained. Select Download Advanced to resume."
+                    title="Download paused";message="Saved bytes are retained. Select Download Advanced to resume.";
                 }else{
                     String detail=e.getMessage();
                     message=detail==null||detail.contains("https://")||detail.contains("/")?e.getClass().getSimpleName():detail;
