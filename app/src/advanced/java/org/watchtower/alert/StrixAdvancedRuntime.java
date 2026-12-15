@@ -33,49 +33,86 @@ public final class StrixAdvancedRuntime {
 
     private StrixAdvancedRuntime() {}
 
+    /** A bounded diagnostic for the UI. No private prompt, photo, or path is exposed. */
+    public static final class PilotFailure extends Exception {
+        PilotFailure(String message, Throwable cause){super(message,cause);}
+    }
+
     public static String answer(Context context, String prompt, byte[] jpeg) throws Exception {
-        if (!java.util.Arrays.asList(android.os.Build.SUPPORTED_64_BIT_ABIS).contains("arm64-v8a")) {
-            throw new IllegalStateException("Advanced pilot requires ARM64");
-        }
-        if (prompt == null || prompt.trim().isEmpty() || prompt.length() > 8000 ||
-                (jpeg != null && jpeg.length > 1000000)) {
-            throw new IllegalArgumentException("Invalid or oversized request");
-        }
-        ActivityManager manager = context.getSystemService(ActivityManager.class);
-        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
-        manager.getMemoryInfo(memory);
-        // Conservative pilot threshold, not a certified device compatibility claim.
-        if (memory.lowMemory || memory.availMem < 5L * 1024 * 1024 * 1024) {
-            throw new IllegalStateException("Insufficient available memory for Advanced pilot");
-        }
-        Path root = context.getFilesDir().toPath().resolve("strix-advanced");
-        StrixPackage.verifyAssets(root, Collections.singletonList(new StrixPackage.Asset(FILE, SIZE, SHA)));
-        EngineConfig config = new EngineConfig(root.resolve(FILE).toString(),
-                new Backend.CPU(), new Backend.CPU(), null, 4096, 1,
-                context.getCacheDir().getAbsolutePath());
-        try (Engine engine = new Engine(config)) {
-            engine.initialize();
-            ConversationConfig conversationConfig = new ConversationConfig(
-                    Contents.Companion.of(SYSTEM));
-            try (Conversation chat = engine.createConversation(conversationConfig)) {
-                Contents contents = jpeg == null
-                        ? Contents.Companion.of(prompt)
-                        : Contents.Companion.of(new Content.ImageBytes(jpeg), new Content.Text(prompt));
-                Message response = chat.sendMessage(contents, Collections.emptyMap(),
-                        null, null, null, 512, new ThinkingConfig(false, 0));
-                if (!response.getToolCalls().isEmpty()) {
-                    throw new IllegalStateException("Unexpected tool call");
-                }
-                StringBuilder text = new StringBuilder();
-                for (Content c : response.getContents().getContents()) {
-                    if (c instanceof Content.Text) text.append(((Content.Text)c).getText());
-                }
-                String answer = text.toString().trim();
-                if (answer.isEmpty() || answer.length() > 12000) {
-                    throw new IllegalStateException("No bounded text response");
-                }
-                return answer;
+        final boolean visual=jpeg!=null;
+        String stage="Validate request";
+        long availableMiB=-1;
+        long started=android.os.SystemClock.elapsedRealtime();
+        try {
+            if (!java.util.Arrays.asList(android.os.Build.SUPPORTED_64_BIT_ABIS).contains("arm64-v8a")) {
+                throw new IllegalStateException("Advanced pilot requires ARM64");
             }
+            if (prompt == null || prompt.trim().isEmpty() || prompt.length() > 8000 ||
+                    (jpeg != null && jpeg.length > 1000000)) {
+                throw new IllegalArgumentException("Invalid or oversized request");
+            }
+            stage="Check available RAM";
+            ActivityManager manager = context.getSystemService(ActivityManager.class);
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            manager.getMemoryInfo(memory);
+            availableMiB=memory.availMem/(1024*1024);
+            // Retain the low-memory safety gate. The provisional 4 GiB floor
+            // allows the published ~3.3 GB CPU footprint plus some headroom;
+            // it is not proof of compatibility on a particular phone.
+            if (memory.lowMemory || availableMiB<4096) {
+                throw new IllegalStateException("Low available RAM");
+            }
+            stage="Verify installed model";
+            Path root = context.getFilesDir().toPath().resolve("strix-advanced");
+            StrixPackage.verifyAssets(root, Collections.singletonList(new StrixPackage.Asset(FILE, SIZE, SHA)));
+            stage="Configure native CPU runtime";
+            // Match the upstream gallery pattern: enable vision only for an image request.
+            // Smaller text context limits transient allocations in this pilot.
+            EngineConfig config = new EngineConfig(root.resolve(FILE).toString(),
+                    new Backend.CPU(), visual?new Backend.CPU():null, null, visual?4096:2048, visual?1:null,
+                    context.getCacheDir().getAbsolutePath());
+            stage="Initialize native runtime";
+            try (Engine engine = new Engine(config)) {
+                engine.initialize();
+                stage="Create local conversation";
+                ConversationConfig conversationConfig = new ConversationConfig(
+                        Contents.Companion.of(SYSTEM));
+                try (Conversation chat = engine.createConversation(conversationConfig)) {
+                    stage=visual?"Generate photo response":"Generate text response";
+                    Contents contents = jpeg == null
+                            ? Contents.Companion.of(prompt)
+                            : Contents.Companion.of(new Content.ImageBytes(jpeg), new Content.Text(prompt));
+                    Message response = chat.sendMessage(contents, Collections.emptyMap(),
+                            null, null, null, 512, new ThinkingConfig(false, 0));
+                    stage="Validate generated response";
+                    if (!response.getToolCalls().isEmpty()) {
+                        throw new IllegalStateException("Unexpected tool call");
+                    }
+                    StringBuilder text = new StringBuilder();
+                    for (Content c : response.getContents().getContents()) {
+                        if (c instanceof Content.Text) text.append(((Content.Text)c).getText());
+                    }
+                    String answer = text.toString().trim();
+                    if (answer.isEmpty() || answer.length() > 12000) {
+                        throw new IllegalStateException("No bounded text response");
+                    }
+                    return answer;
+                }
+            }
+        } catch(Exception|LinkageError|OutOfMemoryError failure){
+            String kind=failure.getClass().getSimpleName();
+            // Only categorize known native statuses; never return raw exception text
+            // because it can contain a private filename or user-supplied content.
+            String raw=failure.getMessage();
+            if(raw!=null)for(String code:new String[]{"RESOURCE_EXHAUSTED","INVALID_ARGUMENT","UNIMPLEMENTED","FAILED_PRECONDITION","NOT_FOUND","INTERNAL","UNAVAILABLE"}){
+                if(raw.contains(code)){kind+=" ("+code+")";break;}
+            }
+            String message=stage+" failed: "+kind+". Mode: "+(visual?"photo":"text")+
+                ". CPU backend. Available RAM at start: "+(availableMiB<0?"unknown":availableMiB+" MiB")+
+                ". Elapsed: "+(android.os.SystemClock.elapsedRealtime()-started)/1000+" s.";
+            if("Check available RAM".equals(stage))message+=" Close other apps and try a text-only question.";
+            if("Verify installed model".equals(stage))message+=" Do not remove the model yet; verify its installation first.";
+            throw new PilotFailure(message,failure);
         }
     }
 }
