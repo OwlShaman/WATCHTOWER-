@@ -33,9 +33,11 @@ jobs:
           first,count=c['first_shard'],c['shard_count']
           assert type(first) is int and type(count) is int
           assert 0<=first<80 and first%8==0 and count==8 and first+count<=80
-          blocks=[{'first':i,'count':min(2,first+count-i),
+          block_size=c.get('block_size',2)
+          assert block_size in (1,2)
+          blocks=[{'first':i,'count':min(block_size,first+count-i),
                    'resume_run_id':c.get('resume_run_ids',{}).get(str(i),'')}
-                   for i in range(first,first+count,2)]
+                   for i in range(first,first+count,block_size)]
           retry=c.get('retry_blocks')
           if retry is not None:
               assert isinstance(retry,list) and retry and len(set(retry))==len(retry)
@@ -88,7 +90,7 @@ jobs:
           python -m pip install litert-lm-api==0.20.1
           curl --fail --location --retry 2 --connect-timeout 30 --max-time 300 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm' -o model.litertlm
           echo 'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc  model.litertlm' | sha256sum -c
-      - name: Actual inference on up to 50 assigned cases, checkpoint each result
+      - name: Actual inference on assigned cases, checkpoint each result
         env:
           HF_HUB_OFFLINE: '1'
           PYTHONUNBUFFERED: '1'

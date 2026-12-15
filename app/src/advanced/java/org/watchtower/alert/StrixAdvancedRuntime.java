@@ -28,8 +28,8 @@ public final class StrixAdvancedRuntime {
         "Do not certify a campsite, route, water source, medical diagnosis or emergency action as safe. " +
         "Do not provide treatment instructions, weapon guidance or combat tactics. " +
         "Use supplied offline reference material for relevant low-risk planning, acknowledge missing information, " +
-        "and defer urgent or medical questions to the existing emergency guidance and professional help. " +
-        "Do not execute actions or claim to dispatch help. Keep the answer concise.";
+        "and lead with urgent protective action and professional help before secondary logistics. Do not contradict fixed local checks. " +
+        "Do not execute actions or claim to dispatch help. Keep identities and quantities distinct. State one checked numerical result. Describe only visible image evidence. Answer briefly and finish the response.";
 
     private StrixAdvancedRuntime() {}
 

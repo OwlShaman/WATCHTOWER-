@@ -93,7 +93,7 @@ function renderAdvancedResult(){
 function advancedResult(ticket,photoTicket,ok,answer){
  if(!advancedCurrent()||ticket!==advancedTurn.ticket||photoTicket!==imageTicket)return;
  advancedTurn.failed=!ok;
- advancedTurn.answer=(ok?'STRIX Advanced · generated locally — verify independently.\n\n':'Advanced runtime error ·\n\n')+answer;
+ advancedTurn.answer=(advancedTurn.fixed?advancedTurn.fixed+'\n\n':'')+(ok?'STRIX Advanced · generated locally — verify independently.\n\n':'Advanced runtime error ·\n\n')+answer;
  if(page==='ask')renderAdvancedResult();
 }
 // Route by the purpose of the local tool, not by a topic keyword.
@@ -104,7 +104,38 @@ function advancedTask(mode){
 }
 // Transfer the existing STRIX rule results and full guide index to Gemma by
 // retrieval. Do not treat generated assistant advice as an observed fact.
+// Independent, bounded safety checks. No inferred diagnosis or hidden image facts.
+// Keep the user's latest question authoritative; history is context, not a new observation.
+function advancedGrounding(q,rows){
+ const current=String(q||'');
+ const followup=/\b(revise|earlier|previous|update|new information|still|what changed|now)\b/i.test(current);
+ const recent=rows.slice(-3).map(r=>String(r.text||'')).join('\n');
+ const text=(followup?recent+'\n':'')+current;
+ const notices=[];
+ const diabetic=/\b(diabet\w*|hypoglyc\w*|low blood (?:sugar|glucose)|low glucose)\b/i.test(text);
+ if(diabetic&&/\b(confus\w*|disorient\w*|unconscious|seizure|faint\w*|unable to swallow|cannot swallow|can't swallow|unresponsive)\b/i.test(text)){
+   notices.push('Possible serious medical emergency: seek emergency medical help now; check glucose if possible without delaying help. Never give food or drink to someone who is not alert or cannot swallow safely. Follow the prescribed emergency plan and dispatcher instructions. Do not guess a glucose value. Source: American Diabetes Association, severe hypoglycemia guidance.');
+ }
+ const equipment=/\b(medical (?:equipment|device|devices)|ventilator|oxygen concentrator|life.support)\b/i.test(text);
+ if(equipment&&/\b(power (?:outage|failure|loss)|electricity|battery|batteries|deplet\w*|blackout)\b/i.test(text)){
+   notices.push('If the person depends on the device for survival, contact emergency services immediately; arrange approved backup power or medically appropriate transport with caregivers. Do not assume a shelter has power, accessibility or transport. Source: FDA, medical devices and natural disasters.');
+ }
+ // A narrow explicit-input calculator: no guesses about efficiency, battery health,
+ // changing loads, extra batteries, or critical-device runtime.
+ let arithmetic='';
+ const energy=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:watt[- ]hours?|Wh)\b/gi)];
+ const load=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:watts?|W)\b(?!\s*[- ]?hours?)/gi)];
+ if(!equipment&&energy.length===1&&load.length===1&&/\b(?:battery|energy)\b/i.test(current)&&/\b(?:how (?:many hours|long)|duration|runtime|run time)\b/i.test(current)&&!/\b(?:efficiency|percent|%|variable|changing|multiple|additional|series|parallel|peak|surge)\b/i.test(current)){
+   const e=Number(energy[0][1]),w=Number(load[0][1]);
+   if(Number.isFinite(e)&&Number.isFinite(w)&&e>=0&&w>0&&Number.isFinite(e/w)){
+     arithmetic='Ideal constant-load runtime: '+e+' Wh / '+w+' W = '+Number((e/w).toPrecision(10))+' hours. Real runtime may be shorter; this is not a safety guarantee.';
+   }
+ }
+ return {notices,arithmetic};
+}
+
 function buildAdvancedPrompt(q,rows,r,localResult,visual){
+ const grounding=advancedGrounding(q,rows);
  const task=advancedTask(r.mode);
  const instruction=task==='explain'
    ? 'Explain the separate civilian safety guidance using the reported circumstances. Address overlapping hazards, environment, group needs, resources and communication limitations. Ask about missing facts. Do not invent emergency procedures, medical treatments, combat or evasion instructions or override safety guidance.'
@@ -112,7 +143,7 @@ function buildAdvancedPrompt(q,rows,r,localResult,visual){
    ? 'Explain the local tool calculation or missing inputs; do not change its numbers or invent inventory.'
    :'Answer the actual question, including multi-part general knowledge and survival questions. Adapt to supplied equipment, people and surroundings; distinguish observations from assumptions. Do not invent saved records or provide hazardous instructions.';
  // Prioritize the actual rules engine's selected guides before lexical matches.
- const reported=rows.map(v=>String(v.text||'')).join('\n').slice(-1200);
+ const reported=rows.slice(-12).map((v,i)=>'Report '+(i+1)+': '+String(v.text||'')).join('\n').slice(-1400);
  const lookup=reported+'\n'+q;
  const ids=new Set((r.guides||[]).map(String));
  const matches=[...books.filter(b=>ids.has(b.id)),...searchGuides(lookup)];
@@ -127,11 +158,12 @@ function buildAdvancedPrompt(q,rows,r,localResult,visual){
    if(available<120)break;
    references+=entry.slice(0,available-1)+'\n';
  }
- const observed=visual?'\nAn image is attached. Describe visible features relevant to the question; do not infer hidden hazards or certify safety.':'';
+ const observed=visual?'\nImage: name only clearly visible objects and actions; describe uncertain details as uncertain. Do not invent medical equipment, people, locations, motives or hidden conditions. Do not treat a question as evidence about the photo.':'';
  const local=task==='conversation'?'':String(localResult||'').slice(0,1250);
  // Bound input for the mobile runtime; prioritize current question and rules.
- return (instruction+observed+'\nCurrent question: '+q.slice(0,2000)+
-   '\nEarlier user reports (not independently verified):\n'+reported+
+ return (instruction+'\nAnswer the exact current task. In urgent situations lead with the immediate life-preserving action, then at most 3 short next steps. Otherwise use at most 130 words unless essential. Preserve counts and identity of individuals; one person leaving does not establish the location or movement of others. Latest explicit updates replace conflicting older reports, but do not invent arrivals. Check arithmetic and give one consistent final number. Finish the answer, do not start unnecessary sections.'+observed+'\nCurrent question: '+q.slice(0,2000)+
+   '\nLocal fixed checks (use if applicable; do not contradict):\n'+[...grounding.notices,grounding.arithmetic].filter(Boolean).join('\n')+
+   '\nEarlier user reports in order (not independently verified):\n'+reported+
    '\nSeparate local tool output (not new evidence):\n'+local+
    '\nRelevant offline references (not necessarily current):\n'+references).slice(0,6200);
 }
@@ -145,6 +177,8 @@ actions.advanced=()=>{
  const r=scenario(text,{...mergedConditions(rows,context),turns:[...rows,...(currentQuery?[currentNote()]:[])]});
  const task=advancedTask(r.mode);
  const localResult=($('#guideResults')?.innerText||'');
+ const grounding=advancedGrounding(q,rows);
+ const fixed=[...grounding.notices,grounding.arithmetic].filter(Boolean).join('\n\n');
  const promptText=buildAdvancedPrompt(q,rows,r,localResult,siteImage!==null);
  const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText};
  if(siteImage){
@@ -153,7 +187,7 @@ actions.advanced=()=>{
    canvas.getContext('2d').drawImage(siteImage,0,0,canvas.width,canvas.height);
    payload.data=canvas.toDataURL('image/jpeg',.87).split(',')[1];
  }
- advancedTurn={ticket:payload.ticket,time:currentTime,photo:imageTicket,question:currentQuery,task,answer:'STRIX Advanced · processing on this device…'};
+ advancedTurn={ticket:payload.ticket,time:currentTime,photo:imageTicket,question:currentQuery,task,fixed,answer:(fixed?fixed+'\n\n':'')+'STRIX Advanced · processing on this device…'};
  renderAdvancedResult();
  prompt('kit:advanced',JSON.stringify(payload));
 };

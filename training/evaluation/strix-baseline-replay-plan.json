@@ -1,0 +1,26 @@
+{
+  "baseline_candidate": "eb72ca26dbf06668dd77a7bb37751dce33811422",
+  "baseline_preparation": 49615074394,
+  "baseline_initial_run": 49615834526,
+  "baseline_retry_run": 49624268182,
+  "baseline_final_retry_run": 49637983782,
+  "baseline_recovered_artifacts": [
+    16924635628,
+    16924253092,
+    16919704684,
+    16923631071
+  ],
+  "policy": "Never mix candidate fingerprints. Complete baseline; prepare improved candidate on identical inputs; replay batch 1 before advancing. Assess actual responses separately from runtime completion. No paid resources or device certification.",
+  "improvements": [
+    "fixed urgent medical device and diabetes escalation checks",
+    "bounded explicit battery runtime calculation",
+    "ordered reports and identity retention",
+    "visible image evidence only",
+    "concise complete responses",
+    "25-case jobs supported for fresh waves"
+  ],
+  "sources": [
+    "https://diabetes.org/living-with-diabetes/hypoglycemia-low-blood-glucose/severe",
+    "https://www.fda.gov/medical-devices/emergency-situations-medical-devices/fda-offers-tips-about-medical-devices-and-natural-disasters"
+  ]
+}

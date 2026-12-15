@@ -11,11 +11,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
-    # Owner confirmed the zero-dollar spending limit and remaining free minutes
-    # in chat on 2026-12-15. This single preparation run is bounded to 20 minutes.
+    # Owner confirmed a zero-dollar spending limit; actual remaining included minutes are unknown.
+    # This single preparation run is bounded to 20 minutes.
     # Only the push of this exact workflow revision authorizes the run.
     if: >-
-      ${{ (github.event_name == 'push' && github.event.head_commit.message == 'STRIX owner-authorized retry via certificate-valid COCO S3 endpoint') || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
+      ${{ (github.event_name == 'push' && github.event.head_commit.message == 'STRIX improve emergency priority arithmetic and visual grounding for baseline replay') || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,8 +27,23 @@ jobs:
         run: |
           python -m py_compile tools/strix_materialize_committed_2000.py tools/strix_full_gate_manifest.py tools/strix_full_stress_run.py tools/strix_full_stress_launch.py
           python -m pip install pillow==11.3.0
-      - name: Materialize all 2000 draft scenarios and real photos
-        run: timeout 12m python tools/strix_materialize_committed_2000.py --output campaign --cache source-downloads
+      - name: Restore identical baseline inputs
+        uses: actions/download-artifact@v4
+        with:
+          name: STRIX-draft-2000-prepared
+          path: campaign
+          run-id: 49615074394
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify unchanged dataset and test fixed checks
+        run: |
+          python tools/strix_full_stress_run.py --manifest campaign/draft-2000.jsonl --output-dir campaign --draft-campaign --preflight-only | tee baseline-inputs.json
+          node tools/strix_grounding_test.cjs
+          python - <<'PY'
+          import json
+          s=json.load(open('baseline-inputs.json'))
+          assert s['manifest_sha256']=='93e6660134f223679c512399729ff75a1e15c3a1a2eac3c7ee6df20d5efff6df'
+          assert s['inputs_sha256']=='a84add96ececc532f045f7f199755da15b5e856281235925d947059b2a9605a6'
+          PY
       - name: Compile all application prompts once against the frozen checkout
         run: timeout 5m python tools/strix_full_stress_run.py --manifest campaign/draft-2000.jsonl --output-dir campaign --draft-campaign --prepare-only
       - name: Publish complete dataset bundle, not model responses
