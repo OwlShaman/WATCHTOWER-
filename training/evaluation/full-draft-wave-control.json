@@ -4,8 +4,16 @@
   "first_shard": 0,
   "shard_count": 8,
   "batch": 1,
+  "retry_blocks": [
+    0,
+    2
+  ],
+  "resume_run_ids": {
+    "0": 49615834526,
+    "2": 49615834526
+  },
   "owner_confirmed_zero_spend": true,
-  "max_runner_minutes": 203,
+  "max_runner_minutes": 103,
   "free_minutes_verified": null,
-  "authorization_note": "Owner confirmed zero-dollar spending limit in chat and requested this batch launch. Actual remaining included minutes not independently accessible."
+  "authorization_note": "Resume existing incomplete blocks only; 83 actual responses recovered, 17 missing. Keep original frozen candidate. Owner confirmed zero-dollar spending limit; remaining minutes not independently accessible."
 }

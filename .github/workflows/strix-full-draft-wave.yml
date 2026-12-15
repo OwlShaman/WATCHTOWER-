@@ -13,7 +13,7 @@ concurrency:
 jobs:
   plan:
     if: >-
-      ${{ !github.event.repository.private || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' || (github.event_name == 'push' && github.event.head_commit.message == 'STRIX launch batch 1 of 10 under owner-confirmed zero-spend limit') }}
+      ${{ !github.event.repository.private || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' || (github.event_name == 'push' && github.event.head_commit.message == 'STRIX resume incomplete batch one blocks with live checkpoint counts') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -36,6 +36,12 @@ jobs:
           blocks=[{'first':i,'count':min(2,first+count-i),
                    'resume_run_id':c.get('resume_run_ids',{}).get(str(i),'')}
                    for i in range(first,first+count,2)]
+          retry=c.get('retry_blocks')
+          if retry is not None:
+              assert isinstance(retry,list) and retry and len(set(retry))==len(retry)
+              assert all(type(i) is int and i in [b['first'] for b in blocks] for i in retry)
+              blocks=[b for b in blocks if b['first'] in retry]
+              assert all(b['resume_run_id'] for b in blocks)
           assert all(b['resume_run_id']=='' or
                      (type(b['resume_run_id']) is int and b['resume_run_id']>0) for b in blocks)
           # No fabricated minute balance: user confirmed a zero-spend Actions limit.
@@ -90,7 +96,30 @@ jobs:
           COUNT: ${{ matrix.count }}
         run: |
           mkdir -p evidence
-          timeout --signal=TERM --kill-after=15s 38m python tools/strix_full_stress_launch.py --draft-campaign --manifest campaign/draft-2000.jsonl --prepared-prompts campaign/compiled-prompts.jsonl --model model.litertlm --output-dir evidence --shards 80 --workers 1 --start-shard "$FIRST" --shard-count "$COUNT"
+          timeout --signal=TERM --kill-after=15s 38m python tools/strix_full_stress_launch.py --draft-campaign --manifest campaign/draft-2000.jsonl --prepared-prompts campaign/compiled-prompts.jsonl --model model.litertlm --output-dir evidence --shards 80 --workers 1 --start-shard "$FIRST" --shard-count "$COUNT" &
+          pid=$!
+          while kill -0 "$pid" 2>/dev/null; do
+            python - <<'PY'
+          import os,json
+          from pathlib import Path
+          first,count=int(os.environ['FIRST']),int(os.environ['COUNT'])
+          latest={}
+          for n in range(first,first+count):
+              p=Path('evidence')/f'shard-{n:04d}.jsonl'
+              if p.exists():
+                  for line in p.read_text().splitlines():
+                      try:
+                          r=json.loads(line)
+                      except json.JSONDecodeError:
+                          continue
+                      latest[r['id']]=r
+          responses=sum(r.get('status')=='response' for r in latest.values())
+          errors=sum(r.get('status')=='runtime_error' for r in latest.values())
+          print(f'LIVE block {first}: {responses}/{25*count} actual responses; {errors} recorded runtime errors',flush=True)
+          PY
+            sleep 20
+          done
+          wait "$pid"
       - name: Preserve completed and partial journals
         if: always()
         uses: actions/upload-artifact@v4
