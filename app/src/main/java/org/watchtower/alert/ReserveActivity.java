@@ -101,7 +101,12 @@ public final class ReserveActivity extends GateActivity {
                         .invoke(null,getApplicationContext(),question,jpeg);
                 advancedReply(ticket,photoTicket,answer,true);
             }catch(Exception|LinkageError|OutOfMemoryError e){
-                advancedReply(ticket,photoTicket,"Advanced could not answer. Check the installed model and available memory. The standard offline guidance remains available.",false);
+                Throwable cause=e instanceof java.lang.reflect.InvocationTargetException && e.getCause()!=null?e.getCause():e;
+                String detail;
+                if(cause.getClass().getName().equals("org.watchtower.alert.StrixAdvancedRuntime$PilotFailure")&&cause.getMessage()!=null)
+                    detail=cause.getMessage();
+                else detail="Advanced request failed before a response ("+cause.getClass().getSimpleName()+").";
+                advancedReply(ticket,photoTicket,detail+"\n\nStandard offline guidance remains available. Do not redownload the model just because inference failed.",false);
             }finally{busy.set(false);}
         });
     }
