@@ -83,6 +83,39 @@ let pendingKey='',replyTo='',earlier=[],draft='',lastQuestion='',currentTime=nul
 function chatRows(){return [...observations,...earlier]}
 function currentNote(){return {text:currentQuery,replyTo,time:currentTime??Date.now(),conditions:cleanConditions(context)}}
 function resetChat(){replyTo=pendingKey='';earlier=[];draft='';lastQuestion='';currentTime=null}
+let advancedPilot=false;
+function enableAdvancedPilot(){advancedPilot=true;if(page==='ask')draw()}
+function advancedResult(ticket,photoTicket,ok,answer){
+ if(ticket!==askSequence||photoTicket!==imageTicket||page!=='ask')return;
+ const panel=$('#advancedResponse');if(!panel)return;
+ panel.textContent=(ok?'Experimental model response — verify independently.\n\n':'')+answer;
+}
+actions.advanced=()=>{
+ if(!advancedPilot||!native)return;
+ const q=currentQuery||chatRows().at(-1)?.text||'';
+ if(!q||draft.trim())return toast('Send your question first.');
+ const rows=chatRows(),text=joined(currentQuery,rows);
+ const r=scenario(text,{...mergedConditions(rows,context),turns:[...rows,...(currentQuery?[currentNote()]:[])]});
+ // First native pilot is restricted to low-risk campsite and equipment questions.
+ // Keep safety, unknown/conflicted reports, and deterministic calculations separate.
+ if(r.mode!=='lookup'||!/\b(camp(?:site|ing)?|tent|tarp|sleeping bag|gear|backpack|packing|shelter)\b/i.test(text)||
+ /\b(injur\w*|bleed\w*|wound\w*|poison\w*|dose|medic\w*|sick\w*|chok\w*|weapon\w*|gun\w*|shoot\w*|attack\w*|combat|firearm\w*|explos\w*|invasion|evad\w*)\b/i.test(text)){
+   return toast('This pilot handles low-risk campsite and equipment questions only. Use the existing guidance for emergencies.');
+ }
+ const reference=searchGuides(text).filter(b=>b.category!=='First aid').slice(0,2)
+   .map(b=>b.label+' ('+b.agency+'): '+b.urgent+' '+b.steps.join(' ')).join('\n').slice(0,2500);
+ const promptText='User-reported context (not verified):\n'+text.slice(0,1800)+
+   '\nCurrent question: '+q.slice(0,2000)+'\nOptional reference (verify relevance):\n'+reference;
+ const payload={ticket:++askSequence,photoTicket:imageTicket,q:promptText};
+ if(siteImage){
+   const canvas=document.createElement('canvas'),scale=Math.min(1,768/Math.max(siteImage.width,siteImage.height));
+   canvas.width=Math.max(1,Math.round(siteImage.width*scale));canvas.height=Math.max(1,Math.round(siteImage.height*scale));
+   canvas.getContext('2d').drawImage(siteImage,0,0,canvas.width,canvas.height);
+   payload.data=canvas.toDataURL('image/jpeg',.87).split(',')[1];
+ }
+ $('#advancedResponse').textContent='Processing on this device…';
+ prompt('kit:advanced',JSON.stringify(payload));
+};
 function chatUI(){
  const rows=chatRows(),active=currentQuery||rows.length;
  const recent=currentQuery||rows.at(-1)?.text;
@@ -99,7 +132,8 @@ function chatUI(){
    '<small>US emergency? Call 911 when safe. I can’t send help. Offline preview. STRIX cannot diagnose or replace professional medical advice.</small></div>';
  return '<div class="chatShell">'+(active?history+'<div class="yourTurn">'+esc(recent)+'</div>'+
     '<div class="replyLabel"><i></i>STRIX <span>· Offline</span></div>':intro)+(siteImage?'<canvas id="askPhotoPreview" aria-label="Attached photo" style="max-width:100%;max-height:160px;object-fit:contain;border-radius:8px"></canvas><small>Photo stays in this chat on your device.</small>':'')+
-    '<div class="stack" id="guideResults" aria-live="polite"></div><div id="similar"></div>'+tools+
+    '<div class="stack" id="guideResults" aria-live="polite"></div><div id="similar"></div>'+
+    (advancedPilot?'<section class="panel"><h3>Advanced · experimental local model</h3><small>Import the verified model once. Preview low-risk camping and equipment questions; existing guidance remains authoritative.</small><div class="row">'+btn('open','Import model','tiny','advancedImport')+(active?btn('advanced','Advanced preview','tiny'):'')+'</div><p id="advancedResponse" style="white-space:pre-wrap" aria-live="polite"></p></section>':'')+tools+
     '<div class="composer"><div class="row" style="flex-wrap:wrap;gap:8px">'+(native?btn('open','Camera','tiny','sitephoto'):'')+'<label for="askPhotoFile" style="cursor:pointer">Attach photo</label><input id="askPhotoFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Attach photo to STRIX">'+(siteImage?btn('detach','Remove photo','tiny'):'')+'</div><div class="chatInput"><button type="button" data-act="context" class="conditions" aria-label="Change conditions">'+(conditionLabels(context)?'●':'+')+'</button>'+
     '<textarea id="query" rows="1" maxlength="2000" enterkeyhint="send" aria-label="Message STRIX" placeholder="'+(active?'Reply or tell me what changed…':'Message STRIX…')+'">'+esc(draft)+'</textarea>'+
     '<button type="button" class="send" data-act="best" aria-label="Send message"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'+
