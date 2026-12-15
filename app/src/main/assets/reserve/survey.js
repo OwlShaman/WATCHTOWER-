@@ -64,10 +64,10 @@ async function fetchImageData(source){
    c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
    c.getContext('2d').drawImage(im,0,0,c.width,c.height);siteImage=c;
    let small=document.createElement('canvas');small.width=small.height=224;small.getContext('2d').drawImage(c,0,0,224,224);
-   loadingImage=true;
+   loadingImage=!advancedPilot;
    frameData=small.toDataURL('image/jpeg',.92).split(',')[1];
    if(origin==='survey'){drawSite();actions.siteCheck()}else draw();
-   prompt('kit:classify',JSON.stringify({ticket,data:frameData,q:(origin==='survey'?joined(get('siteEvent')):(draft||currentQuery)).slice(0,1800)||'outdoor camp shelter',docs:guideTexts()}))
+   if(!advancedPilot)prompt('kit:classify',JSON.stringify({ticket,data:frameData,q:(origin==='survey'?joined(get('siteEvent')):(draft||currentQuery)).slice(0,1800)||'outdoor camp shelter',docs:guideTexts()}))
  }catch(_){if(ticket===imageTicket){discardPhoto();toast('Choose a smaller JPEG, PNG or WebP photo.');if(page==='survey'||page==='ask')draw()}}
 }
 function imageResult(ticket,list){
@@ -123,7 +123,7 @@ actions.combine=()=>{
  attachedSite=[get('siteEvent'),get('siteGear'),...flags,marks.some(m=>m.k==='hazard')?'Site hazard marked':'',marks.some(m=>m.k==='water')?'Unverified water source':''].filter(Boolean).join('. ');
  const q=joined(attachedSite);if(q.length>1800)throw Error('Shorten the situation first.');
  currentQuery=attachedSite||'campsite and shelter';topic='';go('ask');
- if(!loadingImage)actions.semantic();
+ if(advancedPilot){currentTime=Date.now();advancedTurn=null;actions.advanced()}else if(!loadingImage)actions.semantic();
  $('#guideResults').scrollIntoView({block:'start'})
 };
 actions.undoMark=()=>{marks.pop();drawSite();actions.siteCheck()};
@@ -134,7 +134,7 @@ actions.siteCheck=()=>{
  const plan=sitePlan({notes,gear,flags,people,days,pins:marks,labels:imageLabels});
  const guesses=(imageLabels||[]).filter(l=>l.score>=.20).slice(0,3);
  $('#siteResults').innerHTML='<section class="panel"><div class="upper">Photo evidence</div><p>'+(siteImage?'Scaled frame · '+siteImage.width+' × '+siteImage.height:'No photo loaded')+'</p>'+
- '<small>Model suggestions · '+(loadingImage?'Processing on phone…':!siteImage?'None':!imageLabels?'Model unavailable':guesses.map(l=>esc(l.name)+' · '+num(l.score,2)).join(' / ')||'No strong labels')+'. These are similarity scores for the whole image. Check each suggestion in person.</small>'+
+ '<small>'+(advancedPilot?'Advanced edition · Review with STRIX to analyze the photo. Manual site checks below remain available.':'Model suggestions · '+(loadingImage?'Processing on phone…':!siteImage?'None':!imageLabels?'Model unavailable':guesses.map(l=>esc(l.name)+' · '+num(l.score,2)).join(' / ')||'No strong labels')+'. These are similarity scores for the whole image. Check each suggestion in person.')+'</small>'+
  (plan.questions.length?'<div class="rule"><h3>Check in person</h3><small>Prompts from the photo. No hazard has been confirmed by the model.</small>'+plan.questions.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>':'')+
  '<h3>Your marks</h3>'+(marks.map((p,i)=>'<span style="color:'+siteZones[p.k][1]+'">'+(i+1)+' · '+siteZones[p.k][0]+(plan.stop&&p.k==='shelter'?' — suspended':'')+'</span>').join('')||'<small>Choose a marker and tap the photo. Locations and distances are unverified.</small>')+
  '<h2>'+esc(plan.status)+'</h2>'+plan.lines.map(x=>'<p>'+esc(x)+'</p>').join('')+
