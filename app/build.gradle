@@ -28,3 +28,10 @@ tasks.matching { it.name in ['preReleaseBuild','packageRelease','assembleRelease
 
 android { androidResources { noCompress += 'onnx' } }
 dependencies { implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.21.0' }
+
+// Opt-in native Advanced pilot: keep the regular debug and release builds unchanged.
+// Build with -PstrixAdvanced=true :app:assembleDebug using a JDK 21 Gradle host.
+if (providers.gradleProperty('strixAdvanced').orNull == 'true') {
+    android.sourceSets.debug.java.srcDir 'src/advanced/java'
+    dependencies { debugImplementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.1' }
+}
