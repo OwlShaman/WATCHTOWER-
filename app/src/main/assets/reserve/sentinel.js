@@ -60,6 +60,7 @@ function strixMenu(){
 }
 function guideTexts(){return books.map(b=>b.label+' '+(b.keys||''))}
 actions.semantic=()=>{
+ if(advancedPilot){if(advancedInstalled)actions.advanced();else toast('Install Advanced to use the local AI. Offline guides remain available.');return}
  const q=joined(currentQuery,chatRows());if(!q||q.length>1800)throw Error('Enter a short question or trim your observations.');
  $('#similar').textContent='Matching saved references on device…';
  prompt('kit:related',JSON.stringify({ticket:++askSequence,q,docs:guideTexts(),...(frameData?{data:frameData}:{})}))
