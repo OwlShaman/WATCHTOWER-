@@ -46,7 +46,7 @@ public final class ReserveActivity extends GateActivity {
         JSONObject request=new JSONObject(value);
         int n=request.getInt("ticket");
         String call=(photo?"imageResult(":"relatedResult(")+n+",";
-        if(!busy.compareAndSet(false,true)){browser.evaluateJavascript(call+"null)",null);notice("Model busy. Try again.");return;}
+        // Advanced is the only learned model in this build. Never acquire the\n        // inference worker or load ONNX for legacy classifier requests.\n        if(advancedEnabled()){browser.evaluateJavascript(call+"null)",null);return;}\n        if(!busy.compareAndSet(false,true)){browser.evaluateJavascript(call+"null)",null);notice("Model busy. Try again.");return;}
         inference.execute(()->{
             JSONObject answer=null;
             try{
