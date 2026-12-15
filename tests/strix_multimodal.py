@@ -9,6 +9,10 @@ import tempfile
 
 # SHA-256 from the upstream file pages, checked 2026-12-14.
 CANDIDATES = {
+    # Revision 6a0bf3fab41647c7c22732fcef5755942d1ebc88; Android/desktop variant.
+    "gemma4-e4b": {
+        "gemma-4-E4B-it.litertlm": "f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc",
+    },
     "gemma4-e2b": {
         "gemma-4-E2B-it.litertlm": "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c",
     },
