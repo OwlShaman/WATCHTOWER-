@@ -72,14 +72,19 @@ def services():
             data.append([kind,p.tags.get("name","")[:100],round(lat,6),round(lon,6),("node" if p.is_node() else "way")+str(p.id)])
         if not data:raise ValueError("No services found")
         return data
+from national_maps import national_reference
+
+def nationwide():
+    return national_reference(read)
+
 def bundle():
-    data=dict(servicesDate='2026-12-13',date=str(datetime.date.today()),roads="",counties=[],forests=[],services=[])
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        jobs={f.__name__:pool.submit(f) for f in (roads,forests,counties,services)}
+    data=dict(servicesDate='2026-12-13',date=str(datetime.date.today()),roads="",counties=[],forests=[],services=[],nationwide=None)
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        jobs={f.__name__:pool.submit(f) for f in (roads,forests,counties,services,nationwide)}
         for k,t in jobs.items():
             try:data[k]=t.result()
             except Exception as e:print("Field kit unavailable",k,str(e)[:130])
-            print("Field kit",k,len(data[k]))
+            print("Field kit",k,len(data[k]) if data[k] is not None else 0)
     blob=json.dumps(data,ensure_ascii=True,separators=(',',':')).replace("<",r"\u003c")
     (out/"region.js").write_text("window.REGION="+blob+";\n")
 if __name__=="__main__":bundle()
