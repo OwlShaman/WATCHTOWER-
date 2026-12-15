@@ -14,7 +14,8 @@ jobs:
     # Owner confirmed the zero-dollar spending limit and remaining free minutes
     # in chat on 2026-12-15. This single preparation run is bounded to 20 minutes.
     # Only the push of this exact workflow revision authorizes the run.
-    if: ${{ github.event_name == 'push' && github.event.head_commit.message == 'STRIX: owner-authorized zero-spend full dataset preparation' || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
+    if: >-
+      ${{ (github.event_name == 'push' && github.event.head_commit.message == 'STRIX owner-authorized zero-spend dataset preparation retry') || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
