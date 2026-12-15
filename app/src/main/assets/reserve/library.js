@@ -102,6 +102,39 @@ function advancedTask(mode){
  if(['water','coverage','stock'].includes(mode))return 'calculate';
  return 'conversation';
 }
+// Transfer the existing STRIX rule results and full guide index to Gemma by
+// retrieval. Do not treat generated assistant advice as an observed fact.
+function buildAdvancedPrompt(q,rows,r,localResult,visual){
+ const task=advancedTask(r.mode);
+ const instruction=task==='explain'
+   ? 'Explain the separate civilian safety guidance using the reported circumstances. Address overlapping hazards, environment, group needs, resources and communication limitations. Ask about missing facts. Do not invent emergency procedures, medical treatments, combat or evasion instructions or override safety guidance.'
+   :task==='calculate'
+   ? 'Explain the local tool calculation or missing inputs; do not change its numbers or invent inventory.'
+   :'Answer the actual question, including multi-part general knowledge and survival questions. Adapt to supplied equipment, people and surroundings; distinguish observations from assumptions. Do not invent saved records or provide hazardous instructions.';
+ // Prioritize the actual rules engine's selected guides before lexical matches.
+ const reported=rows.map(v=>String(v.text||'')).join('\n').slice(-1200);
+ const lookup=reported+'\n'+q;
+ const ids=new Set((r.guides||[]).map(String));
+ const matches=[...books.filter(b=>ids.has(b.id)),...searchGuides(lookup)];
+ const selected=[...new Map(matches.map(b=>[b.id,b])).values()];
+ let references='';
+ for(const b of selected){
+   // Medical and other high-stakes guides remain visible in the verified local
+   // tools. The generator may explain their purpose, not invent treatments.
+   const entry=b.label+' ['+b.agency+'] '+b.urgent+
+     (b.category==='First aid'?'': ' '+b.steps.join(' '));
+   const available=1200-references.length;
+   if(available<120)break;
+   references+=entry.slice(0,available-1)+'\n';
+ }
+ const observed=visual?'\nAn image is attached. Describe visible features relevant to the question; do not infer hidden hazards or certify safety.':'';
+ const local=task==='conversation'?'':String(localResult||'').slice(0,1250);
+ // Bound input for the mobile runtime; prioritize current question and rules.
+ return (instruction+observed+'\nCurrent question: '+q.slice(0,2000)+
+   '\nEarlier user reports (not independently verified):\n'+reported+
+   '\nSeparate local tool output (not new evidence):\n'+local+
+   '\nRelevant offline references (not necessarily current):\n'+references).slice(0,6200);
+}
 actions.advanced=()=>{
  if(!advancedPilot||!native||!advancedInstalled)return;
  if(draft.trim()){actions.best();return}
@@ -111,19 +144,9 @@ actions.advanced=()=>{
  const rows=chatRows(),text=joined(currentQuery,rows);
  const r=scenario(text,{...mergedConditions(rows,context),turns:[...rows,...(currentQuery?[currentNote()]:[])]});
  const task=advancedTask(r.mode);
- const localResult=($('#guideResults')?.innerText||'').slice(0,2400);
- const instruction=task==='explain'
-   ? 'Explain the existing civilian safety guidance in terms of the reported situation. Identify uncertainties, unmet communication needs and relevant questions. Do not invent new emergency procedures, medical treatment, combat or evasion instructions. Do not override the separate safety guidance.'
-   :task==='calculate'
-   ? 'Explain the local calculation or missing inputs. Do not replace the calculated numbers or invent inventory.'
-   :'Answer the actual question, including complex and multi-part questions. Explain assumptions and uncertainty. Do not invent saved records or give hazardous instructions.';
- const reference=searchGuides(text).filter(b=>b.category!=='First aid').slice(0,2)
-   .map(b=>b.label+' ('+b.agency+'): '+b.urgent+' '+b.steps.join(' ')).join('\n').slice(0,2500);
- const promptText=instruction+'\nCurrent question: '+q.slice(0,2000)+
-   '\nEarlier user reports (not independently verified):\n'+text.slice(-1800)+
-   '\nLocal tool output (reference, not new user evidence):\n'+(task==='conversation'?'':localResult)+
-   '\nOptional offline reference:\n'+reference.slice(0,800);
- const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText.slice(0,7600)};
+ const localResult=($('#guideResults')?.innerText||'');
+ const promptText=buildAdvancedPrompt(q,rows,r,localResult,siteImage!==null);
+ const payload={ticket:++advancedSequence,photoTicket:imageTicket,q:promptText};
  if(siteImage){
    const canvas=document.createElement('canvas'),scale=Math.min(1,768/Math.max(siteImage.width,siteImage.height));
    canvas.width=Math.max(1,Math.round(siteImage.width*scale));canvas.height=Math.max(1,Math.round(siteImage.height*scale));
