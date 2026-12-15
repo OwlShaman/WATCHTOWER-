@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/strix-advanced-pilot.yml'
       - 'app/src/advanced/**'
+      - 'app/src/androidTest/java/org/watchtower/alert/ReleaseSmoke.java'
       - 'app/src/main/assets/reserve/library.js'
       - 'app/build.gradle'
       - 'app/src/main/java/org/watchtower/alert/ReserveActivity.java'
@@ -17,7 +18,7 @@ concurrency:
 jobs:
   compile:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -80,13 +81,49 @@ jobs:
           Pause or reopen STRIX and tap Download Advanced to resume retained bytes.
           Remove model discards saved bytes; checksum failures discard corrupt data.
           A server that refuses HTTP range requests will not overwrite saved progress.
-          Background continuation and transfer speed are not yet device-tested.
+          See INSTALLER-INTERRUPT.txt and INSTALLER-RESUME.txt for emulator recovery evidence.
+          Background continuation and Pixel transfer speed are not yet device-tested.
           Once verified and installed, enable airplane mode and disable Wi-Fi. Restart the app.
           Ask a low-risk camping equipment question, then attach a campsite photo
           and send a question about it. Tap Advanced preview to request native inference.
           Report loading time, output, and any failure. The runtime and model have
           not yet been tested together on an actual Android phone.
           TXT
+      - name: Compile Android installer instrumentation
+        run: gradle --no-daemon -PstrixAdvanced=true :app:assembleDebugAndroidTest
+      - name: Enable KVM for the disposable Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run actual installer interrupt and resume on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disk-size: 8192M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -partition-size 8192
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            adb install -r advanced-test/WATCHTOWER-STRIX-Advanced-test.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e strixInstaller interrupt org.watchtower.alert.reserve.test/org.watchtower.alert.ReleaseSmoke | tee advanced-test/INSTALLER-INTERRUPT.txt
+            grep -q STRIX_INSTALLER_INTERRUPT advanced-test/INSTALLER-INTERRUPT.txt
+            adb shell am force-stop org.watchtower.alert.reserve
+            adb shell run-as org.watchtower.alert.reserve ls -l files/strix-advanced | tee advanced-test/INSTALLER-SAVED.txt
+            grep -q 'gemma-4-E4B-it.litertlm.partial' advanced-test/INSTALLER-SAVED.txt
+            adb shell am instrument -w -e strixInstaller resume org.watchtower.alert.reserve.test/org.watchtower.alert.ReleaseSmoke | tee advanced-test/INSTALLER-RESUME.txt
+            grep -q 'STRIX_INSTALLER_RESUME_COMPLETE.*single_copy=true sha256_verified=true' advanced-test/INSTALLER-RESUME.txt
+      - name: Preserve installer evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-installer-evidence
+          path: advanced-test/INSTALLER-*.txt
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload Advanced experimental test APK
         uses: actions/upload-artifact@v4
         with:
