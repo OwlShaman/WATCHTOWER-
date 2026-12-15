@@ -33,7 +33,53 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Bundle the standard offline reference assets
+        run: |
+          mkdir -p app/src/main/assets
+          curl --fail --retry 3 --location https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson -o /tmp/world.json
+          python3 -c 'import json; d=json.load(open("/tmp/world.json")); assert len(d["features"]) > 150; json.dump([f["geometry"] for f in d["features"]],open("app/src/main/assets/world.json","w"),separators=(",",":"))'
+          curl --fail --retry 3 --location https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_populated_places.geojson -o /tmp/cities.json
+          python3 -c 'import json; d=json.load(open("/tmp/cities.json")); out=[[f["properties"].get("NAME") or f["properties"].get("name") or "",f["geometry"]["coordinates"][1],f["geometry"]["coordinates"][0],int(f["properties"].get("SCALERANK",f["properties"].get("scalerank",9)) or 9)] for f in d["features"] if f["geometry"]["type"]=="Point"]; out=[r for r in out if r[0]]; assert len(out)>500; json.dump(out,open("app/src/main/assets/cities.json","w"),separators=(",",":"))'
+          python3 -m pip install --quiet Pillow
+          python3 tests/bundle_earth.py
+      - name: Run offline regression checks
+        run: bash tests/run.sh
       - name: Compile and package the opt-in Android build
         run: gradle --no-daemon -PstrixAdvanced=true :app:assembleDebug
-      # No distribution artifact: this compile test does not bundle the generated
-      # offline reference assets or exercise real model inference on ARM64.
+      - name: Verify Advanced APK contents and signature
+        run: |
+          mkdir -p advanced-test
+          cp app/build/outputs/apk/debug/app-debug.apk advanced-test/WATCHTOWER-STRIX-Advanced-test.apk
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("advanced-test/WATCHTOWER-STRIX-Advanced-test.apk") as apk:
+              names = set(apk.namelist())
+              for name in ("assets/world.json", "assets/cities.json", "assets/reserve/index.html", "assets/reserve/library.js", "lib/arm64-v8a/liblitertlm_jni.so"):
+                  assert name in names, "Missing " + name
+              assert any(b"Lorg/watchtower/alert/StrixAdvancedRuntime;" in apk.read(n) for n in names if n.startswith("classes") and n.endswith(".dex")), "Advanced adapter absent"
+              assert b"enableAdvancedPilot" in apk.read("assets/reserve/library.js")
+          print("Advanced adapter, ARM64 runtime and offline assets present; inference not tested")
+          PY
+          cd advanced-test
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs WATCHTOWER-STRIX-Advanced-test.apk | tee APK-SIGNATURE.txt
+          sha256sum WATCHTOWER-STRIX-Advanced-test.apk > SHA256SUMS.txt
+          cat > TESTING.txt <<'TXT'
+          EXPERIMENTAL DEBUG APK. Not approved for emergency or medical reliance.
+          Model file (3,654,467,584 bytes), download separately:
+          https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm
+          SHA256: f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc
+          Open STRIX, choose Import model, and select the downloaded file.
+          Allow space for both the downloaded and imported copies (at least 8 GB free).
+          Once imported, enable airplane mode and disable Wi-Fi. Restart the app.
+          Ask a low-risk camping equipment question, then attach a campsite photo
+          and send a question about it. Tap Advanced preview to request native inference.
+          Report loading time, output, and any failure. The runtime and model have
+          not yet been tested together on an actual Android phone.
+          TXT
+      - name: Upload Advanced experimental test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WATCHTOWER-STRIX-Advanced-test
+          path: advanced-test/
+          if-no-files-found: error
+          retention-days: 7
