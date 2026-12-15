@@ -37,7 +37,7 @@ public final class StrixAdvancedRuntime {
         if (!java.util.Arrays.asList(android.os.Build.SUPPORTED_64_BIT_ABIS).contains("arm64-v8a")) {
             throw new IllegalStateException("Advanced pilot requires ARM64");
         }
-        if (prompt == null || prompt.isBlank() || prompt.length() > 8000 ||
+        if (prompt == null || prompt.trim().isEmpty() || prompt.length() > 8000 ||
                 (jpeg != null && jpeg.length > 1000000)) {
             throw new IllegalArgumentException("Invalid or oversized request");
         }
