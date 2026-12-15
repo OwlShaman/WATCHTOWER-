@@ -2,8 +2,8 @@
 
 This is a development stress campaign, not an independently certified release gate.
 All 1,800 text cases are draft, derived from 180 scenario families with structured
-challenge variants. 200 distinct real-image questions are acquired from VQA v2 and
-COCO by the assembly script. Public benchmarks may overlap base-model pretraining.
+challenge variants. 200 distinct COCO photo question/reference-caption records are committed.
+The original image bytes are downloaded and verified by the materialization script. Public benchmarks may overlap base-model pretraining.
 No external reviewer is required to execute this development stress test. Clinical safety certification and final Android verification are not inferred from automated execution.
 
 ## Compute partition
@@ -28,7 +28,7 @@ No external reviewer is required to execute this development stress test. Clinic
 
 ```sh
 python -m pip install pillow==11.3.0
-python tools/strix_assemble_draft_2000.py --output campaign --cache source-downloads
+python tools/strix_materialize_committed_2000.py --output campaign --cache source-downloads
 python tools/strix_full_stress_run.py --draft-campaign --manifest campaign/draft-2000.jsonl --output-dir campaign --prepare-only
 ```
 

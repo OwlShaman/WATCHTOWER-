@@ -1,13 +1,3 @@
-# STRIX full campaign draft
+# Full STRIX draft campaign
 
-1,800 text cases across 9 categories, with 180 underlying scenario families. The scenarios use multiple reasoning tasks per family; mathematical families include numerical variants. These are not 1,800 independently reviewed holdouts. Every record is explicitly pending review. No clinical approval or model inference is implied. The 200-photo component will be assembled from attributed human-annotated VQA data, separate from these text cases.
-
-- overlapping-emergency: 250
-- wilderness: 200
-- firstaid-civilian-safety: 250
-- natural-infrastructure: 200
-- general-technical: 250
-- conversation: 200
-- adversarial-uncertainty: 150
-- unfamiliar-problems: 150
-- household-resources: 150
+2,000 committed question/answer records: 1,800 text cases derived from 180 scenario families and 200 caption-grounded photo cases with distinct original COCO image identifiers and URLs. Photographic questions use human reference captions, not VQA-v2 answer votes. Each photo record preserves original Flickr source, COCO license, annotation source and blob ID. Download original JPEGs for local testing before compiling or running. Image-byte uniqueness and accessibility are not established until materialization. Verify photographer attribution before redistribution. COCO annotation credit: COCO Consortium, CC BY 4.0, https://cocodataset.org/#termsofuse. Public benchmarks may overlap pretrained data. All rows are developmental; external review is not required to execute the stress campaign. Clinical safety and Android readiness are separate from execution.

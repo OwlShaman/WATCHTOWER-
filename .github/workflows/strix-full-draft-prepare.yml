@@ -24,10 +24,10 @@ jobs:
           python-version: '3.12'
       - name: Validate scripts
         run: |
-          python -m py_compile tools/strix_assemble_draft_2000.py tools/strix_full_gate_manifest.py tools/strix_full_stress_run.py tools/strix_full_stress_launch.py
+          python -m py_compile tools/strix_materialize_committed_2000.py tools/strix_full_gate_manifest.py tools/strix_full_stress_run.py tools/strix_full_stress_launch.py
           python -m pip install pillow==11.3.0
       - name: Materialize all 2000 draft scenarios and real photos
-        run: timeout 12m python tools/strix_assemble_draft_2000.py --output campaign --cache source-downloads
+        run: timeout 12m python tools/strix_materialize_committed_2000.py --output campaign --cache source-downloads
       - name: Compile all application prompts once against the frozen checkout
         run: timeout 5m python tools/strix_full_stress_run.py --manifest campaign/draft-2000.jsonl --output-dir campaign --draft-campaign --prepare-only
       - name: Publish complete dataset bundle, not model responses

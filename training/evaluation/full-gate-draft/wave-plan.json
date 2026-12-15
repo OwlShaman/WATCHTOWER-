@@ -96,6 +96,6 @@
   ],
   "historical_inference_seconds_per_case": 36.553533333333334,
   "hosted_free_quota": "unverified",
-  "status": "pending complete draft manifest and authorized compute",
+  "status": "2000 question/reference records committed; photo bytes require materialization; authorized compute pending",
   "batch_size": 200
 }
