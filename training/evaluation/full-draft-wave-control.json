@@ -5,15 +5,13 @@
   "shard_count": 8,
   "batch": 1,
   "retry_blocks": [
-    0,
-    2
+    6
   ],
   "resume_run_ids": {
-    "0": 49615834526,
-    "2": 49615834526
+    "6": 49615834526
   },
   "owner_confirmed_zero_spend": true,
-  "max_runner_minutes": 103,
+  "max_runner_minutes": 53,
   "free_minutes_verified": null,
-  "authorization_note": "Resume existing incomplete blocks only; 83 actual responses recovered, 17 missing. Keep original frozen candidate. Owner confirmed zero-dollar spending limit; remaining minutes not independently accessible."
+  "authorization_note": "Four latest artifacts verified: 190 unique actual responses, 223 turns, zero recorded runtime errors, same candidate fingerprint. Resume remaining ten cases in block 6 only. Owner confirmed zero-dollar spending limit; remaining minutes not independently accessible."
 }
