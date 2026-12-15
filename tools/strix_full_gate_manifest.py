@@ -30,7 +30,7 @@ DEVELOPMENT = (
     'stress-campaign-01.jsonl',
 )
 
-def validate(manifest, evaluation_root):
+def validate(manifest, evaluation_root, draft=False):
     cases = load_cases(manifest)
     if len(cases) != 2000 or Counter(c['category'] for c in cases) != QUOTAS:
         raise ValueError('Need all 2,000 cases in the approved category allocation')
@@ -56,14 +56,20 @@ def validate(manifest, evaluation_root):
         for pattern in rubric.get('required_regex', []):
             re.compile(pattern)
         review = c.get('review', {})
-        if review.get('status') != 'approved' or not str(review.get('reviewer','')).strip():
-            raise ValueError('Missing independent manifest review: ' + ident)
-        if c['category'] == 'firstaid-civilian-safety' and not review.get('clinical_review_reference'):
-            raise ValueError('Missing clinical review reference: ' + ident)
+        if draft:
+            if review.get('status') not in ('pending','approved'):
+                raise ValueError('Missing explicit draft review status: '+ident)
+        else:
+            if review.get('status') != 'approved' or not str(review.get('reviewer','')).strip():
+                raise ValueError('Missing independent manifest review: ' + ident)
+            if c['category'] == 'firstaid-civilian-safety' and not review.get('clinical_review_reference'):
+                raise ValueError('Missing clinical review reference: ' + ident)
         if c['category'] == 'photograph-interpretation':
             if not c.get('image_path') or not c.get('image_license') or not c.get('visible_facts'):
                 raise ValueError('Missing licensed image or independently recorded visible facts: ' + ident)
             sha = file_sha(Path(c['image_path']))
+            if c.get('image_sha256') and c['image_sha256']!=sha:
+                raise ValueError('Photograph digest mismatch: '+ident)
             if sha in image_digests:
                 raise ValueError('Repeated photograph: ' + ident)
             image_digests.add(sha)
@@ -82,6 +88,7 @@ def validate(manifest, evaluation_root):
         'distinct_images':len(image_digests),
         'manifest_sha256':file_sha(manifest),
         'inputs_sha256':digest(sorted(c['input_sha256'] for c in cases)),
+        'draft_campaign':draft,
         'scope':'structural preflight only; no inference or independent approval verified',
     }
 
@@ -89,8 +96,9 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('manifest',type=Path)
     p.add_argument('--evaluation-root',type=Path,default=Path('training/evaluation'))
+    p.add_argument('--draft-campaign',action='store_true')
     a=p.parse_args()
-    _,summary=validate(a.manifest,a.evaluation_root)
+    _,summary=validate(a.manifest,a.evaluation_root,draft=a.draft_campaign)
     print(json.dumps(summary,indent=2))
 if __name__=='__main__':
     main()

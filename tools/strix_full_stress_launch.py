@@ -25,12 +25,19 @@ def main():
     p.add_argument('--manifest',type=Path,required=True)
     p.add_argument('--model',type=Path,required=True)
     p.add_argument('--output-dir',type=Path,required=True)
-    p.add_argument('--shards',type=int,default=8)
+    p.add_argument('--shards',type=int,default=80)
+    p.add_argument('--draft-campaign',action='store_true')
+    p.add_argument('--prepared-prompts',type=Path)
+    p.add_argument('--start-shard',type=int,default=0)
+    p.add_argument('--shard-count',type=int)
     p.add_argument('--workers',type=int,default=1)
     a=p.parse_args()
     if not 1<=a.workers<=a.shards<=2000:
         raise ValueError('Invalid worker/shard count')
-    cases,summary=validate(a.manifest.resolve(),ROOT/'training/evaluation')
+    count=a.shards-a.start_shard if a.shard_count is None else a.shard_count
+    if not 0<=a.start_shard<a.shards or not 1<=count<=a.shards-a.start_shard:
+        raise ValueError('Invalid shard wave')
+    cases,summary=validate(a.manifest.resolve(),ROOT/'training/evaluation',draft=a.draft_campaign)
     print(json.dumps(summary),flush=True)
     if a.model.stat().st_size!=PINNED_SIZE or file_sha(a.model)!=PINNED_SHA:
         raise ValueError('Installed model integrity check failed')
@@ -45,12 +52,16 @@ def main():
         cmd=[sys.executable,str(RUNNER),'--manifest',str(a.manifest.resolve()),
              '--model',str(a.model.resolve()),'--output-dir',str(out),
              '--shards',str(a.shards),'--shard',str(i),'--retry-errors']
+        if a.draft_campaign:
+            cmd.append('--draft-campaign')
+        if a.prepared_prompts:
+            cmd.extend(['--prepared-prompts',str(a.prepared_prompts.resolve())])
         with (out/('shard-%04d.log'%i)).open('a',encoding='utf-8') as log:
             return subprocess.run(cmd,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,
                                   env={**os.environ,'HF_HUB_OFFLINE':'1'}).returncode
     exits={}
     with ThreadPoolExecutor(max_workers=a.workers) as pool:
-        futures={pool.submit(launch,i):i for i in range(a.shards)}
+        futures={pool.submit(launch,i):i for i in range(a.start_shard,a.start_shard+count)}
         for f in as_completed(futures):
             i=futures[f]
             exits[i]=f.result()
@@ -90,10 +101,13 @@ def main():
             'actual_response_count':counts['response'],'runtime_errors':counts['runtime_error'],
             'missing':2000-len(all_results),'worker_exit_codes':exits,
             'fingerprint':next(iter(fingerprints),None),'quality_approved':0,
-            'formal_gate_passed':False,'android_verified':False}
+            'formal_gate_passed':False,'android_verified':False,'draft_campaign':a.draft_campaign,
+            'wave_start':a.start_shard,'wave_shards':count}
     (out/'execution-summary.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(result,indent=2),flush=True)
-    return int(counts['response']!=2000 or any(exits.values()))
+    assigned_wave={c['id'] for i in range(a.start_shard,a.start_shard+count) for c in cases[i::a.shards]}
+    wave_ok=all(all_results.get(i,{}).get('status')=='response' for i in assigned_wave)
+    return int(not wave_ok or any(exits.values()))
 
 if __name__=='__main__':
     raise SystemExit(main())
