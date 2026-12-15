@@ -13,7 +13,7 @@ concurrency:
 jobs:
   plan:
     if: >-
-      ${{ !github.event.repository.private || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' || (github.event_name == 'push' && github.event.head_commit.message == 'STRIX resume final ten incomplete batch one cases') }}
+      ${{ !github.event.repository.private || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' || (github.event_name == 'push' && github.event.head_commit.message == 'STRIX execute improved 200-case baseline replay') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:

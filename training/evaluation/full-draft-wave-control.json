@@ -1,17 +1,12 @@
 {
-  "candidate": "eb72ca26dbf06668dd77a7bb37751dce33811422",
-  "dataset_run_id": 49615074394,
+  "candidate": "6a8b40e5b2ba61ad87f7eab5845d03e5fa3a3bb2",
+  "dataset_run_id": 49639102260,
   "first_shard": 0,
   "shard_count": 8,
   "batch": 1,
-  "retry_blocks": [
-    6
-  ],
-  "resume_run_ids": {
-    "6": 49615834526
-  },
+  "block_size": 1,
   "owner_confirmed_zero_spend": true,
-  "max_runner_minutes": 53,
+  "max_runner_minutes": 403,
   "free_minutes_verified": null,
-  "authorization_note": "Four latest artifacts verified: 190 unique actual responses, 223 turns, zero recorded runtime errors, same candidate fingerprint. Resume remaining ten cases in block 6 only. Owner confirmed zero-dollar spending limit; remaining minutes not independently accessible."
+  "authorization_note": "User requested actual improved baseline stress test. Eight 25-case jobs, two concurrent, fresh journals. No paid resources."
 }
