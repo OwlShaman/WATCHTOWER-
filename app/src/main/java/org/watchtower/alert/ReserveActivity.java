@@ -25,7 +25,7 @@ public final class ReserveActivity extends GateActivity {
     String backup;
     androidx.activity.result.ActivityResultLauncher<com.journeyapps.barcodescanner.ScanOptions> scanner;
     private final java.util.concurrent.ExecutorService inference=java.util.concurrent.Executors.newSingleThreadExecutor();
-    private final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
+    private static final java.util.concurrent.atomic.AtomicBoolean busy=new java.util.concurrent.atomic.AtomicBoolean();
     private final androidx.activity.result.ActivityResultLauncher<Void> camera=registerForActivityResult(
         new androidx.activity.result.contract.ActivityResultContracts.TakePicturePreview(),b->{
             if(b==null||!ready)return;
@@ -110,6 +110,138 @@ public final class ReserveActivity extends GateActivity {
             if(!isDestroyed()&&!isFinishing())
                 new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message)
                     .setPositiveButton("OK",null).show();
+        });
+    }
+    private static final String ADVANCED_FILE="gemma-4-E4B-it.litertlm";
+    private static final long ADVANCED_SIZE=3654467584L;
+    private static final String ADVANCED_SHA="f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc";
+    private static final String ADVANCED_URL="https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm";
+    private java.nio.file.Path advancedDirectory() throws IOException {
+        java.nio.file.Path root=getFilesDir().toPath().resolve("strix-advanced");
+        java.nio.file.Files.createDirectories(root);
+        if(!java.nio.file.Files.isDirectory(root,java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Unsafe model directory");
+        return root;
+    }
+    private java.net.HttpURLConnection openAdvancedDownload() throws IOException {
+        java.net.URL url=new java.net.URL(ADVANCED_URL);
+        for(int redirects=0;redirects<10;redirects++){
+            if(!"https".equalsIgnoreCase(url.getProtocol()))throw new IOException("Insecure download redirect refused");
+            java.net.HttpURLConnection conn=(java.net.HttpURLConnection)url.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(30000);
+            conn.setReadTimeout(30000);
+            conn.setRequestProperty("Accept-Encoding","identity");
+            try{
+                int status=conn.getResponseCode();
+                if(status==200)return conn;
+                if(status==301||status==302||status==303||status==307||status==308){
+                    String location=conn.getHeaderField("Location");
+                    if(location==null)throw new IOException("Missing redirect destination");
+                    url=new java.net.URL(url,location);
+                }else throw new IOException("Model server returned HTTP "+status);
+            }catch(IOException|RuntimeException e){conn.disconnect();throw e;}
+            conn.disconnect();
+        }
+        throw new IOException("Too many download redirects");
+    }
+    private void downloadAdvanced(){
+        if(!advancedEnabled())return;
+        if(!busy.compareAndSet(false,true)){notice("Model is busy. Try again.");return;}
+        final java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean();
+        final android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setTitle("Download STRIX Advanced");
+        progress.setMessage("Preparing private storage…");
+        progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        progress.setMax(100);
+        progress.setCancelable(false);
+        progress.setButton(android.app.DialogInterface.BUTTON_NEGATIVE,"Cancel",(d,w)->cancelled.set(true));
+        progress.show();
+        progress.getButton(android.app.DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v->{
+            cancelled.set(true);v.setEnabled(false);progress.setMessage("Cancelling and cleaning up…");
+        });
+        inference.execute(()->{
+            java.nio.file.Path partial=null;
+            java.net.HttpURLConnection conn=null;
+            String title="Advanced download failed",message="Unknown failure";
+            try{
+                java.nio.file.Path root=advancedDirectory();
+                java.nio.file.Path target=root.resolve(ADVANCED_FILE);
+                partial=root.resolve(ADVANCED_FILE+".partial");
+                java.nio.file.Files.deleteIfExists(partial);
+                if(java.nio.file.Files.exists(target,java.nio.file.LinkOption.NOFOLLOW_LINKS)){
+                    StrixPackage.verifyAssets(root,java.util.Collections.singletonList(new StrixPackage.Asset(ADVANCED_FILE,ADVANCED_SIZE,ADVANCED_SHA)));
+                    title="Advanced already installed";message="The local model passed verification. Use Advanced preview.";
+                }else{
+                    long free=new android.os.StatFs(root.toString()).getAvailableBytes();
+                    if(free<ADVANCED_SIZE+268435456L)throw new IOException("Need at least 3.93 GB free before downloading. Available: "+free+" bytes.");
+                    if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
+                    conn=openAdvancedDownload();
+                    long length=conn.getContentLengthLong();
+                    if(length>=0&&length!=ADVANCED_SIZE)throw new IOException("Server returned an unexpected model size: "+length+" bytes.");
+                    long count=0;
+                    int previous=-1;
+                    java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+                    try(InputStream in=conn.getInputStream();OutputStream out=java.nio.file.Files.newOutputStream(partial,java.nio.file.StandardOpenOption.CREATE_NEW,java.nio.file.StandardOpenOption.WRITE)){
+                        byte[] buf=new byte[1024*1024];
+                        for(int n;(n=in.read(buf))!=-1;){
+                            if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
+                            count+=n;
+                            if(count>ADVANCED_SIZE)throw new IOException("Server returned too many bytes");
+                            out.write(buf,0,n);hash.update(buf,0,n);
+                            final int percent=(int)(100L*count/ADVANCED_SIZE);
+                            if(percent!=previous){
+                                previous=percent;
+                                runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&progress.isShowing()&&!cancelled.get()){progress.setMessage("Downloading directly to WATCHTOWER…");progress.setProgress(percent);}});
+                            }
+                        }
+                    }
+                    if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
+                    if(count!=ADVANCED_SIZE)throw new IOException("Incomplete model: "+count+" of "+ADVANCED_SIZE+" bytes.");
+                    if(!ADVANCED_SHA.equals(StrixPackage.hex(hash.digest())))throw new IOException("Model checksum mismatch");
+                    // Flush the verified file before publishing it under its final name.
+                    try(java.io.RandomAccessFile file=new java.io.RandomAccessFile(partial.toFile(),"rw")){file.getFD().sync();}
+                    if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
+                    if(java.nio.file.Files.exists(target,java.nio.file.LinkOption.NOFOLLOW_LINKS))throw new IOException("Model already exists; refusing to overwrite.");
+                    android.system.Os.rename(partial.toString(),target.toString());
+                    title="Advanced model installed";
+                    message="The model passed size and checksum verification. One local copy is stored. Disconnect the network and try Advanced preview; inference remains experimental.";
+                }
+            }catch(Exception e){
+                if(cancelled.get()||Thread.currentThread().isInterrupted()){
+                    title="Download cancelled";message="The incomplete model will be removed.";
+                }else{
+                    String detail=e.getMessage();
+                    message=detail==null||detail.contains("https://")||detail.contains("/")?e.getClass().getSimpleName():detail;
+                    message+="\n\nIncomplete downloads are removed. Retry using a stable connection.";
+                }
+            }finally{
+                if(conn!=null)conn.disconnect();
+                if(partial!=null)try{java.nio.file.Files.deleteIfExists(partial);}catch(IOException e){message+="\nCleanup failed. Use Remove model to reclaim storage.";}
+                busy.set(false);
+                final String resultTitle=title,resultMessage=message;
+                runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()){progress.dismiss();advancedImportReport(resultTitle,resultMessage);}});
+            }
+        });
+    }
+    private void removeAdvanced(){
+        if(!advancedEnabled())return;
+        if(!busy.compareAndSet(false,true)){notice("Model is busy. Try again.");return;}
+        inference.execute(()->{
+            try{
+                java.nio.file.Path root=advancedDirectory();
+                java.nio.file.Files.deleteIfExists(root.resolve(ADVANCED_FILE));
+                java.nio.file.Files.deleteIfExists(root.resolve(ADVANCED_FILE+".partial"));
+                // Remove only recognized abandoned import staging files, never unrelated data.
+                try(java.nio.file.DirectoryStream<java.nio.file.Path> dirs=java.nio.file.Files.newDirectoryStream(root,"import-*")){
+                    for(java.nio.file.Path dir:dirs)if(java.nio.file.Files.isDirectory(dir,java.nio.file.LinkOption.NOFOLLOW_LINKS)){
+                        java.nio.file.Files.deleteIfExists(dir.resolve(ADVANCED_FILE));
+                        java.nio.file.Files.deleteIfExists(dir);
+                    }
+                }
+                advancedImportReport("Advanced model removed","Model files removed. Existing offline guides and saved notes are unchanged.");
+            }catch(Exception e){advancedImportReport("Removal incomplete","Some model files could not be removed. Try again.");}
+            finally{busy.set(false);}
         });
     }
     private void importAdvanced(Uri uri){
@@ -334,6 +466,18 @@ public final class ReserveActivity extends GateActivity {
     void notice(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     void open(String key){
         switch(key){
+            case "advancedDownload":
+                if(advancedEnabled())new android.app.AlertDialog.Builder(this)
+                    .setTitle("Download STRIX Advanced")
+                    .setMessage("Download 3.65 GB directly into private app storage. Use Wi-Fi and keep this screen open. A failed or cancelled download is removed; no second copy is required.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->downloadAdvanced()).show();
+                break;
+            case "advancedRemove":
+                if(advancedEnabled())new android.app.AlertDialog.Builder(this)
+                    .setTitle("Remove Advanced model?")
+                    .setMessage("This removes the downloaded AI model and incomplete model files, not your saved notes or offline guides.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->removeAdvanced()).show();
+                break;
             case "advancedImport":
                 if(advancedEnabled())new android.app.AlertDialog.Builder(this)
                     .setTitle("Import STRIX Advanced (experimental)")
