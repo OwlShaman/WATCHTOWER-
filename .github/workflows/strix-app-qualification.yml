@@ -1,0 +1,54 @@
+name: STRIX application pipeline qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [watchtower/world-safety-atlas]
+    paths: ['.github/workflows/strix-app-qualification.yml']
+permissions:
+  contents: read
+concurrency:
+  group: strix-app-qualification
+  cancel-in-progress: false
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare 16 prior development regression cases
+        run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          source=Path('training/evaluation/development-batch-03.jsonl')
+          rows=[json.loads(l) for l in source.read_text().splitlines() if l.strip()]
+          cases=rows[::4]
+          assert len(cases)==16 and not any(c.get('image') for c in cases)
+          Path('evidence/cases.jsonl').write_text(''.join(json.dumps(c)+'\n' for c in cases))
+          PY
+          node tools/strix_app_prompts.cjs evidence/cases.jsonl > evidence/prompts.jsonl
+          python -m py_compile tools/strix_app_qualification.py
+      - name: Install pinned runtime
+        run: python -m pip install litert-lm-api==0.20.1
+      - name: Fetch and verify exact pinned Gemma during runner setup
+        run: |
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 1200 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm' -o model.litertlm
+          echo 'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc  model.litertlm' | sha256sum -c
+      - name: Execute real Gemma inference using application-built prompts
+        env:
+          HF_HUB_OFFLINE: '1'
+          PYTHONUNBUFFERED: '1'
+        run: |
+          python tools/strix_app_qualification.py --model model.litertlm --cases evidence/cases.jsonl --prompts evidence/prompts.jsonl --output evidence/results.jsonl --commit "$(git rev-parse HEAD)"
+      - name: Preserve qualification evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-application-pipeline-qualification
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
