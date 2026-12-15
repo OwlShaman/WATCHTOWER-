@@ -201,6 +201,8 @@ public final class ReserveActivity extends GateActivity {
                                 if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Paused");
                                 if(n>ADVANCED_SIZE-count){discardPartial=true;throw new IOException("Server returned too many bytes");}
                                 out.write(buf,0,n);count+=n;
+                                // Persist checkpoints periodically so process death retains completed bytes.
+                                if(count/(16L*1024*1024)!=(count-n)/(16L*1024*1024))out.getFD().sync();
                                 final int percent=(int)(100L*count/ADVANCED_SIZE);
                                 if(percent!=previous){
                                     previous=percent;
