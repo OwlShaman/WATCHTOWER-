@@ -100,7 +100,7 @@ function renderPhotoCamp(q,answer){
  const a=photoCampAdvice(imageLabels);
  return '<section class="panel"><h2>Camp setup from your photo</h2>'+
  '<small>'+(loadingImage?'Analyzing photo on device…':a.hints.length?'Possible scene matches (unverified): '+esc(a.hints.join(' / ')): 'No reliable visual match available')+'</small>'+
- (answer&&answer.mode==='safety'&&answer.urgent?'<p>Address the reported emergency first. Camp recommendations are suspended.</p>':a.lines.map(l=>'<p>'+esc(l)+'</p>').join('')+
+ (answer&&answer.mode==='safety'&&answer.urgent?'<p>Address the reported emergency first. Camp recommendations are suspended.</p>':a.lines.map(l=>'<p>'+esc(l)+'</p>').join(''))+
  '<p><strong>To refine this:</strong> How many people, what shelter equipment, and what weather or ground conditions are you dealing with?</p>'+
  btn('guide','Site selection & tarps','','camp')+'</section>'
 }
