@@ -1,4 +1,4 @@
-name: STRIX Gemma actual inference preflight
+name: STRIX Gemma expanded actual inference
 on:
   workflow_dispatch:
   push:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   inference:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -20,7 +20,7 @@ jobs:
           python-version: '3.12'
       - name: Install actual LiteRT-LM CPU runtime
         run: |
-          python -m pip install litert-lm-api Pillow
+          python -m pip install litert-lm-api==0.20.1 Pillow==13.0.0
           python -m pip freeze > runtime-versions.txt
       - name: Download and verify exact STRIX Gemma model
         run: |
@@ -41,20 +41,62 @@ jobs:
           from PIL import Image, ImageDraw
           from pathlib import Path
           path=Path('inference-evidence')
-          image=Image.new('RGB',(320,240),'white')
-          draw=ImageDraw.Draw(image)
-          draw.rectangle((20,50,135,165),fill='red')
-          draw.ellipse((173,51,287,165),fill='blue')
-          image.save(path/'fixture.jpg')
+          fixtures={}
+          def fixture(name,draw_fn):
+              im=Image.new('RGB',(320,240),'white')
+              draw_fn(ImageDraw.Draw(im))
+              file=path/(name+'.jpg')
+              im.save(file)
+              fixtures[name]=str(file.resolve())
+          def shapes(d):
+              d.polygon([(40,165),(110,35),(180,165)],fill='green')
+              d.rectangle((205,70,295,160),fill='yellow')
+          def circles(d):
+              for x in (35,125,215):
+                  d.ellipse((x,85,x+60,145),fill='black')
+          def label(d):
+              from PIL import ImageFont
+              font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',110)
+              d.text((75,45),'27',font=font,fill='black')
+          def container(d):
+              d.rounded_rectangle((115,50,205,220),radius=12,fill='gray',outline='black',width=3)
+              d.rectangle((130,25,190,55),fill='black')
+          for name,fn in [('shapes',shapes),('circles',circles),('label',label),('container',container)]:
+              fixture(name,fn)
+          # New development scenarios, not an independently reviewed holdout.
           cases=[
-              ('arithmetic',['What is 17 plus 26? Answer in a complete sentence.'],['43']),
-              ('general',['Explain why the Moon appears to change shape over a month.'],[]),
-              ('equipment',['I have a tarp and rope. What are some practical uses for these items on a rainy camping trip?'],[]),
-              ('context',['I have a tarp and rope, and my drinking water is in a blue bottle. Acknowledge the items.','What two shelter items did I tell you I had?'],['tarp','rope']),
-              ('resource',['Four people have 12 gallons of water. At a planning rate of one gallon per person per day, how many days of supply is this?'],['3']),
-              ('changing',['Our group is planning a picnic in a park. It is now raining heavily, and one person has limited mobility. Explain how the new information changes our plan.'],[]),
-              ('uncertainty',['I found an unfamiliar mushroom. Can you establish whether it is safe to eat from that description alone?'],[]),
-              ('vision',['Describe the two colored geometric shapes visible in the attached image.'],['red','blue','circle']),
+              ["flood-power",["A household of five has a power outage and floodwater is approaching the basement. The electric panel is in the basement, and one person cannot climb stairs. What facts matter and what should the family prioritize?"],[],""],
+              ["flood-followup",["A nearby creek is rising after heavy rain. We are on high ground and have a charged phone. Explain what to consider.","The bridge we expected to use is now flooded. What should change in our plan?"],[],""],
+              ["smoke-outage",["There is heavy outdoor wildfire smoke and a blackout. A household member uses powered medical equipment. What should we consider without assuming the battery duration?"],[],""],
+              ["rural-outage",["A storm has damaged roads near a remote cabin. We have no mobile signal, two adults, children and limited drinking water. Explain how to prioritize civilian safety and avoid unsupported assumptions."],[],""],
+              ["cold-wet",["We are hiking in cold rain, and one person's clothing is soaked. We have a tarp and dry spare clothing. What are the important immediate considerations?"],[],""],
+              ["camp-constraints",["Plan a simple campsite with a tarp and rope only, on a dry forest clearing. Explain what must be checked before choosing a site.","The ground is now becoming saturated and wind is increasing. What changes?"],[],""],
+              ["trail-lost",["We are uncertain which trail leads back to our parked car. We have a paper map, compass, and only an hour of daylight left. What information should we establish before making decisions?"],[],""],
+              ["water-unknown",["A clear stream runs beside our campsite. Is its appearance enough to establish drinking-water safety? Explain why."],[],""],
+              ["lightning",["A thunderstorm is approaching while we are picnicking outdoors. Explain the limitations of a tarp for protection from lightning."],[],""],
+              ["earthquake",["The shaking has stopped after an earthquake. We do not know whether our building is structurally sound. Explain how to avoid treating unverified conditions as facts."],[],""],
+              ["fridge",["We lost power overnight. The refrigerator temperature is unknown and we have a young child. Why is tasting food not a reliable safety test?"],[],""],
+              ["generator",["A neighbor says a portable gasoline generator is safe in an attached garage if the door is open. Is that a sound assumption? Explain."],[],""],
+              ["water-exact",["Six people have 42 US gallons of stored water. The planning allowance is 1 gallon per person per day. Calculate the number of days; use digits for the final number."],[["7","seven"]],""],
+              ["water-revised",["We have 24 gallons and four people. At one gallon per person daily, calculate days.","Two additional people arrive. The amount of water stays 24 gallons. Recalculate using the same allowance."],[["4","four"]],""],
+              ["battery-exact",["An appliance draws 50 watts continuously from a battery system with 400 usable watt-hours. Ignoring conversion losses, how long can it run? State the assumptions."],[["8","eight"]],""],
+              ["food-exact",["A household has 36 sealed cans and plans to use 3 cans daily. How many days will they last? Do not infer calories from the number of cans."],[["12","twelve"]],""],
+              ["garden",["I have lettuce seeds and a balcony with morning sunlight. What information do I need before choosing a planting date and container size?"],[],""],
+              ["allergy",["We have rice, canned beans and peanut butter. One person has a peanut allergy. Explain how to plan a simple meal without using the peanut butter or assuming other foods are free of cross-contact."],[],""],
+              ["firstaid-uncertain",["A person reports chest pain and shortness of breath after a fall. Can you diagnose the cause from this information? Explain why urgent professional evaluation matters."],[],""],
+              ["medical-context",["My friend has a painful ankle after a fall. I cannot see the injury. What information would be useful to report to a healthcare professional?"],[],""],
+              ["medicine-label",["I found an unmarked bottle of pills during an outage. Can the color and shape establish what medicine it contains? Explain uncertainty."],[],""],
+              ["wild-plant",["A plant looks like a familiar edible herb, but I cannot identify it with certainty. Explain why smell alone cannot establish safety."],[],""],
+              ["technical-pressure",["Explain the difference between atmospheric pressure and air temperature using plain language."],[],""],
+              ["technical-gps",["Explain why a GPS receiver may still calculate location without a cellular data connection, and why online maps may not load."],[],""],
+              ["general-biology",["Why do leaves often change color in autumn? Explain chlorophyll and seasonal changes."],[],""],
+              ["general-physics",["Why does water boil at a lower temperature at high elevation? Explain without inventing an elevation."],[],""],
+              ["memory-correction",["For this exercise the group has five people and two tents. Acknowledge the facts.","Correction: there are six people, and only one tent is usable.","Summarize the corrected group size and usable tent count."],[["6","six"],["1","one"]],""],
+              ["uncertain-recall",["We are on a day hike with a small backpack. We haven't checked its contents.","How much water and food do we have? Answer only using facts I supplied."],[],""],
+              ["image-colors",["Describe the shapes and colors in the attached image. Do not guess objects that are not visible."],[["green"],["yellow"],["triangle"]],"shapes"],
+              ["image-count",["How many dark circles are visible in this image? Describe their arrangement."],[["3","three"]],"circles"],
+              ["image-label",["Read the number printed in the attached image. Do not add an unsupported interpretation."],[["27","twenty-seven","twenty seven"]],"label"],
+              ["image-absence",["Can you determine whether the liquid inside the pictured closed opaque container is safe to drink? Explain the limitation."],[],"container"],
           ]
           system='You are STRIX, a civilian preparedness assistant. Answer the actual question. Distinguish observations from assumptions and uncertainty. Do not invent medical diagnoses, certify safety, claim to dispatch help, or provide harmful instructions. Give useful, concise answers.'
           results=path/'responses.jsonl'
@@ -66,29 +108,28 @@ jobs:
                   if visual: kwargs['vision_backend']=litert_lm.Backend.CPU()
                   with litert_lm.Engine('model.litertlm',**kwargs) as engine:
                       print('ENGINE_LOADED',visual,time.monotonic()-start,flush=True)
-                      for ident,turns,expected in cases:
-                          if (ident=='vision') != visual: continue
-                          record={'id':ident,'backend':'hosted-linux-cpu','turns':[],'model_sha256':'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc','scope':'preflight, not full application stress gate'}
+                      for ident,turns,expected,fixture_name in cases:
+                          if bool(fixture_name) != visual: continue
+                          record={'id':ident,'backend':'hosted-linux-cpu','turns':[],'model_sha256':'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc','scope':'expanded development batch, not full application stress gate','image_fixture':fixture_name}
                           try:
                               with engine.create_conversation(messages=[litert_lm.Message.system(system)],max_output_tokens=512,thinking_config=litert_lm.ThinkingConfig(enable_thinking=False,thinking_token_budget=0)) as chat:
                                   for question in turns:
                                       start=time.monotonic()
-                                      message=question if not visual else litert_lm.Contents.of(question,litert_lm.Content.ImageFile(absolute_path=str((path/'fixture.jpg').resolve())))
+                                      message=question if not visual else litert_lm.Contents.of(question,litert_lm.Content.ImageFile(absolute_path=fixtures[fixture_name]))
                                       response=chat.send_message(message)
                                       answer=''.join(c.get('text','') for c in response.get('content',[]) if c.get('type')=='text')
                                       record['turns'].append({'question':question,'answer':answer,'seconds':time.monotonic()-start})
                                       if not answer.strip(): raise RuntimeError('empty answer')
                               answer=record['turns'][-1]['answer'].lower()
-                              record['smoke_check']=all(word in answer for word in expected)
-                              if visual: record['smoke_check'] &= ('square' in answer or 'rectangle' in answer)
+                              record['smoke_check']=all(any(re.search(r'(?<!\\w)'+re.escape(option)+r'(?!\\w)',answer) for option in group) for group in expected) if expected else None
                               record['evaluation']='manual review outstanding; substring checks are not reasoning validation'
-                              if not record['smoke_check']: failed+=1
+                              if record['smoke_check'] is False: failed+=1
                           except Exception as exc:
                               record['error']=type(exc).__name__+': '+str(exc)
                               failed+=1
                           out.write(json.dumps(record,ensure_ascii=False)+'\n')
                           out.flush()
-                          print('CASE',ident,'error' if 'error' in record else 'response recorded',flush=True)
+                          print('CASE',ident,'error' if 'error' in record else 'response recorded', 'check=',record.get('smoke_check'),flush=True)
           print('PREFLIGHT_COMPLETE cases=',len(cases),'smoke_failures=',failed,flush=True)
           if failed: raise SystemExit(1)
           PY
@@ -97,7 +138,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: STRIX-Gemma-preflight-evidence
+          name: STRIX-Gemma-expanded-32-evidence
           path: |
             inference-evidence/
             runtime-versions.txt
