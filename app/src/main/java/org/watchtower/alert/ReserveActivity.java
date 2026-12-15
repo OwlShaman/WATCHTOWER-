@@ -123,7 +123,7 @@ public final class ReserveActivity extends GateActivity {
             throw new IOException("Unsafe model directory");
         return root;
     }
-    private java.net.HttpURLConnection openAdvancedDownload() throws IOException {
+    private java.net.HttpURLConnection openAdvancedDownload(long offset) throws IOException {
         java.net.URL url=new java.net.URL(ADVANCED_URL);
         for(int redirects=0;redirects<10;redirects++){
             if(!"https".equalsIgnoreCase(url.getProtocol()))throw new IOException("Insecure download redirect refused");
@@ -132,9 +132,13 @@ public final class ReserveActivity extends GateActivity {
             conn.setConnectTimeout(30000);
             conn.setReadTimeout(30000);
             conn.setRequestProperty("Accept-Encoding","identity");
+            if(offset>0)conn.setRequestProperty("Range","bytes="+offset+"-");
             try{
                 int status=conn.getResponseCode();
-                if(status==200)return conn;
+                if(status==200||status==206){
+                    StrixDownloadRange.validate(offset,ADVANCED_SIZE,status,conn.getHeaderField("Content-Range"),conn.getContentLengthLong(),conn.getHeaderField("Content-Encoding"));
+                    return conn;
+                }
                 if(status==301||status==302||status==303||status==307||status==308){
                     String location=conn.getHeaderField("Location");
                     if(location==null)throw new IOException("Missing redirect destination");
@@ -151,54 +155,72 @@ public final class ReserveActivity extends GateActivity {
         final java.util.concurrent.atomic.AtomicBoolean cancelled=new java.util.concurrent.atomic.AtomicBoolean();
         final android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
         progress.setTitle("Download STRIX Advanced");
-        progress.setMessage("Preparing private storage…");
+        progress.setMessage("Checking saved download progress…");
         progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
         progress.setMax(100);
         progress.setCancelable(false);
-        progress.setButton(android.content.DialogInterface.BUTTON_NEGATIVE,"Cancel",(d,w)->cancelled.set(true));
+        progress.setButton(android.content.DialogInterface.BUTTON_NEGATIVE,"Pause",(d,w)->cancelled.set(true));
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         progress.show();
         progress.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v->{
-            cancelled.set(true);v.setEnabled(false);progress.setMessage("Cancelling and cleaning up…");
+            cancelled.set(true);v.setEnabled(false);progress.setMessage("Pausing and saving progress…");
         });
         inference.execute(()->{
             java.nio.file.Path partial=null;
             java.net.HttpURLConnection conn=null;
-            String title="Advanced download failed",message="Unknown failure";
+            String title="Advanced download paused",message="Unknown failure";
+            boolean discardPartial=false;
             try{
                 java.nio.file.Path root=advancedDirectory();
                 java.nio.file.Path target=root.resolve(ADVANCED_FILE);
                 partial=root.resolve(ADVANCED_FILE+".partial");
-                java.nio.file.Files.deleteIfExists(partial);
+                if(java.nio.file.Files.exists(partial,java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    && !java.nio.file.Files.isRegularFile(partial,java.nio.file.LinkOption.NOFOLLOW_LINKS))
+                    throw new IOException("Unsafe partial model file");
                 if(java.nio.file.Files.exists(target,java.nio.file.LinkOption.NOFOLLOW_LINKS)){
                     StrixPackage.verifyAssets(root,java.util.Collections.singletonList(new StrixPackage.Asset(ADVANCED_FILE,ADVANCED_SIZE,ADVANCED_SHA)));
+                    discardPartial=true;
                     title="Advanced already installed";message="The local model passed verification. Use Advanced preview.";
                 }else{
+                    long count=java.nio.file.Files.exists(partial)?java.nio.file.Files.size(partial):0;
+                    if(count>ADVANCED_SIZE){discardPartial=true;throw new IOException("Invalid oversized partial file");}
                     long free=new android.os.StatFs(root.toString()).getAvailableBytes();
-                    if(free<ADVANCED_SIZE+268435456L)throw new IOException("Need at least 3.93 GB free before downloading. Available: "+free+" bytes.");
-                    if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
-                    conn=openAdvancedDownload();
-                    long length=conn.getContentLengthLong();
-                    if(length>=0&&length!=ADVANCED_SIZE)throw new IOException("Server returned an unexpected model size: "+length+" bytes.");
-                    long count=0;
-                    int previous=-1;
-                    java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
-                    try(InputStream in=conn.getInputStream();OutputStream out=java.nio.file.Files.newOutputStream(partial,java.nio.file.StandardOpenOption.CREATE_NEW,java.nio.file.StandardOpenOption.WRITE)){
-                        byte[] buf=new byte[1024*1024];
-                        for(int n;(n=in.read(buf))!=-1;){
-                            if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
-                            count+=n;
-                            if(count>ADVANCED_SIZE)throw new IOException("Server returned too many bytes");
-                            out.write(buf,0,n);hash.update(buf,0,n);
-                            final int percent=(int)(100L*count/ADVANCED_SIZE);
-                            if(percent!=previous){
-                                previous=percent;
-                                runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&progress.isShowing()&&!cancelled.get()){progress.setMessage("Downloading directly to WATCHTOWER…");progress.setProgress(percent);}});
+                    if(free<ADVANCED_SIZE-count+268435456L)throw new IOException("Not enough free storage for the remaining model. Available: "+free+" bytes.");
+                    if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Paused");
+                    final int initial=(int)(100L*count/ADVANCED_SIZE);
+                    runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&progress.isShowing()){
+                        progress.setProgress(initial);progress.setMessage(initial>0?"Resuming saved model download…":"Downloading directly to WATCHTOWER…");
+                    }});
+                    if(count<ADVANCED_SIZE){
+                        conn=openAdvancedDownload(count);
+                        int previous=initial;
+                        try(InputStream in=conn.getInputStream();
+                            FileOutputStream out=new FileOutputStream(partial.toFile(),true)){
+                            byte[] buf=new byte[1024*1024];
+                            for(int n;(n=in.read(buf))!=-1;){
+                                if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Paused");
+                                if(n>ADVANCED_SIZE-count){discardPartial=true;throw new IOException("Server returned too many bytes");}
+                                out.write(buf,0,n);count+=n;
+                                final int percent=(int)(100L*count/ADVANCED_SIZE);
+                                if(percent!=previous){
+                                    previous=percent;
+                                    runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&progress.isShowing()&&!cancelled.get()){progress.setMessage("Downloading directly to WATCHTOWER…");progress.setProgress(percent);}});
+                                }
                             }
                         }
                     }
-                    if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
+                    if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Paused");
                     if(count!=ADVANCED_SIZE)throw new IOException("Incomplete model: "+count+" of "+ADVANCED_SIZE+" bytes.");
-                    if(!ADVANCED_SHA.equals(StrixPackage.hex(hash.digest())))throw new IOException("Model checksum mismatch");
+                    runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&progress.isShowing())progress.setMessage("Verifying complete model…");});
+                    java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+                    try(InputStream in=java.nio.file.Files.newInputStream(partial,java.nio.file.LinkOption.NOFOLLOW_LINKS)){
+                        byte[] buf=new byte[1024*1024];
+                        for(int n;(n=in.read(buf))!=-1;){
+                            if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Paused");
+                            hash.update(buf,0,n);
+                        }
+                    }
+                    if(!ADVANCED_SHA.equals(StrixPackage.hex(hash.digest()))){discardPartial=true;throw new IOException("Model checksum mismatch; corrupt data discarded");}
                     // Flush the verified file before publishing it under its final name.
                     try(java.io.RandomAccessFile file=new java.io.RandomAccessFile(partial.toFile(),"rw")){file.getFD().sync();}
                     if(cancelled.get()||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
@@ -209,18 +231,18 @@ public final class ReserveActivity extends GateActivity {
                 }
             }catch(Exception e){
                 if(cancelled.get()||Thread.currentThread().isInterrupted()){
-                    title="Download cancelled";message="The incomplete model will be removed.";
+                    title="Download paused";message="Saved bytes are retained. Select Download Advanced to resume."
                 }else{
                     String detail=e.getMessage();
                     message=detail==null||detail.contains("https://")||detail.contains("/")?e.getClass().getSimpleName():detail;
-                    message+="\n\nIncomplete downloads are removed. Retry using a stable connection.";
+                    message+=discardPartial?"\n\nInvalid model data will be removed.":"\n\nSaved progress is retained. Select Download Advanced to resume. Remove model discards saved bytes.";
                 }
             }finally{
                 if(conn!=null)conn.disconnect();
-                if(partial!=null)try{java.nio.file.Files.deleteIfExists(partial);}catch(IOException e){message+="\nCleanup failed. Use Remove model to reclaim storage.";}
+                if(discardPartial&&partial!=null)try{java.nio.file.Files.deleteIfExists(partial);}catch(IOException e){message+="\nCleanup failed. Use Remove model to reclaim storage.";}
                 busy.set(false);
                 final String resultTitle=title,resultMessage=message;
-                runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()){progress.dismiss();advancedImportReport(resultTitle,resultMessage);}});
+                runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()){getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);progress.dismiss();advancedImportReport(resultTitle,resultMessage);}});
             }
         });
     }
@@ -469,7 +491,7 @@ public final class ReserveActivity extends GateActivity {
             case "advancedDownload":
                 if(advancedEnabled())new android.app.AlertDialog.Builder(this)
                     .setTitle("Download STRIX Advanced")
-                    .setMessage("Download 3.65 GB directly into private app storage. Use Wi-Fi and keep this screen open. A failed or cancelled download is removed; no second copy is required.")
+                    .setMessage("Download 3.65 GB directly into private app storage. Wi-Fi recommended. The screen stays awake while this dialog is open. Pause or reopen STRIX to resume saved progress; Remove model discards it. No second copy is required.")
                     .setNegativeButton("Cancel",null).setPositiveButton("Download",(d,w)->downloadAdvanced()).show();
                 break;
             case "advancedRemove":
@@ -523,4 +545,20 @@ public final class ReserveActivity extends GateActivity {
         browser.evaluateJavascript("back()",r->{if(!"true".equals(r))finish();});
     }
     @Override protected void onDestroy(){ready=false;inference.shutdownNow();if(chooser!=null)chooser.onReceiveValue(null);chooser=null;backup=null;if(browser!=null)browser.destroy();super.onDestroy();}
+}
+
+/** Strict HTTP resume validation: never append an ignored or mismatched Range response. */
+final class StrixDownloadRange {
+    static void validate(long offset,long total,int status,String range,long length,String encoding)throws IOException{
+        if(offset<0||total<=0||offset>=total)throw new IOException("Invalid download offset");
+        if(encoding!=null&&!encoding.equalsIgnoreCase("identity"))throw new IOException("Unexpected transfer encoding");
+        if(offset>0){
+            String expected="bytes "+offset+"-"+(total-1)+"/"+total;
+            if(status!=206||!expected.equals(range))throw new IOException("Server did not honor the saved byte range; progress retained");
+        }else if(status!=200&&(status!=206||!("bytes 0-"+(total-1)+"/"+total).equals(range))){
+            throw new IOException("Unexpected model response range");
+        }
+        if(length>=0&&length!=total-offset)throw new IOException("Unexpected remaining download size");
+    }
+    private StrixDownloadRange(){}
 }
