@@ -18,7 +18,7 @@ import android.util.Base64;
 /** A single packaged origin. No navigation to imported files, remote pages or user-provided HTML. */
 public final class ReserveActivity extends GateActivity {
     static final String BASE="https://kit.watchtower.invalid/";
-    static final int OPEN=401, SAVE=402;
+    static final int OPEN=401, SAVE=402, ADVANCED_IMPORT=403;
     WebView browser;
     boolean ready;
     ValueCallback<Uri[]> chooser;
@@ -62,6 +62,92 @@ public final class ReserveActivity extends GateActivity {
             finally{busy.set(false);}
             String js=call+(answer==null?"null":answer.toString())+")";
             runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&ready)browser.evaluateJavascript(js,null);});
+        });
+    }
+    // The runtime class exists only in the opt-in debug build.
+    private boolean advancedEnabled(){
+        try{
+            Class.forName("org.watchtower.alert.StrixAdvancedRuntime",false,getClassLoader());
+            return WatchtowerApp.development(this);
+        }catch(ClassNotFoundException|LinkageError e){return false;}
+    }
+    private void advancedReply(int ticket,int photoTicket,String message,boolean ok){
+        String js="advancedResult("+ticket+","+photoTicket+","+ok+","+JSONObject.quote(message)+")";
+        runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&ready)browser.evaluateJavascript(js,null);});
+    }
+    private void advancedAsk(String value)throws Exception{
+        if(!advancedEnabled()||value.length()>1500000)return;
+        JSONObject request=new JSONObject(value);
+        int ticket=request.getInt("ticket"), photoTicket=request.getInt("photoTicket");
+        String question=request.getString("q");
+        if(question.length()>8000||question.trim().isEmpty()){
+            advancedReply(ticket,photoTicket,"Question exceeds the pilot context limit.",false);return;
+        }
+        if(!busy.compareAndSet(false,true)){
+            advancedReply(ticket,photoTicket,"Model is busy. Try again after the current operation.",false);return;
+        }
+        inference.execute(()->{
+            try{
+                byte[] jpeg=request.has("data")?Base64.decode(request.getString("data"),Base64.NO_WRAP):null;
+                if(jpeg!=null){
+                    if(jpeg.length>1000000)throw new IllegalArgumentException();
+                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inJustDecodeBounds=true;
+                    BitmapFactory.decodeByteArray(jpeg,0,jpeg.length,opts);
+                    if(opts.outWidth<1||opts.outHeight<1||opts.outWidth>768||opts.outHeight>768||!"image/jpeg".equals(opts.outMimeType))
+                        throw new IllegalArgumentException();
+                }
+                Class<?> runtime=Class.forName("org.watchtower.alert.StrixAdvancedRuntime");
+                String answer=(String)runtime.getMethod("answer",Context.class,String.class,byte[].class)
+                        .invoke(null,getApplicationContext(),question,jpeg);
+                advancedReply(ticket,photoTicket,answer,true);
+            }catch(Exception|LinkageError|OutOfMemoryError e){
+                advancedReply(ticket,photoTicket,"Advanced could not answer. Check the installed model and available memory. The standard offline guidance remains available.",false);
+            }finally{busy.set(false);}
+        });
+    }
+    private void importAdvanced(Uri uri){
+        if(!advancedEnabled()||uri==null)return;
+        if(!busy.compareAndSet(false,true)){notice("Model is busy. Try again.");return;}
+        notice("Copying and verifying the 3.65 GB model. Keep WATCHTOWER open.");
+        inference.execute(()->{
+            java.nio.file.Path staged=null;
+            try{
+                java.nio.file.Path root=getFilesDir().toPath().resolve("strix-advanced");
+                java.nio.file.Files.createDirectories(root);
+                if(java.nio.file.Files.isSymbolicLink(root))throw new IOException("Unsafe directory");
+                long size=3654467584L;
+                String name="gemma-4-E4B-it.litertlm";
+                StrixPackage.Asset asset=new StrixPackage.Asset(name,size,"f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc");
+                java.nio.file.Path target=root.resolve(name);
+                if(java.nio.file.Files.exists(target)){
+                    StrixPackage.verifyAssets(root,java.util.Collections.singletonList(asset));
+                    runOnUiThread(()->notice("Verified Advanced model is already installed."));return;
+                }
+                if(java.nio.file.Files.getFileStore(root).getUsableSpace()<size+268435456L)throw new IOException("Not enough free space");
+                staged=java.nio.file.Files.createTempDirectory(root,"import-");
+                java.nio.file.Path partial=staged.resolve(name);
+                long count=0;
+                try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=java.nio.file.Files.newOutputStream(partial)){
+                    if(in==null)throw new IOException();
+                    byte[] buf=new byte[65536];
+                    for(int n;(n=in.read(buf))!=-1;){
+                        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+                        count+=n;if(count>size)throw new IOException("Wrong file size");
+                        out.write(buf,0,n);
+                    }
+                }
+                StrixPackage.verifyAssets(staged,java.util.Collections.singletonList(asset));
+                java.nio.file.Files.move(partial,target,java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                runOnUiThread(()->notice("Model verified. Use Advanced preview to test local inference."));
+            }catch(Exception e){
+                runOnUiThread(()->notice("Advanced import failed. Select the exact pinned model file and check free space."));
+            }finally{
+                if(staged!=null)try{
+                    java.nio.file.Files.deleteIfExists(staged.resolve("gemma-4-E4B-it.litertlm"));
+                    java.nio.file.Files.deleteIfExists(staged);
+                }catch(IOException ignored){}
+                busy.set(false);
+            }
         });
     }
     private void snapshot(){
@@ -163,6 +249,7 @@ public final class ReserveActivity extends GateActivity {
                 return true;
             }
             @Override public void onPageFinished(WebView w,String url){ready=(BASE+"index.html").equals(url);
+                if(ready&&advancedEnabled())w.evaluateJavascript("enableAdvancedPilot()",null);
                 if(ready && getIntent().getBooleanExtra("strix",false)){
                     getIntent().removeExtra("strix");
                     w.evaluateJavascript("go('ask')",null);
@@ -182,6 +269,7 @@ public final class ReserveActivity extends GateActivity {
                 if(value==null)return true;
                 try{
                     if(message.equals("kit:related")||message.equals("kit:classify"))infer(message.equals("kit:classify"),value);
+                    else if(message.equals("kit:advanced"))advancedAsk(value);
                     else if(message.equals("kit:save")&&value.length()<=5500000){
                         backup=value;
                         startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -210,6 +298,14 @@ public final class ReserveActivity extends GateActivity {
     void notice(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
     void open(String key){
         switch(key){
+            case "advancedImport":
+                if(advancedEnabled())new android.app.AlertDialog.Builder(this)
+                    .setTitle("Import STRIX Advanced (experimental)")
+                    .setMessage("Select the exact 3.65 GB Gemma 4 E4B model already saved on this device. The app verifies it before use. This preview does not replace emergency guidance.")
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton("Choose file",(d,w)->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_LOCAL_ONLY,true),ADVANCED_IMPORT)).show();
+                break;
             case "snapshot":snapshot();break;
             case "compass":startActivity(new Intent(this,CompassActivity.class));break;
             case "sitephoto":permit.launch(android.Manifest.permission.CAMERA);break;
@@ -228,6 +324,7 @@ public final class ReserveActivity extends GateActivity {
         super.onActivityResult(request,status,reply);
         Uri u=status==Activity.RESULT_OK&&reply!=null?reply.getData():null;
         if(u!=null&&!"content".equals(u.getScheme()))u=null;
+        if(request==ADVANCED_IMPORT){importAdvanced(u);return;}
         if(request==OPEN&&chooser!=null){chooser.onReceiveValue(u==null?null:new Uri[]{u});chooser=null;}
         if(request==SAVE){
             String value=backup;backup=null;final Uri target=u;
