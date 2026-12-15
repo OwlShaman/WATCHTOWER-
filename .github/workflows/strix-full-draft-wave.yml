@@ -1,0 +1,97 @@
+name: STRIX 2000 campaign bounded execution wave
+on:
+  push:
+    branches: [watchtower/world-safety-atlas]
+    paths: ['training/evaluation/full-draft-wave-control.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: strix-full-draft-wave
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: ${{ !github.event.repository.private || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      candidate: ${{ steps.plan.outputs.candidate }}
+      dataset_run_id: ${{ steps.plan.outputs.dataset_run_id }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        run: |
+          python - <<'PY'
+          import json,os,re
+          from pathlib import Path
+          c=json.loads(Path('training/evaluation/full-draft-wave-control.json').read_text())
+          assert re.fullmatch(r'[0-9a-f]{40}',c['candidate'])
+          assert type(c['dataset_run_id']) is int and c['dataset_run_id']>0
+          first,count=c['first_shard'],c['shard_count']
+          assert type(first) is int and type(count) is int
+          assert 0<=first<80 and first%2==0 and 1<=count<=4 and first+count<=80
+          blocks=[{'first':i,'count':min(2,first+count-i),
+                   'resume_run_id':c.get('resume_run_ids',{}).get(str(i),'')}
+                   for i in range(first,first+count,2)]
+          assert all(b['resume_run_id']=='' or
+                     (type(b['resume_run_id']) is int and b['resume_run_id']>0) for b in blocks)
+          assert c['free_minutes_verified']>=3+50*len(blocks), 'Insufficient explicitly verified free quota for worst-case bounded wave'
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write('candidate='+c['candidate']+'\n')
+              out.write('dataset_run_id='+str(c['dataset_run_id'])+'\n')
+              out.write('matrix='+json.dumps({'include':blocks},separators=(',',':'))+'\n')
+          PY
+  inference:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.candidate }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore the same frozen dataset and prompts
+        uses: actions/download-artifact@v4
+        with:
+          name: STRIX-draft-2000-prepared
+          path: campaign
+          run-id: ${{ needs.plan.outputs.dataset_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resume previous journals if explicitly supplied
+        if: ${{ matrix.resume_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: STRIX-draft-results-block-${{ matrix.first }}
+          path: evidence
+          run-id: ${{ matrix.resume_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up pinned model and runtime
+        run: |
+          python -m pip install litert-lm-api==0.20.1
+          curl --fail --location --retry 2 --connect-timeout 30 --max-time 300 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm' -o model.litertlm
+          echo 'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc  model.litertlm' | sha256sum -c
+      - name: Actual inference on up to 50 assigned cases, checkpoint each result
+        env:
+          HF_HUB_OFFLINE: '1'
+          PYTHONUNBUFFERED: '1'
+          FIRST: ${{ matrix.first }}
+          COUNT: ${{ matrix.count }}
+        run: |
+          mkdir -p evidence
+          timeout --signal=TERM --kill-after=15s 38m python tools/strix_full_stress_launch.py --draft-campaign --manifest campaign/draft-2000.jsonl --prepared-prompts campaign/compiled-prompts.jsonl --model model.litertlm --output-dir evidence --shards 80 --workers 1 --start-shard "$FIRST" --shard-count "$COUNT"
+      - name: Preserve completed and partial journals
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-draft-results-block-${{ matrix.first }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14

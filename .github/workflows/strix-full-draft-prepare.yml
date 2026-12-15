@@ -1,0 +1,39 @@
+name: STRIX full draft dataset preparation
+on:
+  push:
+    branches: [watchtower/world-safety-atlas]
+    paths: ['.github/workflows/strix-full-draft-prepare.yml','training/evaluation/full-draft-prepare-request.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: strix-full-draft-prepare
+  cancel-in-progress: false
+jobs:
+  prepare:
+    # Private repositories can incur runner charges. Do not start a new
+    # hosted campaign unless the owner has verified a zero-spend budget
+    # and enough included minutes for this bounded job.
+    if: ${{ !github.event.repository.private || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate scripts
+        run: |
+          python -m py_compile tools/strix_assemble_draft_2000.py tools/strix_full_gate_manifest.py tools/strix_full_stress_run.py tools/strix_full_stress_launch.py
+          python -m pip install pillow==11.3.0
+      - name: Materialize all 2000 draft scenarios and real photos
+        run: timeout 12m python tools/strix_assemble_draft_2000.py --output campaign --cache source-downloads
+      - name: Compile all application prompts once against the frozen checkout
+        run: timeout 5m python tools/strix_full_stress_run.py --manifest campaign/draft-2000.jsonl --output-dir campaign --draft-campaign --prepare-only
+      - name: Publish complete dataset bundle, not model responses
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-draft-2000-prepared
+          path: campaign/
+          if-no-files-found: error
+          retention-days: 14
