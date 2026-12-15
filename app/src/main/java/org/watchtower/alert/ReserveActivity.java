@@ -71,6 +71,20 @@ public final class ReserveActivity extends GateActivity {
             return WatchtowerApp.development(this);
         }catch(ClassNotFoundException|LinkageError e){return false;}
     }
+    // Presence is not proof of working inference. Actual SHA-256 verification
+    // still runs inside the native adapter before it loads the model.
+    private boolean advancedModelPresent(){
+        if(!advancedEnabled())return false;
+        try{
+            java.nio.file.Path file=getFilesDir().toPath().resolve("strix-advanced").resolve(ADVANCED_FILE);
+            return java.nio.file.Files.isRegularFile(file,java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                &&java.nio.file.Files.size(file)==ADVANCED_SIZE;
+        }catch(IOException|RuntimeException e){return false;}
+    }
+    private void advancedStatus(){
+        if(ready&&advancedEnabled()&&!isDestroyed()&&!isFinishing())
+            browser.evaluateJavascript("enableAdvancedPilot("+advancedModelPresent()+")",null);
+    }
     private void advancedReply(int ticket,int photoTicket,String message,boolean ok){
         String js="advancedResult("+ticket+","+photoTicket+","+ok+","+JSONObject.quote(message)+")";
         runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()&&ready)browser.evaluateJavascript(js,null);});
@@ -112,9 +126,11 @@ public final class ReserveActivity extends GateActivity {
     }
     private void advancedImportReport(String title,String message){
         runOnUiThread(()->{
-            if(!isDestroyed()&&!isFinishing())
+            if(!isDestroyed()&&!isFinishing()){
+                advancedStatus();
                 new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message)
                     .setPositiveButton("OK",null).show();
+            }
         });
     }
     private static final String ADVANCED_FILE="gemma-4-E4B-it.litertlm";
@@ -446,7 +462,7 @@ public final class ReserveActivity extends GateActivity {
                 return true;
             }
             @Override public void onPageFinished(WebView w,String url){ready=(BASE+"index.html").equals(url);
-                if(ready&&advancedEnabled())w.evaluateJavascript("enableAdvancedPilot()",null);
+                if(ready&&advancedEnabled())advancedStatus();
                 if(ready && getIntent().getBooleanExtra("strix",false)){
                     getIntent().removeExtra("strix");
                     w.evaluateJavascript("go('ask')",null);
