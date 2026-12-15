@@ -155,9 +155,9 @@ public final class ReserveActivity extends GateActivity {
         progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
         progress.setMax(100);
         progress.setCancelable(false);
-        progress.setButton(android.app.DialogInterface.BUTTON_NEGATIVE,"Cancel",(d,w)->cancelled.set(true));
+        progress.setButton(android.content.DialogInterface.BUTTON_NEGATIVE,"Cancel",(d,w)->cancelled.set(true));
         progress.show();
-        progress.getButton(android.app.DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v->{
+        progress.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setOnClickListener(v->{
             cancelled.set(true);v.setEnabled(false);progress.setMessage("Cancelling and cleaning up…");
         });
         inference.execute(()->{
