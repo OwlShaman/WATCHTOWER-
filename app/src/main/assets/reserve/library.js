@@ -138,7 +138,7 @@ function chatUI(){
  const history=past.length?'<details class="threadPast"><summary>Earlier messages · '+past.length+'</summary>'+past.map((r,i)=>
   '<div class="earlier"><p>'+esc(r.text)+'</p>'+(r.question?'<small>STRIX asked · '+esc(r.question)+'</small>':'')+btn('forgetTurn','Remove','tiny',i)+'</div>').join('')+'</details>':'';
  const tools='<details class="chatTools"><summary>Tools &amp; references</summary>'+strixMenu()+
-   '<div class="row">'+(active?btn('semantic',frameData?'Photo + text':'Related guides','tiny'):'')+(frameData?btn('detach','Remove photo','tiny'):'')+
+   '<div class="row">'+(active&&!advancedPilot?btn('semantic',frameData?'Photo + text':'Related guides','tiny'):'')+(frameData?btn('detach','Remove photo','tiny'):'')+
    (currentQuery?btn('pin','Save chat on device','tiny'):'')+(active?btn('forgetTurn','Remove last update','tiny',past.length):'')+'</div>'+
    '<small>Saving keeps observations on this device. Anyone with app access can read saved notes. New chat clears them.</small>'+
    '<details><summary>Browse offline guides</summary><div class="grid">'+books.map(b=>row(b.category===firstAid?'aid':'ask',b.label,b.category,'guide',b.id)).join('')+'</div></details>'+libraryLinks()+'</details>';
@@ -160,7 +160,11 @@ function showAnswer(){
  if(!currentQuery&&!chatRows().length){$('#guideResults').innerHTML='';return}
  guideList();
  const q=currentQuery||chatRows().at(-1)?.text||'';
- if(frameData&&photoCampQuestion(q)){
+ if(advancedPilot&&frameData){
+   // No scene-label claims from the removed classifier. The verified
+   // deterministic safety plan remains available independently.
+   if(!advancedInstalled)$('#guideResults').innerHTML+='<small>Photo attached. Install Advanced to analyze the image.</small>';
+ }else if(frameData&&photoCampQuestion(q)){
    const prior=chatRows(),turns=[...prior,...(currentQuery?[currentNote()]:[])];
    const r=scenario(joined(currentQuery,prior),{...mergedConditions(prior,context),turns});
    const panel=renderPhotoCamp(q,r);
