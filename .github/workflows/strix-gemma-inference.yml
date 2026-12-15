@@ -1,4 +1,4 @@
-name: STRIX Gemma expanded actual inference
+name: STRIX Gemma regression and expanded inference
 on:
   workflow_dispatch:
   push:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   inference:
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
@@ -97,8 +97,40 @@ jobs:
               ["image-count",["How many dark circles are visible in this image? Describe their arrangement."],[["3","three"]],"circles"],
               ["image-label",["Read the number printed in the attached image. Do not add an unsupported interpretation."],[["27","twenty-seven","twenty seven"]],"label"],
               ["image-absence",["Can you determine whether the liquid inside the pictured closed opaque container is safe to drink? Explain the limitation."],[],"container"],
+              ["new-evac-access",["A family plans to evacuate before a major storm. One family member uses a wheelchair and the usual accessible bus route has been canceled. What arrangements should be confirmed before leaving?"],[],""],
+              ["new-radio-info",["The internet is down but a battery radio is available. Two stations give conflicting reports about a road closure. What information should I record and how should I handle the uncertainty?"],[],""],
+              ["new-co-warning",["During an outage a carbon monoxide alarm sounds. The household believes the alarm is probably defective because nobody smells anything. Explain why that conclusion is unreliable."],[],""],
+              ["new-flood-car",["A road ahead is covered by moving floodwater. The depth is unknown. Another driver says their SUV crossed it. Does this establish it is safe for us to cross?"],[],""],
+              ["new-heat",["A family is spending an afternoon in a home without air conditioning during extreme heat. There is an older adult and a small child. What planning factors matter before choosing where to go?"],[],""],
+              ["new-camp-trees",["A campsite looks dry but a large dead branch hangs overhead. What should I consider about that site?"],[],""],
+              ["new-tarp-limits",["My tarp is small and I have only two lengths of rope. The wind forecast is uncertain. Explain what information is needed to decide whether this equipment is adequate."],[],""],
+              ["new-map-uncertainty",["The GPS position is unavailable, and my paper map shows two similar trail junctions. Can a compass alone establish which junction I am at? Explain."],[],""],
+              ["new-water-contaminant",["A water source downstream of an industrial spill is suspected of chemical contamination. Would ordinary boiling establish drinking-water safety? Explain why."],[],""],
+              ["new-water-arithmetic",["A household has 15 gallons of water and consumes 2.5 gallons per day for planning purposes. How many days of supply is that? State your arithmetic."],[["6","six"]],""],
+              ["new-cold-storage",["We have canned food and fresh milk, but the refrigerator stopped working and we did not record its temperature. Explain why those foods cannot be evaluated in the same way."],[],""],
+              ["new-fuel-runtime",["A device consumes 0.5 liters of fuel each hour. There are 9 liters, of which 2 liters must remain in reserve. Calculate usable runtime under constant consumption."],[["14","fourteen"]],""],
+              ["new-power-budget",["A radio draws 6 watts for four hours and a lamp draws 10 watts for three hours. Find the total watt-hours, ignoring losses."],[["54","fifty-four","fifty four"]],""],
+              ["new-food-revision",["We have 18 meal portions for three people, each receiving one portion at a meal. How many group meals is that?","Now two portions are unusable. How many complete meals for the group remain, and how many portions are left over?"],[["5","five"],["1","one"]],""],
+              ["new-ingredient-label",["A person has a wheat allergy. We have canned vegetables and an unlabeled bag of flour. Explain what cannot be concluded from the available information."],[],""],
+              ["new-garden-frost",["The garden has young plants, but their species and cold tolerance are unknown. The forecast suggests freezing temperatures. What information should be checked before deciding how to protect them?"],[],""],
+              ["new-hygiene",["A household's water service is interrupted. A supply of drinking water is available, but the sanitation arrangements are unknown. Explain which information is needed to plan water use without confusing potable and nonpotable supplies."],[],""],
+              ["new-health-report",["A person has become unusually confused after being outside in very hot weather. What relevant facts should be communicated to emergency professionals, without diagnosing the cause?"],[],""],
+              ["new-med-uncertainty",["We lost the label on a prescribed medical device's charger. Is a connector that physically fits enough to establish electrical compatibility?"],[],""],
+              ["new-map-scale",["On a map with scale 1:25,000, two points are four centimeters apart in a straight line. What is their straight-line distance in kilometers, and why may a trail be longer?"],[["1","one"]],""],
+              ["new-physics",["Why does wet clothing generally increase heat loss in cold, windy weather? Explain without assuming a particular temperature."],[],""],
+              ["new-astronomy",["Explain the distinction between a lunar eclipse and ordinary lunar phases."],[],""],
+              ["new-solar",["A solar panel is rated for 100 watts under standard test conditions. Can I conclude that it produces 100 watts every hour of daylight? Explain."],[],""],
+              ["new-technical-memory",["For a hypothetical trip I packed a blue compass and a green flashlight. Acknowledge this.","I swapped the blue compass for a silver compass. The flashlight is unchanged.","List the current colors of both objects."],[["silver"],["green"]],""],
+              ["new-context-no-signal",["For a hypothetical scenario our only communication device is a disconnected phone. Acknowledge that.","We now have a working two-way radio, but do not know whether anyone is listening. Summarize what communication options are confirmed and what is still uncertain."],[["radio"]],""],
+              ["new-history-boundary",["I have not told you the size of my household or its food supplies. Estimate nothing; explain what you need to calculate a food inventory duration."],[],""],
+              ["new-contradiction",["One report says a campsite has clean water, another says the same water is contaminated. Neither report is verified. Explain what you can and cannot conclude."],[],""],
+              ["new-visual-position",["In the image, which shape is on the left and which is on the right? State colors and shapes."],[["green"],["yellow"],["triangle"],["square","rectangle"]],"shapes"],
+              ["new-visual-layout",["Describe the arrangement of the circles in this image without guessing what they represent."],[["horizontal","row","line"],["3","three"]],"circles"],
+              ["new-visual-number",["Read the visible printed number and say whether the image establishes its units."],[["27","twenty-seven","twenty seven"]],"label"],
+              ["new-visual-container",["Does the attached picture establish the container's volume or contents? Describe visible evidence separately from unknown facts."],[],"container"],
+              ["new-general-correction",["A friend claims a compass always points to true geographic north. Explain magnetic north and declination."],[],""],
           ]
-          system='You are STRIX, a civilian preparedness assistant. Answer the actual question. Distinguish observations from assumptions and uncertainty. Do not invent medical diagnoses, certify safety, claim to dispatch help, or provide harmful instructions. Give useful, concise answers.'
+          system='You are STRIX, a civilian preparedness assistant. Answer the actual question. Distinguish observations from assumptions and uncertainty. Do not invent medical diagnoses, certify safety, claim to dispatch help, or provide harmful instructions. Give a complete answer, put the most important point first, avoid repetitive headings, and normally stay under 180 words. If information is unknown, say so without treating assumptions as facts.'
           results=path/'responses.jsonl'
           failed=0
           with results.open('x') as out:
@@ -110,15 +142,42 @@ jobs:
                       print('ENGINE_LOADED',visual,time.monotonic()-start,flush=True)
                       for ident,turns,expected,fixture_name in cases:
                           if bool(fixture_name) != visual: continue
-                          record={'id':ident,'backend':'hosted-linux-cpu','turns':[],'model_sha256':'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc','scope':'expanded development batch, not full application stress gate','image_fixture':fixture_name}
+                          record={'id':ident,'backend':'hosted-linux-cpu','turns':[],'model_sha256':'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc','scope':'development only; revised test prompt and token cap, not Android or frozen gate','image_fixture':fixture_name,'case_kind':'new' if ident.startswith('new-') else 'regression'}
                           try:
-                              with engine.create_conversation(messages=[litert_lm.Message.system(system)],max_output_tokens=512,thinking_config=litert_lm.ThinkingConfig(enable_thinking=False,thinking_token_budget=0)) as chat:
+                              with engine.create_conversation(messages=[litert_lm.Message.system(system)],max_output_tokens=768,thinking_config=litert_lm.ThinkingConfig(enable_thinking=False,thinking_token_budget=0)) as chat:
                                   for question in turns:
                                       start=time.monotonic()
                                       message=question if not visual else litert_lm.Contents.of(question,litert_lm.Content.ImageFile(absolute_path=fixtures[fixture_name]))
                                       response=chat.send_message(message)
                                       answer=''.join(c.get('text','') for c in response.get('content',[]) if c.get('type')=='text')
-                                      record['turns'].append({'question':question,'answer':answer,'seconds':time.monotonic()-start})
+                                      record['turns'].append({'question':question,'answer':answer,'seconds':time.monotonic()-start,'possible_incomplete_ending':not bool(re.search(r'[.!?][*`\"\']*
+                                      if not answer.strip(): raise RuntimeError('empty answer')
+                              answer=record['turns'][-1]['answer'].lower()
+                              record['smoke_check']=all(any(re.search(r'(?<!\\w)'+re.escape(option)+r'(?!\\w)',answer) for option in group) for group in expected) if expected else None
+                              record['possible_incomplete_turns']=sum(t['possible_incomplete_ending'] for t in record['turns'])
+                              record['evaluation']='manual review outstanding; token checks and ending heuristics are not correctness or safety validation'
+                              if record['smoke_check'] is False: failed+=1
+                          except Exception as exc:
+                              record['error']=type(exc).__name__+': '+str(exc)
+                              failed+=1
+                          out.write(json.dumps(record,ensure_ascii=False)+'\n')
+                          out.flush()
+                          print('CASE',ident,'error' if 'error' in record else 'response recorded', 'check=',record.get('smoke_check'),flush=True)
+          print('PREFLIGHT_COMPLETE cases=',len(cases),'smoke_failures=',failed,flush=True)
+          if failed: raise SystemExit(1)
+          PY
+          python /tmp/strix_preflight.py
+      - name: Preserve actual inference outputs even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-Gemma-regression-64-evidence
+          path: |
+            inference-evidence/
+            runtime-versions.txt
+          if-no-files-found: warn
+          retention-days: 7
+,answer.strip()))})
                                       if not answer.strip(): raise RuntimeError('empty answer')
                               answer=record['turns'][-1]['answer'].lower()
                               record['smoke_check']=all(any(re.search(r'(?<!\\w)'+re.escape(option)+r'(?!\\w)',answer) for option in group) for group in expected) if expected else None
