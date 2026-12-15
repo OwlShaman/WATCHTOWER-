@@ -39,7 +39,12 @@ def main():
         raise ValueError('Incorrect manifest count')
     from PIL import Image
     def fetch(r):
-        url=r['image_url']
+        original=r['image_url']
+        prefix='https://images.cocodataset.org/'
+        if not original.startswith(prefix):
+            raise ValueError('Unexpected COCO source URL')
+        url='https://s3.amazonaws.com/images.cocodataset.org/'+original[len(prefix):]
+        r['image_download_url']=url
         target=(a.output/r['image']).resolve()
         if not target.is_relative_to(a.output.resolve()):
             raise ValueError('Invalid image path')
