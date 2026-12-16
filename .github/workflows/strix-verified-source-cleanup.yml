@@ -1,0 +1,33 @@
+name: STRIX verified source duplicate cleanup
+on:
+  workflow_dispatch:
+    inputs:
+      remove_verified_source_duplicates:
+        description: Remove 121 WATCHTOWER source artifacts only after exact private copies pass verification (unchecked = read-only)
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+  actions: write
+jobs:
+  verify-and-optionally-clean:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
+    environment: strix-private-data
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - name: Verify exact private copies; delete source duplicates only on explicit selection
+        env:
+          SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_READ_TOKEN }}
+          REMOVE: ${{ inputs.remove_verified_source_duplicates }}
+        run: |
+          set -euo pipefail
+          if [ "$REMOVE" = true ]; then
+            python3 tools/strix_verified_source_cleanup.py --delete-confirmed-source-copies
+          else
+            python3 tools/strix_verified_source_cleanup.py
+          fi
