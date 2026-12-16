@@ -1,0 +1,3 @@
+# OpenStreetMap regional service extract
+
+© OpenStreetMap contributors. The database in `eugene-services.json` is made available under the Open Database License (ODbL) v1.0: https://opendatacommons.org/licenses/odbl/1-0/ . Attribution: https://www.openstreetmap.org/copyright . Source: Geofabrik Oregon extract, https://download.geofabrik.de/north-america/us/oregon.html . The fixed snapshot contains 556 regional records. The extraction and transformations are described in `field_maps.py`. The project's proprietary license does not restrict rights in this database under the ODbL. Preserve this notice and the applicable ODbL obligations when redistributing the data.
