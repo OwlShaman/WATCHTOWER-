@@ -1,0 +1,24 @@
+name: STRIX photograph attribution review
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  credits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: e2ee483fa4661ea592682cebc940cc8df598d678
+          persist-credentials: false
+      - name: Resolve original Flickr creator records
+        run: python3 tools/strix_photo_attribution.py --output photo-credits
+      - name: Preserve attribution metadata only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: STRIX-photo-attribution-metadata
+          path: photo-credits/
+          if-no-files-found: error
+          retention-days: 14
