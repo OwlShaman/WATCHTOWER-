@@ -23,4 +23,5 @@ jobs:
       - name: Audit every retained build and preview without exposing content
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: "$RUNNER_TEMP/artifact-audit-env/bin/python" tools/publication_artifact_audit.py
+        run: |
+          "$RUNNER_TEMP/artifact-audit-env/bin/python" tools/publication_artifact_audit.py
