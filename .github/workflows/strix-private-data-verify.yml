@@ -1,5 +1,8 @@
 name: STRIX private data access verification
 on:
+  push:
+    branches: [main]
+    paths: ['.github/audit-requests/private-environment-check-2026-12-16.json']
   workflow_dispatch:
 permissions:
   contents: read

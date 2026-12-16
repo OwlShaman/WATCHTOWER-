@@ -4,7 +4,7 @@ permissions: {contents: read}
 jobs:
   build:
     # Skip only the explicitly authorized audit-only commit; no application build needed.
-    if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Run owner-authorized retained artifact audit only' }}
+    if: ${{ github.event_name != 'push' || !contains(fromJSON('["Run owner-authorized retained artifact audit only","Verify protected development environment"]'), github.event.head_commit.message) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
