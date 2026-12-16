@@ -52,6 +52,7 @@ jobs:
           disable-animations: true
           script: bash tests/android_smoke.sh
       - name: Publish actual emulator screen previews
+        if: ${{ github.event.repository.private || vars.WATCHTOWER_PUBLIC_PREVIEWS_CLEARED == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: WATCHTOWER-screen-previews, path: build/previews/*.png, if-no-files-found: error}
       - name: Check public service responses
@@ -64,6 +65,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app-debug.apk | tee APK-SIGNATURE.txt
           sha256sum app-debug.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: ${{ github.event.repository.private || vars.WATCHTOWER_PUBLIC_BUILDS_CLEARED == 'true' }}
         with:
           name: WATCHTOWER-debug
           path: |
