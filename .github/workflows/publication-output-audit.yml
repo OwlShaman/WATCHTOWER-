@@ -1,0 +1,77 @@
+name: Publication Actions output audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install checksum-pinned scanner
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan retained workflow logs and inventory artifact exposure
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, tempfile, zipfile, concurrent.futures
+          repo=os.environ['REPO']
+          scanner=pathlib.Path(os.environ['RUNNER_TEMP'])/'gitleaks'
+          def pages(endpoint, key):
+              rows=[]
+              for page in range(1,101):
+                  data=json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/actions/{endpoint}?per_page=100&page={page}'],stderr=subprocess.DEVNULL))
+                  batch=data[key]; rows.extend(batch)
+                  if len(batch)<100: return rows
+              raise RuntimeError('Pagination limit reached')
+          runs=pages('runs','workflow_runs')
+          artifacts=pages('artifacts','artifacts')
+          def inspect(run):
+              rid=run['id']
+              if run['status']!='completed': return (rid,'not-completed',[])
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=pathlib.Path(tmp)
+                  log=p/'logs.zip'
+                  with log.open('wb') as f:
+                      status=subprocess.run(['gh','api',f'repos/{repo}/actions/runs/{rid}/logs'],stdout=f,stderr=subprocess.DEVNULL).returncode
+                  if status: return (rid,'unavailable',[])
+                  try:
+                      with zipfile.ZipFile(log) as z:
+                          entries=z.infolist()
+                          if sum(x.file_size for x in entries)>256*1024*1024: return (rid,'oversized',[])
+                          root=p/'logs'; root.mkdir()
+                          for i,e in enumerate(entries):
+                              if not e.is_dir():
+                                  (root/f'{i}.txt').write_bytes(z.read(e))
+                      report=p/'report.json'
+                      status=subprocess.run([str(scanner),'dir',str(root),'--redact=100','--no-banner','--report-format','json','--report-path',str(report),'--exit-code','10'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode
+                      if status not in (0,10): return (rid,'scanner-error',[])
+                      rows=json.loads(report.read_text()) if report.exists() and report.stat().st_size else []
+                      if status==10 and not rows: return (rid,'scanner-error',[])
+                      return (rid,'findings' if rows else 'clean',[{'rule':r.get('RuleID'),'line':r.get('StartLine'),'log_entry':pathlib.Path(r.get('File') or '').name} for r in rows])
+                  except Exception:
+                      return (rid,'archive-error',[])
+          print('Historical runs listed:',len(runs),flush=True)
+          print('Live artifacts listed:',sum(not a['expired'] for a in artifacts),flush=True)
+          photo=[a for a in artifacts if not a['expired'] and 'prepared' in a['name']]
+          print('Prepared dataset archives requiring photo attribution review:',len(photo),flush=True)
+          for a in photo:
+              print(json.dumps({'artifact_id':a['id'],'name':a['name'],'run_id':(a.get('workflow_run') or {}).get('id')}))
+          counts={}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              for rid,status,findings in pool.map(inspect,runs):
+                  counts[status]=counts.get(status,0)+1
+                  if status not in ('clean','not-completed'):
+                      print(json.dumps({'run_id':rid,'status':status,'findings':findings}),flush=True)
+          print('Log audit coverage:',json.dumps(counts,sort_keys=True),flush=True)
+          # Report incomplete coverage and potential findings as failures, not as clearance.
+          if any(k!='clean' and v for k,v in counts.items()) or photo:
+              raise SystemExit(1)
+          PY
