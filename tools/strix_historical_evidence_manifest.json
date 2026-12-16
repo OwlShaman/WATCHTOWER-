@@ -1,0 +1,800 @@
+[
+  {
+    "id": 17028005590,
+    "run": 49855687687,
+    "name": "STRIX-photo-attribution-reviewed",
+    "sha256": "874075e2ca689fef8f583d649af2f3099b9b9fa55fc0fad7a720fcffdaf2ad8e",
+    "size": 18370
+  },
+  {
+    "id": 17027115525,
+    "run": 49853827407,
+    "name": "STRIX-photo-attribution-metadata",
+    "sha256": "f0fd8341dd6b017ba5bfe0aeac9d5727239e43640d1970ca9ecd92c3444228da",
+    "size": 16515
+  },
+  {
+    "id": 16978281140,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-8",
+    "sha256": "ac058b485c48e4911f30f5069e5780f457e40dc3049fe2f21382559ac25669b7",
+    "size": 10793
+  },
+  {
+    "id": 16976873781,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-9",
+    "sha256": "a54f104c0e852ba3f4e86a63d5b76e5537ef831f63841acfcca9e5fcdd87acc9",
+    "size": 12475
+  },
+  {
+    "id": 16976582095,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-6",
+    "sha256": "154bbf6551b09dc2b8e7aec9ac258878dcb83544b066375cc2025c3047f47640",
+    "size": 9775
+  },
+  {
+    "id": 16975944954,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-7",
+    "sha256": "9798eb92257cf453716cb179fe2539c604c992f000c00ff438321453e00cb2b6",
+    "size": 13256
+  },
+  {
+    "id": 16975941992,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-4",
+    "sha256": "fa1fd64314ae65d4964bdbd24b4aadb8aa58cc95987b3d5a8474a4f707205a40",
+    "size": 12015
+  },
+  {
+    "id": 16975684967,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-5",
+    "sha256": "697a8d75782015df34142b13564d2834d4ce37da74f1d58c6446ef09067c112a",
+    "size": 12684
+  },
+  {
+    "id": 16975458028,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-2",
+    "sha256": "43e3d91fa5d9e825e3aff897069d6cec1ef67d71645aefad5d12faa84af80318",
+    "size": 13403
+  },
+  {
+    "id": 16975154587,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-3",
+    "sha256": "6bf65b03f09d5465ca09af7ada1fcc20c6caf4ce9d0f6e018f74a768c5f6101a",
+    "size": 12234
+  },
+  {
+    "id": 16974592475,
+    "run": 49745347140,
+    "name": "STRIX-installer-evidence",
+    "sha256": "ec91a5e418ec273e7ad5ce4b4c105db77419a421376e2427ab9ed80db3702efa",
+    "size": 692
+  },
+  {
+    "id": 16974449371,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-0",
+    "sha256": "32653e8613941f8eb02db4cd47d3c15f552d422164746858eb3cc9a6861df514",
+    "size": 12797
+  },
+  {
+    "id": 16974357426,
+    "run": 49745347246,
+    "name": "STRIX-conflict200-replay3-results-1",
+    "sha256": "e069bd26cf176d7f9cddc9a42936628abe478cf4251f779bad55dc5a0076b2e2",
+    "size": 12014
+  },
+  {
+    "id": 16967516377,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-8",
+    "sha256": "aad11dd28eb0c582a275f4f386ede093e9b335898111a8a531fafa81c1c30651",
+    "size": 10759
+  },
+  {
+    "id": 16967245700,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-5",
+    "sha256": "ca5fcd879d9023dc44a1d33b9bd9818501ddd05df9342ea0b6098892c1049bee",
+    "size": 12900
+  },
+  {
+    "id": 16966950747,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-2",
+    "sha256": "e01243f4f90784a32d8cbfc3d8e5ae25b8cbe14060ed9c565f29c8b901150faf",
+    "size": 13369
+  },
+  {
+    "id": 16966911730,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-7",
+    "sha256": "fd33906550945410a09e38104a2357dafb45a88c5919da40c79d00cef297501e",
+    "size": 13353
+  },
+  {
+    "id": 16966678764,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-9",
+    "sha256": "768dc6dd298a2def3087ea19469989c4ae996c0f7819b60693ca6585cfe1fee5",
+    "size": 12638
+  },
+  {
+    "id": 16966019265,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-6",
+    "sha256": "ebe81ff9802b6b59b8a1088333cd8e61bb9fc11c1e9446f335ceeeb93dc187ba",
+    "size": 10130
+  },
+  {
+    "id": 16965733596,
+    "run": 49722805389,
+    "name": "STRIX-installer-evidence",
+    "sha256": "a9738dd31a161bee1714f7ef286c5f1151f0d28e3b41efe9bc8c0b580d6720c9",
+    "size": 694
+  },
+  {
+    "id": 16965717454,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-4",
+    "sha256": "f9823c9b3f5a41168b8fdcf92c74aec8c16e810a90acc505da1ea6d28c75e2ba",
+    "size": 12424
+  },
+  {
+    "id": 16965448590,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-0",
+    "sha256": "992c0fb8596505beab316e46cd8d4b42d0c32cf0ebb4429127f60bb3125dc3bd",
+    "size": 12600
+  },
+  {
+    "id": 16965279038,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-3",
+    "sha256": "5d03b6fc1577cedd04522613700f1fa067aa32e080a3f4242490835baf95b388",
+    "size": 12138
+  },
+  {
+    "id": 16965069656,
+    "run": 49722805504,
+    "name": "STRIX-conflict200-replay2-results-1",
+    "sha256": "7d9b21e9de92296431d38eed71be0d9ad07382c63cfb88f1f2405771a882adc4",
+    "size": 11982
+  },
+  {
+    "id": 16964900422,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-9",
+    "sha256": "5e47aecf8b909530d69054f18b91b4a503e4cdff507485d9bb5cec56f73e2bcf",
+    "size": 12843
+  },
+  {
+    "id": 16964186891,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-8",
+    "sha256": "a50ae71de0f76badd36e9dbba2ef69c9f55c2ee587cd5f8a0c730c384ddbad05",
+    "size": 10954
+  },
+  {
+    "id": 16963806083,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-7",
+    "sha256": "be8ab2f4c87d82d4d8c7438c34aeb3da51e6478357a9c3cd7a46578600c615c9",
+    "size": 13403
+  },
+  {
+    "id": 16963270516,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-4",
+    "sha256": "dc6f6f18bba6c83819c4237d49f0287bc50253fe1abf507751998a44aaedb6fd",
+    "size": 12318
+  },
+  {
+    "id": 16962609662,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-5",
+    "sha256": "c9fcae62cc671451be2d21db5b05f88a2c4fc207eb398856066845aa0a9dfcf3",
+    "size": 12578
+  },
+  {
+    "id": 16962569290,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-6",
+    "sha256": "e59b9cc1c6c84da77501aa0b50937bd3978fbd23946a2f270e630d2cd209c9e8",
+    "size": 9839
+  },
+  {
+    "id": 16962188072,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-2",
+    "sha256": "bc3dd819f697304c4f9693999ccd16d461cca786f23524eeaeb14b9bc2b2864b",
+    "size": 14187
+  },
+  {
+    "id": 16961563690,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-3",
+    "sha256": "550c97e271f7e7951a9f138f61833fd8c80e0f752a20878574a90c2704634c21",
+    "size": 12376
+  },
+  {
+    "id": 16960783231,
+    "run": 49713533197,
+    "name": "STRIX-installer-evidence",
+    "sha256": "8214f409558da33e891da3781e9f986f629062ebc80a20cd5a115fb613d153de",
+    "size": 693
+  },
+  {
+    "id": 16960450005,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-7",
+    "sha256": "e4081e6afa14c84a0ea133f3c1f9e6179c51ffd5571e846e1b50dc7c92ddbb6d",
+    "size": 12799
+  },
+  {
+    "id": 16960414567,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-0",
+    "sha256": "a501425ac7b227c79e81215ea6cd54824ae805710129d383d0ca82a1e18d2047",
+    "size": 12380
+  },
+  {
+    "id": 16960375892,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-9",
+    "sha256": "85287c0fd4036c2251c384fb978acb79382bf6f332d9dc0618e36b701bb3e249",
+    "size": 11819
+  },
+  {
+    "id": 16960371391,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-8",
+    "sha256": "aa445c550469f899746d82cd90bed3016ddf1ef4e75dcc81c74a665a5ccb41e0",
+    "size": 10077
+  },
+  {
+    "id": 16960120236,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-4",
+    "sha256": "c8819aee34704ba292f1b490a24e1169fc320cae3c5e92232913b75b7027f8ce",
+    "size": 11369
+  },
+  {
+    "id": 16960009540,
+    "run": 49713533097,
+    "name": "STRIX-conflict200-replay-results-1",
+    "sha256": "436365101f00b7d2f2a2ba5546f31a9a9d4dcbe6f0ef86e02ff2f2705bf98dc4",
+    "size": 11951
+  },
+  {
+    "id": 16959816104,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-6",
+    "sha256": "5c7f3b907955c867e0a4e289ff86145b69ea1e7c13250f5b728d9701d02f97fc",
+    "size": 8995
+  },
+  {
+    "id": 16958475359,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-1",
+    "sha256": "40464109ef6726dad26ac921d6761088e414b4392f0c2782c3f2c1c48b5a671d",
+    "size": 10827
+  },
+  {
+    "id": 16958272690,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-3",
+    "sha256": "c2bfd0c52a7b1d12795c0e6c09d3c7a8e648be60757b12130982e0f4fab8d329",
+    "size": 11277
+  },
+  {
+    "id": 16958146239,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-0",
+    "sha256": "f94347c62a99a8fe43237936e8d27611fabae565fbeecb93214618e96bd85ae6",
+    "size": 11392
+  },
+  {
+    "id": 16957909024,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-5",
+    "sha256": "2fe23ae8e42cf9513345bf3474257f111b1209f0b8e3a3daa0a5c4317ae3fffe",
+    "size": 11430
+  },
+  {
+    "id": 16957219639,
+    "run": 49704866548,
+    "name": "STRIX-conflict200-results-2",
+    "sha256": "f4c911bcfbc5f4d53f048136c74ede87d26789aa029173400ba482b8e6524039",
+    "size": 13603
+  },
+  {
+    "id": 16956233504,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-14",
+    "sha256": "53e93c9b92c86e0bded543e1588d07a7112b5443b1dc68f66bd63201df03f8b6",
+    "size": 11998
+  },
+  {
+    "id": 16955945545,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-11",
+    "sha256": "d315daa377d1962d727bc37a1d4cd3b5de06243de30e7c2ed4bb4f8f1494a1eb",
+    "size": 12209
+  },
+  {
+    "id": 16955422977,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-12",
+    "sha256": "67a6cc2195f736fbfddbf49aefa58b3309509bcabf53ba1a0272330d93370aa3",
+    "size": 15256
+  },
+  {
+    "id": 16955289063,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-10",
+    "sha256": "d3c201a97d3d81fe0ddf8636e18fde936e429b11deac6b92ae5785c9c1d151c9",
+    "size": 16227
+  },
+  {
+    "id": 16955013869,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-13",
+    "sha256": "9f4aa213652d0c4de2abba80db93d2dde2037f9f13c871fa88383fb8663547e1",
+    "size": 16271
+  },
+  {
+    "id": 16954820657,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-8",
+    "sha256": "7a32022f744fc264e739b8fea676c6543045e6716dacca03b79a338af83674b0",
+    "size": 12330
+  },
+  {
+    "id": 16954818572,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-9",
+    "sha256": "d86a86dd37da51ee0ef0a279ef6dc58b6dd1999fac59f32c4f1a6294b251bac5",
+    "size": 14541
+  },
+  {
+    "id": 16954576455,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-7",
+    "sha256": "30da0428f37fd2abfc9eab77706fb9caed3f8ce27b140675af392f98cc381a2c",
+    "size": 15089
+  },
+  {
+    "id": 16954096171,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-6",
+    "sha256": "04dda024d17be8133f688a09511c1c8db9a212ddd1fb86ed2975e1f287e64118",
+    "size": 13552
+  },
+  {
+    "id": 16953203306,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-5",
+    "sha256": "cd50859d7a4c3010ba7721260d7fa88367944b7610d22b86031ee5e84b238352",
+    "size": 12592
+  },
+  {
+    "id": 16952499306,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-3",
+    "sha256": "01eec2bb2ec2a06f734e47e67f3c312d408345b697f29792db056ba0332eaaff",
+    "size": 13986
+  },
+  {
+    "id": 16952422857,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-4",
+    "sha256": "898ef9de9d85a313c49154864439db91fe9c9718196edefecf52ef9dc054e4ab",
+    "size": 14418
+  },
+  {
+    "id": 16952308594,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-1",
+    "sha256": "c4eb5c84cb1e2c86156ac7f1cd2160d4a723eac6cc634e1fc3a1050a1ff29208",
+    "size": 15948
+  },
+  {
+    "id": 16951337091,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-0",
+    "sha256": "0aa14d490c71837c226ffc821f1235796b3947ab0aa3491f8422747dec7bc2e3",
+    "size": 14110
+  },
+  {
+    "id": 16951309044,
+    "run": 49691937630,
+    "name": "STRIX-conflict-results-2",
+    "sha256": "c58fbffad122f26b786275bac28195bf968ddab70b8841ce470c890696af61da",
+    "size": 12887
+  },
+  {
+    "id": 16938614605,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-15",
+    "sha256": "94cfefd1eea189da1e29a63f619ad9ff1e7f7be7aa7ffa4412fdb0a46a3bc24d",
+    "size": 16901
+  },
+  {
+    "id": 16937986420,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-14",
+    "sha256": "490c4f2001cc15b8d599e1a0fff480e4b1caecb8ffa5fd2741505ee10b1c1809",
+    "size": 16713
+  },
+  {
+    "id": 16937845858,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-12",
+    "sha256": "df9037c450efe070ccc600920f380562b8860abe4be57bf384ec290c38d73de3",
+    "size": 17806
+  },
+  {
+    "id": 16937449342,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-13",
+    "sha256": "1691a9574cfcdb34c9d5b7effa10e75d832dd9aaaf9f51fc3c420b3b874c77b7",
+    "size": 21617
+  },
+  {
+    "id": 16937206937,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-11",
+    "sha256": "f25953402f2235538d125556f372b2959b39d2b4dfde843ca60a52b208725a2a",
+    "size": 18103
+  },
+  {
+    "id": 16936361213,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-10",
+    "sha256": "27ff8216cef376d504d1416a69fbf7e95f591f93adb08ae1483bad4fe566c9a4",
+    "size": 17206
+  },
+  {
+    "id": 16936255350,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-9",
+    "sha256": "52154ae342c3a153664f501ace08eabe004c97a18ba28f7c4960ea5f73b97693",
+    "size": 22486
+  },
+  {
+    "id": 16934556909,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-7",
+    "sha256": "0079cd492f5fc049a87ea4a917491c890dbde34d3aacc0506cd736d397de2dc5",
+    "size": 19418
+  },
+  {
+    "id": 16934228839,
+    "run": 49656610003,
+    "name": "STRIX-draft-results-block-8",
+    "sha256": "77e684afe9c31ca9f7ec46d98840e8e7e5c7b2d7a163786beab41e970ab5e277",
+    "size": 19842
+  },
+  {
+    "id": 16933840294,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-5",
+    "sha256": "bf7bd1254f3b1b2c53ac3186876983a9c6f1e470b498224be6e182439d02d5fc",
+    "size": 17347
+  },
+  {
+    "id": 16933260028,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-4",
+    "sha256": "48c923848f2b45916d746e795429e24e650d323f990acc95cac6559986e94a03",
+    "size": 18868
+  },
+  {
+    "id": 16933119688,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-6",
+    "sha256": "f7005e57ed79e775718c575e684ceb24d3900e3f216c8d7159b49cf048bb9bcf",
+    "size": 20569
+  },
+  {
+    "id": 16931865062,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-3",
+    "sha256": "a222a79c0b0087c5efd668d97bb371cc863bbf0741a51ad230d9a2fac59d5da1",
+    "size": 23985
+  },
+  {
+    "id": 16930907310,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-2",
+    "sha256": "fec97d4db2501df85c3a90542e8a308dbe16fdc2938567d1f562a8305df95553",
+    "size": 20427
+  },
+  {
+    "id": 16930375220,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-0",
+    "sha256": "f26336c18bb5ed975528d31617ca4e84f813252f360c2cd1f193add1522d4175",
+    "size": 19914
+  },
+  {
+    "id": 16929247102,
+    "run": 49642352229,
+    "name": "STRIX-draft-results-block-1",
+    "sha256": "1a92d1154a958a7e08547a9c6ad13193beb026222b47b9f5b0c053de7efe55a0",
+    "size": 20472
+  },
+  {
+    "id": 16928021465,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-7",
+    "sha256": "a99abef9184cee8d91c904e444ecb3f780cda13d41c65d1fec43ee11eefe373b",
+    "size": 1063
+  },
+  {
+    "id": 16927682949,
+    "run": 49638965586,
+    "name": "STRIX-installer-evidence",
+    "sha256": "286db47a0a1d8b02bd83385b59076d6183277829aee0e4545c9a06e0b003865e",
+    "size": 693
+  },
+  {
+    "id": 16927222262,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-4",
+    "sha256": "06d0589201e66fdbe0ac7a20ed07a873ae54a74c00e51504a63f37ee0d266080",
+    "size": 1062
+  },
+  {
+    "id": 16927202281,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-5",
+    "sha256": "f3f3297a5ccce660afa367b78d6f82afeb6d6370e7c11657e1a01a982b258f60",
+    "size": 1063
+  },
+  {
+    "id": 16926599997,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-2",
+    "sha256": "a4dbab96ff23a24426f119f558518e40ad5def31f0666c02613bc97a40a12ec2",
+    "size": 1062
+  },
+  {
+    "id": 16926343106,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-3",
+    "sha256": "a8fdddcdef91de45f2d064df71e9e62b6beab6fcaa80cf1f007eac3ad03500a6",
+    "size": 1062
+  },
+  {
+    "id": 16926318505,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-6",
+    "sha256": "e322c4f74f98c745e876bdb3a7da7790ade9957f94e0a1a7bf9abe51c2217562",
+    "size": 1063
+  },
+  {
+    "id": 16926227451,
+    "run": 49637983782,
+    "name": "STRIX-draft-results-block-6",
+    "sha256": "97c25b3644ce91d86828c49c5020cf4b9eea75e306e0dca2e40bc65ea9c9acb7",
+    "size": 49368
+  },
+  {
+    "id": 16926133243,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-0",
+    "sha256": "b992efa92dc66d8c2d19da0db040c87a0b4721289c7f806abb63679b287de7d5",
+    "size": 1062
+  },
+  {
+    "id": 16925888751,
+    "run": 49640483302,
+    "name": "STRIX-draft-results-block-1",
+    "sha256": "09ee4bdd7084359868a2d6121d821994e1895205941b04400b29214c8523224d",
+    "size": 1061
+  },
+  {
+    "id": 16924635628,
+    "run": 49624268182,
+    "name": "STRIX-draft-results-block-0",
+    "sha256": "dc931ab278c0c5c2663cabdaac4ee215b46978f24749d3f40e3320e23ddb3048",
+    "size": 45812
+  },
+  {
+    "id": 16924253092,
+    "run": 49624268182,
+    "name": "STRIX-draft-results-block-2",
+    "sha256": "353a71eb44ab8e02d5f7ab0bf85c2f815c538814038e21f1898262fca9696145",
+    "size": 55174
+  },
+  {
+    "id": 16923631071,
+    "run": 49615834526,
+    "name": "STRIX-draft-results-block-6",
+    "sha256": "345cfa1fe82d2a51ae6c1a88da5ce212c80d699339338963865295d636cdc392",
+    "size": 43015
+  },
+  {
+    "id": 16919704684,
+    "run": 49615834526,
+    "name": "STRIX-draft-results-block-4",
+    "sha256": "579363a67a2b1f1d4e421effd307780d95b0d285240061fb26ea26a9ff72a26a",
+    "size": 43721
+  },
+  {
+    "id": 16919646341,
+    "run": 49615834526,
+    "name": "STRIX-draft-results-block-2",
+    "sha256": "09a1281799c0559fb2f8a335a1717ce4d86c1b1a902ff7bcd79a6cc54241f41e",
+    "size": 41185
+  },
+  {
+    "id": 16919083197,
+    "run": 49615834526,
+    "name": "STRIX-draft-results-block-0",
+    "sha256": "e726a0431ddaf735dcd14fe4d0e0ab774911df307879b23c319b419f79c5ee69",
+    "size": 44772
+  },
+  {
+    "id": 16909128450,
+    "run": 49594921046,
+    "name": "STRIX-stress-campaign-01-shard-4",
+    "sha256": "bb79a753a604a12f2a16029dc2de2d62b95fd9b9c2eacc882293eda08b9e00cb",
+    "size": 29377
+  },
+  {
+    "id": 16908816768,
+    "run": 49594921046,
+    "name": "STRIX-stress-campaign-01-shard-3",
+    "sha256": "ecf6d0442834c2a1cc4252f8c8fd2f25189e6b2d5d00d04b1d68227424beb865",
+    "size": 31220
+  },
+  {
+    "id": 16908308875,
+    "run": 49594921046,
+    "name": "STRIX-stress-campaign-01-shard-5",
+    "sha256": "cc4d50612acdcee89b3126d61611830c3282477266ddb44c73b6466e40bd0f80",
+    "size": 28336
+  },
+  {
+    "id": 16907836348,
+    "run": 49594921046,
+    "name": "STRIX-stress-campaign-01-shard-0",
+    "sha256": "b668249786fdfcab349d9245f4f3b0fbf5df9859ad6ca5b6637f7af59f3638d3",
+    "size": 34189
+  },
+  {
+    "id": 16907682679,
+    "run": 49594921046,
+    "name": "STRIX-stress-campaign-01-shard-2",
+    "sha256": "d613aa5b3c826e929ccfd41bcaf178890077266e6411c6d2bff9df9f989b7572",
+    "size": 30787
+  },
+  {
+    "id": 16906717214,
+    "run": 49594921046,
+    "name": "STRIX-stress-campaign-01-shard-1",
+    "sha256": "b614a3d76593fc9d4d2f2099b5da55fa379354a761c44fcd47e243f497e5caf7",
+    "size": 30337
+  },
+  {
+    "id": 16905145338,
+    "run": 49587914314,
+    "name": "STRIX-application-qualification-04-shard-1",
+    "sha256": "6cd98ee8f3e2e4ae19d95ec094a188b51106551e027eb811ae13e8ba1d5210fa",
+    "size": 22040
+  },
+  {
+    "id": 16904917706,
+    "run": 49587914314,
+    "name": "STRIX-application-qualification-04-shard-2",
+    "sha256": "5babf2304023c60a0059879d642e172761972d5aa1ab2dc7a6b8686785662aec",
+    "size": 22390
+  },
+  {
+    "id": 16904293201,
+    "run": 49587914314,
+    "name": "STRIX-application-qualification-04-shard-3",
+    "sha256": "a4fa4e95a85f671822e756e4a113e49c82693ca63877c3e7cd508d9531e8ec22",
+    "size": 21852
+  },
+  {
+    "id": 16902653162,
+    "run": 49587914314,
+    "name": "STRIX-application-qualification-04-shard-0",
+    "sha256": "93dbef364366b3572487fe2436f32c93c6d3ebf6598ed696e7099d8baac72d7d",
+    "size": 23443
+  },
+  {
+    "id": 16902178922,
+    "run": 49582906196,
+    "name": "STRIX-application-pipeline-qualification",
+    "sha256": "3bbbc6abebcb13848bc4c52e98801488e664f770e1becff91258f4b69fc23ccb",
+    "size": 20467
+  },
+  {
+    "id": 16895395508,
+    "run": 49565814808,
+    "name": "STRIX-Gemma-development-03-shard-0",
+    "sha256": "20bc7ec2ac3497fca34076907dbf6fab3e0462d773fa9df5d3e41b7887da10b3",
+    "size": 10136
+  },
+  {
+    "id": 16895297900,
+    "run": 49565814808,
+    "name": "STRIX-Gemma-development-03-shard-3",
+    "sha256": "1f2dc69a60ed22426f29c8f4e70f09120397aa15d7937580c714c173b960d901",
+    "size": 10010
+  },
+  {
+    "id": 16894625942,
+    "run": 49565814808,
+    "name": "STRIX-Gemma-development-03-shard-1",
+    "sha256": "be3f52ca2912d52bab74fc58b7796f3027ee00e359293e7e09cf2fe5255cc4aa",
+    "size": 9771
+  },
+  {
+    "id": 16894195417,
+    "run": 49564618244,
+    "name": "STRIX-Gemma-regression-64-evidence",
+    "sha256": "20ae1d4373e570126e1194500d6a27b0a60459c9b1fc15badb72d88025d2fbe0",
+    "size": 33085
+  },
+  {
+    "id": 16893742568,
+    "run": 49565814808,
+    "name": "STRIX-Gemma-development-03-shard-2",
+    "sha256": "40e51af5f55af50a9efe4b2aaa83e7e4b83a629f806a631ca796a061225e68e4",
+    "size": 10963
+  },
+  {
+    "id": 16892351005,
+    "run": 49560615271,
+    "name": "STRIX-Gemma-expanded-32-evidence",
+    "sha256": "b4e0d0b765e656644060540a90d6a0c7d8b395bbeefd7a649c2f36d09dad5620",
+    "size": 27549
+  },
+  {
+    "id": 16881812907,
+    "run": 49545403416,
+    "name": "STRIX-Gemma-preflight-evidence",
+    "sha256": "27330b2411e7a2be3a7f0d703ff69e1ccf6bc44dd15eb849f31a887598cf3b99",
+    "size": 7573
+  },
+  {
+    "id": 16879884086,
+    "run": 49539626661,
+    "name": "STRIX-installer-evidence",
+    "sha256": "8aec0ee439e7ac29a1b1c4852792cf704d3f684f44e9af1b33cc689b6a47c712",
+    "size": 693
+  },
+  {
+    "id": 16862582239,
+    "run": 49504869760,
+    "name": "STRIX-installer-evidence",
+    "sha256": "4906961c68f73d6fc7a2f6f9f0482677e736ab05128a8488fc5364b85e89052a",
+    "size": 694
+  },
+  {
+    "id": 16860728724,
+    "run": 49502826575,
+    "name": "STRIX-installer-evidence",
+    "sha256": "83de741e5517bfc7d1971bed62bb9456e93b7abc7a790f68e07ee658faef8be3",
+    "size": 571
+  },
+  {
+    "id": 16851950803,
+    "run": 49477276971,
+    "name": "STRIX-installer-evidence",
+    "sha256": "342766a8e7217f957a44a22c5cf4ed20a3d212c6b79d4b510d346131ba8a322f",
+    "size": 694
+  }
+]

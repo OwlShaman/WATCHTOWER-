@@ -6,7 +6,7 @@ from pathlib import Path
 from strix_private_archives import gh, private, verify, fetch_asset, MANIFEST
 
 REPO="OwlShaman/STRIX-private-data"
-TAG="workflow-evidence"
+def tag_for(rid): return "workflow-evidence-"+rid
 def safe_name(name):
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,110}",name):
         raise RuntimeError("Invalid exchange name")
@@ -44,7 +44,7 @@ def restore(token,rid,name,out):
         if frozen:
             fetch_asset(token,m,frozen[0],p)
         else:
-            assets=release(token,TAG)["assets"]
+            assets=release(token,tag_for(rid))["assets"]
             pattern=re.compile(r"run-"+re.escape(rid)+r"-attempt-([0-9]+)-"+re.escape(name)+r"\.zip$")
             matches=[(int(pattern.fullmatch(a["name"])[1]),a) for a in assets if pattern.fullmatch(a["name"])]
             if not matches: raise RuntimeError("No verified private archive for requested run/name")
@@ -68,11 +68,11 @@ def save(token,rid,attempt,name,root):
                 z.write(f,f.relative_to(root).as_posix())
         if not count: raise RuntimeError("No private output files")
         expected=digest(p)
-        rel=ensure_release(token,TAG)
+        rel=ensure_release(token,tag_for(rid))
         exists=[a for a in rel["assets"] if a["name"]==asset]
         if not exists:
-            gh(token,["release","upload",TAG,str(p),"--repo",REPO])
-        assets=[a for a in release(token,TAG)["assets"] if a["name"]==asset]
+            gh(token,["release","upload",tag_for(rid),str(p),"--repo",REPO])
+        assets=[a for a in release(token,tag_for(rid))["assets"] if a["name"]==asset]
         if len(assets)!=1: raise RuntimeError("Private archive upload not uniquely confirmed")
         read_asset(token,assets[0],Path(d)/"readback.zip")
         if assets[0]["digest"]!="sha256:"+expected: raise RuntimeError("Private readback differs from generated archive")
