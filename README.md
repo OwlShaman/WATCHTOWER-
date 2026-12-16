@@ -2,17 +2,24 @@
 
 > **License:** WATCHTOWER and STRIX are proprietary, source-available projects. Copyright © 2026 OwlShaman, to the extent of applicable rights. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Public viewing or GitHub forking does not grant broader reuse or commercialization rights. Third-party licenses remain unaffected.
 
-## 0.9.1 • STRIX for Android
+## 0.11.11 • STRIX Advanced for Android
 
-See [STRIX.md](STRIX.md) for device models, continuing sessions, 13 calculators and test status. The independent release gate remains closed. Use the Android workflow asset generation before building. tests/bundle_earth.py includes the pinned model downloads.
+**Survival, Tactical Reasoning, Intelligence & eXecution**
 
-Open Home → Ask STRIX or Field kit → STRIX. Ask in English or use the built-in examples. Conditions lets you enter heat, cold, terrain, elevation, an infant in the household, pets and unavailable equipment. Clear resets the working question. Delete session removes kept observations. No fallback to unverified internet answers.
+STRIX Advanced is WATCHTOWER's offline AI assistant for civilian emergency preparedness and survival. The current opt-in Android development build includes an on-device generative language model alongside offline safety guidance and resource calculators.
 
-The assistant combines local text retrieval, an explicit rule set, source notes and separate arithmetic. It is not a general-purpose language model. Safety checks can veto conflicting outputs. They cannot detect every unsafe or misunderstood input. In particular negations, spellings, multiple casualties and mixed units can confuse matching. Source notes are saved locally and linked to the issuing agency. Independent clinical review and real-world validation remain outstanding.
+- Ask natural-language questions and continue a conversation as circumstances change.
+- Evaluate overlapping emergencies, household needs, available supplies and communication limitations.
+- Attach a local photograph for image-and-text assistance. A photograph cannot establish current safety, hidden hazards or someone's intent.
+- Access emergency reference material and checked resource calculations without an AI server or internet connection after the model and necessary offline assets have been installed.
 
-A question with calendar months starts today unless a YYYY-MM-DD date is provided. End dates are exclusive. Shorter months clamp to the last day. People include all ages for storage planning. Extra gallons are per household per day. Estimates never lower the baseline below one US gallon per person per day, and stored amounts entered for a comparison do not change inventory. No health, diet or exposure-specific dose is calculated.
+Open **Home → Ask STRIX** on a compatible Advanced development build and select **Download Advanced** to install the model once (approximately 3.65 GB). Compatible 64-bit ARM Android hardware, sufficient storage and available memory are required.
 
-Run `python3 tests/survival_scenarios.py` to execute 10,500 simulated cases, including 5,200 independent Python date and decimal comparisons. This checks specified arithmetic and guard conditions against templates, not medical outcomes or accuracy across arbitrary language. The service listings are an attributed regional extract in tests/eugene-services.json from the Dec 13 build. Set REFRESH_SERVICES=yes to fetch a fresh regional extract during bundling.
+**Development status:** STRIX Advanced is experimental. Civilian conflict, emergency reasoning, medical guidance, context retention and resource accuracy are undergoing continued evaluation. Automated tests do not establish clinical accuracy, field safety or production readiness. Independent clinical review, physical-device validation and the production release gate remain outstanding.
+
+STRIX cannot dispatch help, verify an emergency report or certify a safe route. Keep official alerts enabled and use qualified emergency assistance when available. Network-dependent WATCHTOWER services remain separate from offline STRIX functionality.
+
+See [STRIX](STRIX.md) for the current user guide and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and license information.
 
 ## 0.8.0 • WATCHTOWER Reserve
 
