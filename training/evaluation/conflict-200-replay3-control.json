@@ -1,0 +1,13 @@
+{
+  "scenarios": 200,
+  "workers": 10,
+  "cases_per_worker": 20,
+  "max_parallel": 2,
+  "owner_confirmed_zero_spend": true,
+  "free_minutes_verified": null,
+  "max_runner_minutes": 515,
+  "prior_run": 49722805504,
+  "original_run": 49704866548,
+  "manifest_sha256": "9960f5de5367ae1b6386c843dab1a9553dc51ebf4f6ccc94cf7550949d60fc9d",
+  "scope": "Third controlled regression replay; correct seizure escalation/CPR confusion and remove unrelated calculation context. Preserve prior candidate evidence."
+}

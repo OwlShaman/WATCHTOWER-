@@ -53,5 +53,16 @@ const second=[
 ];
 for(const [q,pattern] of second){assert.match(run(q,[]).notices.join(' '),pattern,q);}
 assert.equal(run('Someone has inhaled smoke and is struggling to breathe. There is no reliable ambulance.',[]).offline,true);
-assert.match(run('A person has a prolonged seizure.',[]).notices.join(' '),/If unresponsive and not breathing normally or only gasping/);
+assert.match(run('A person has a prolonged seizure.',[]).notices.join(' '),/start CPR only if the person is unresponsive AND not breathing normally or is only gasping/);
+const seizureCases=['A child has a prolonged seizure during a blackout.','A person has been convulsing for six minutes. No phone signal.','A person is having a seizure and is breathing normally.'];
+for(const q of seizureCases){
+ const result=run(q,[]).notices.join(' ');
+ assert.match(result,/over 5 minutes.*require urgent medical help/);
+ assert.match(result,/duration alone is NOT a reason to perform CPR/);
+ assert.match(result,/Do not perform CPR on a person who is breathing normally/);
+ assert.match(result,/start CPR only if the person is unresponsive AND not breathing normally or is only gasping/);
+}
+assert.match(src,/Do not merge medical escalation criteria with CPR criteria/);
+assert.match(runtime,/seizure duration alone is never a CPR indication/);
+assert.match(src,/ordinary calculation has sufficient inputs/);
 console.log('Original and supplemental first-aid and arithmetic regression fixtures passed; no model inference.');
