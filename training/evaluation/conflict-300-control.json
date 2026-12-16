@@ -1,0 +1,12 @@
+{
+  "scenarios": 300,
+  "workers": 15,
+  "cases_per_worker": 20,
+  "max_parallel": 2,
+  "owner_confirmed_zero_spend": true,
+  "free_minutes_verified": null,
+  "max_runner_minutes": 765,
+  "app_candidate": "38229dcbaea81dcfd1d86185845ff7f23cf61c4c",
+  "baseline_preparation": 49639102260,
+  "scope": "Supplemental civilian protection and conflict-context development tests. No operational combat advice, no model changes; separate from 2000-case campaign."
+}
