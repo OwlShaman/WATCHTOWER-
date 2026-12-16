@@ -1,0 +1,38 @@
+name: STRIX private data access verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' }}
+    environment: strix-private-data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - name: Verify retrieval of exact baseline archives
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 tools/strix_private_exchange.py restore --run-id 49639102260 --name STRIX-draft-2000-prepared --directory "$RUNNER_TEMP/strix-baseline"
+          python3 tools/strix_private_exchange.py restore --run-id 49704866548 --name STRIX-conflict-200-prepared --directory "$RUNNER_TEMP/strix-conflict"
+          echo '9960f5de5367ae1b6386c843dab1a9553dc51ebf4f6ccc94cf7550949d60fc9d  '$RUNNER_TEMP'/strix-conflict/conflict-200.jsonl' | sha256sum -c
+      - name: Test private evidence write and readback with non-sensitive fixture
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_WRITE_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/strix-smoke"
+          printf 'STRIX private exchange smoke test\n' > "$RUNNER_TEMP/strix-smoke/check.txt"
+          python3 tools/strix_private_exchange.py save --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --name smoke-fixture --directory "$RUNNER_TEMP/strix-smoke"
+      - name: Verify separate read-only credential can retrieve new private evidence
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 tools/strix_private_exchange.py restore --run-id "$GITHUB_RUN_ID" --name smoke-fixture --directory "$RUNNER_TEMP/strix-smoke-readback"
+          cmp "$RUNNER_TEMP/strix-smoke/check.txt" "$RUNNER_TEMP/strix-smoke-readback/check.txt"
+          echo 'Private exchange verified. No model inference or public data artifacts.'
