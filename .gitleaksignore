@@ -1,0 +1,5 @@
+# Reviewed false positives only; both are public-format SHA-256 integrity digests, not credentials.
+# Build 74 frozen inference-asset manifest; freeze.py computes these hashes from ZIP entries.
+0673df0489c8c2f152dcc877bd8e34ddb9619c96:validation/field/build74.json:generic-api-key:24
+# TinyCLIP tokenizer download integrity check; get() compares hashlib.sha256(data).hexdigest().
+525e43ce41d4f16a69f8fd1d94d44e3481195ee9:tests/strix_models.py:generic-api-key:14
