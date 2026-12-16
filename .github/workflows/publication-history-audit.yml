@@ -28,8 +28,29 @@ jobs:
         run: |
           set -euo pipefail
           git for-each-ref --format='%(refname)' refs/remotes/origin refs/tags
-          "$RUNNER_TEMP/gitleaks" git --log-opts='--all --full-history -m' --redact=100 --no-banner .
+          report="$(mktemp)"
+          trap 'rm -f "$report"' EXIT
+          status=0
+          "$RUNNER_TEMP/gitleaks" git --log-opts='--all --full-history -m' --redact=100 --no-banner --report-format json --report-path "$report" --exit-code 10 . || status=$?
+          python3 - "$report" "$status" <<'PY'
+          import json, sys
+          from pathlib import Path
+          p = Path(sys.argv[1])
+          status = int(sys.argv[2])
+          if status not in (0, 10):
+              raise SystemExit(f'Scanner execution error: {status}')
+          rows = json.loads(p.read_text()) if p.stat().st_size else []
+          print('Potential credential findings:', len(rows))
+          for row in rows:
+              # Never print Match, Secret, source excerpt, author or email.
+              print(json.dumps({k: row.get(k) for k in ('RuleID','File','StartLine','EndLine','Commit','Fingerprint')}, ensure_ascii=True))
+          if status == 10 and not rows:
+              raise SystemExit('Scanner reported findings but no diagnostic metadata')
+          if rows or status == 10:
+              raise SystemExit(1)
+          PY
       - name: Check historical sensitive filenames
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail
