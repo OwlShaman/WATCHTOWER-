@@ -1,12 +1,21 @@
 name: Publication Actions output audit
 on:
   workflow_dispatch:
+    inputs:
+      audit_scope:
+        description: Select publication audit scope (retained artifacts is the remaining check)
+        type: choice
+        required: true
+        default: retained-artifacts
+        options:
+          - retained-artifacts
+          - historical-logs
 permissions:
   contents: read
   actions: read
 jobs:
   audit:
-    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
+    if: ${{ inputs.audit_scope == 'historical-logs' && github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -120,3 +129,22 @@ jobs:
           if any(k not in ('clean','public-fingerprints-only','no-job-no-logs') and v for k,v in counts.items()):
               raise SystemExit(1)
           PY
+  retained-artifacts:
+    if: ${{ inputs.audit_scope == 'retained-artifacts' && github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - name: Install pinned audit dependencies
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          python3 -m venv "$RUNNER_TEMP/artifact-audit-env"
+          "$RUNNER_TEMP/artifact-audit-env/bin/pip" install --quiet Pillow==11.3.0
+      - name: Audit every retained build and preview without exposing content
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: "$RUNNER_TEMP/artifact-audit-env/bin/python" tools/publication_artifact_audit.py
