@@ -1,0 +1,19 @@
+name: STRIX private archive migration
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  migrate:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
+      - name: Copy exact bytes and verify private release readback
+        env:
+          SOURCE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_MIGRATION_TOKEN }}
+        run: python3 tools/strix_private_archives.py migrate

@@ -1,0 +1,56 @@
+{
+  "source": "OwlShaman/WATCHTOWER-",
+  "destination": "OwlShaman/STRIX-private-data",
+  "tag": "frozen-evaluation-2026-12",
+  "archives": [
+    {
+      "id": 16974615522,
+      "sha256": "5d76545d60b8c8473c3fbad0d945d1033ff7a95f37c7bdf2d502078c2e029ee4",
+      "size": 6169602,
+      "run": 49745347246,
+      "asset": "artifact-16974615522.zip"
+    },
+    {
+      "id": 16965300209,
+      "sha256": "747df4fe134cfb6e60a853081aab8d266698ba481bee3b84c39a89a0a800a33a",
+      "size": 6167726,
+      "run": 49722805504,
+      "asset": "artifact-16965300209.zip"
+    },
+    {
+      "id": 16960636899,
+      "sha256": "a4533c9d7e7ac41a900638ea7054afbd44dc139b1685649e4b9f948b2ee0d136",
+      "size": 6167162,
+      "run": 49713533097,
+      "asset": "artifact-16960636899.zip"
+    },
+    {
+      "id": 16955549465,
+      "sha256": "2623b8935f47785996a692a80d5828e9a62bb2cc5d2a3e25aa95b2fc6873b72a",
+      "size": 6165107,
+      "run": 49704866548,
+      "asset": "artifact-16955549465.zip"
+    },
+    {
+      "id": 16951825641,
+      "sha256": "0267ca4b404c632201decaf23fe9411eb7752bdee2d765d98b693451ce7c2b77",
+      "size": 9761006,
+      "run": 49691937630,
+      "asset": "artifact-16951825641.zip"
+    },
+    {
+      "id": 16927675406,
+      "sha256": "9c6fdbf147c6f02f1c2bb65eec06778b7942dcf44eb217e21faf8598032cc53c",
+      "size": 32607217,
+      "run": 49639102260,
+      "asset": "artifact-16927675406.zip"
+    },
+    {
+      "id": 16914569169,
+      "sha256": "0981b9f666c53e5471eebf0d697312e38a344c908d1df5828963b91de7c369b8",
+      "size": 32585763,
+      "run": 49615074394,
+      "asset": "artifact-16914569169.zip"
+    }
+  ]
+}
