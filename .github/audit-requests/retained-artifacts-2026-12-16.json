@@ -2,7 +2,8 @@
   "scope": "retained-artifacts",
   "authorization": "owner requested remaining publication audit with minimal manual steps",
   "read_only": true,
+  "diagnostic_sample": true,
   "max_runner_minutes": 25,
   "date": "2026-12-16",
-  "attempt": 2
+  "attempt": 3
 }
