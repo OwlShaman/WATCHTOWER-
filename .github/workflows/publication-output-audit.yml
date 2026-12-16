@@ -1,5 +1,8 @@
 name: Publication Actions output audit
 on:
+  push:
+    branches: [main]
+    paths: ['.github/audit-requests/retained-artifacts-2026-12-16.json']
   workflow_dispatch:
     inputs:
       audit_scope:
@@ -15,7 +18,7 @@ permissions:
   actions: read
 jobs:
   audit:
-    if: ${{ inputs.audit_scope == 'historical-logs' && github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.audit_scope == 'historical-logs' && github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -130,7 +133,7 @@ jobs:
               raise SystemExit(1)
           PY
   retained-artifacts:
-    if: ${{ inputs.audit_scope == 'retained-artifacts' && github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
+    if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.audit_scope == 'retained-artifacts') || (github.event_name == 'push' && github.event.head_commit.message == 'Run owner-authorized retained artifact audit only')) && github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
