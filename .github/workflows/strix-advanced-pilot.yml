@@ -128,7 +128,7 @@ jobs:
             adb shell am instrument -w -e strixInstaller resume org.watchtower.alert.reserve.test/org.watchtower.alert.ReleaseSmoke | tee advanced-test/INSTALLER-RESUME.txt
             grep -q 'STRIX_INSTALLER_RESUME_COMPLETE.*single_copy=true sha256_verified=true' advanced-test/INSTALLER-RESUME.txt
       - name: Preserve installer evidence even on failure
-        if: always()
+        if: ${{ always() && (github.event.repository.private || vars.WATCHTOWER_PUBLIC_BUILDS_CLEARED == 'true') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: STRIX-installer-evidence
@@ -136,6 +136,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Upload Advanced experimental test APK
+        if: ${{ github.event.repository.private || vars.WATCHTOWER_PUBLIC_BUILDS_CLEARED == 'true' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: WATCHTOWER-STRIX-Advanced-test
