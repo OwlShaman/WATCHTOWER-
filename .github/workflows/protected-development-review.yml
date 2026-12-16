@@ -1,0 +1,40 @@
+name: Protected development review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/audit-requests/private-review-2026-12-16.json']
+permissions:
+  contents: read
+jobs:
+  review:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && vars.STRIX_PRIVATE_DATA_READY == 'true' }}
+    environment: strix-private-data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: d960f0879f5a9524cf9c21b128e7e826fe75029c
+          path: exchange
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: OwlShaman/STRIX-private-data
+          ref: 08c148802cfa2f773aa9b8543bfae229fe8de743
+          token: ${{ secrets.STRIX_DATA_READ_TOKEN }}
+          path: private-review
+          persist-credentials: false
+      - name: Verify archived evidence
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_READ_TOKEN }}
+        run: |
+          umask 077
+          python3 private-review/tools/private_evaluation_review.py extract --helper exchange/tools/strix_private_exchange.py --output "$RUNNER_TEMP/private-review.jsonl"
+      - name: Preserve private review
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_WRITE_TOKEN }}
+        run: |
+          python3 private-review/tools/private_evaluation_review.py save --output "$RUNNER_TEMP/private-review.jsonl"
+      - name: Remove temporary review copy
+        if: always()
+        run: rm -f "$RUNNER_TEMP/private-review.jsonl"
