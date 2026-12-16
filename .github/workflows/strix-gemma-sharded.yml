@@ -11,6 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   inference:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/watchtower/world-safety-atlas' && vars.STRIX_PRIVATE_DATA_READY == 'true' }}
+    environment: strix-private-data
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -20,11 +22,14 @@ jobs:
         shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Validate runner and manifest
         run: |
+          mkdir -p evidence
+          exec > "evidence/validate-runner-and-manifest-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log" 2>&1
           python -m py_compile tools/strix_gemma_batch.py
           PYTHONPATH=tools python - <<'PY'
           from strix_gemma_batch import load_cases
@@ -38,17 +43,24 @@ jobs:
       - name: Fetch exact deployed Gemma
         run: |
           curl --fail --location --retry 3 --connect-timeout 30 --max-time 1200 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm' -o model.litertlm
+          echo 'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc  model.litertlm' | sha256sum -c
       - name: Execute actual model inference shard
         env:
           HF_HUB_OFFLINE: '1'
           PYTHONUNBUFFERED: '1'
         run: |
+          mkdir -p evidence
+          exec > "evidence/execute-actual-model-inference-shard-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log" 2>&1
           python tools/strix_gemma_batch.py --model model.litertlm --cases training/evaluation/development-batch-03.jsonl --output evidence/shard-${{ matrix.shard }}.jsonl --shards 4 --shard ${{ matrix.shard }} --tokens 768
-      - name: Preserve outputs even on failure
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Checkout pinned private exchange tooling
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          name: STRIX-Gemma-development-03-shard-${{ matrix.shard }}
-          path: evidence/
-          if-no-files-found: warn
-          retention-days: 14
+          ref: d960f0879f5a9524cf9c21b128e7e826fe75029c
+          path: .strix-private-tools
+          persist-credentials: false
+      - name: Preserve verified private STRIX evidence
+        if: always()
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_WRITE_TOKEN }}
+          DATA_NAME: "STRIX-Gemma-development-03-shard-${{ matrix.shard }}"
+        run: python3 .strix-private-tools/tools/strix_private_exchange.py save --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --name "$DATA_NAME" --directory "evidence/"

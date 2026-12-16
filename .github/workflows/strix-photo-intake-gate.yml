@@ -15,4 +15,8 @@ jobs:
         with: {persist-credentials: false}
       - run: python3 -m pip install Pillow==11.3.0
       - run: python3 tools/strix_photo_intake_gate.py --self-test
-      - run: python3 tools/strix_photo_intake_gate.py training/photo-intake/manifest.jsonl --root training/photo-intake
+      - name: Reject private photo inputs in the application repository
+        run: |
+          test -z "$(find training/photo-intake -type f ! -name manifest.jsonl -print -quit)"
+          test -z "$(tr -d '[:space:]' < training/photo-intake/manifest.jsonl)"
+          echo 'New image intake belongs in the private data repository.'

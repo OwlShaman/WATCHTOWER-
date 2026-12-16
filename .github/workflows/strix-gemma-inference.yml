@@ -11,10 +11,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   inference:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/watchtower/world-safety-atlas' && vars.STRIX_PRIVATE_DATA_READY == 'true' }}
+    environment: strix-private-data
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {persist-credentials: false}
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
@@ -32,6 +35,8 @@ jobs:
           PYTHONUNBUFFERED: '1'
           HF_HUB_OFFLINE: '1'
         run: |
+          mkdir -p inference-evidence
+          exec > "inference-evidence/run-actual-gemma-text-and-vision-inference-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.log" 2>&1
           mkdir -p inference-evidence
           cp runtime-versions.txt inference-evidence/
           git rev-parse HEAD > inference-evidence/commit.txt
@@ -167,13 +172,18 @@ jobs:
           if failed: raise SystemExit(1)
           PY
           python /tmp/strix_preflight.py
-      - name: Preserve actual inference outputs even on failure
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - name: Checkout pinned private exchange tooling
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          name: STRIX-Gemma-regression-64-evidence
-          path: |
-            inference-evidence/
-            runtime-versions.txt
-          if-no-files-found: warn
-          retention-days: 7
+          ref: d960f0879f5a9524cf9c21b128e7e826fe75029c
+          path: .strix-private-tools
+          persist-credentials: false
+      - name: Preserve verified private STRIX evidence
+        if: always()
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_WRITE_TOKEN }}
+          DATA_NAME: "STRIX-Gemma-regression-64-evidence"
+        run: |
+          mkdir -p inference-evidence
+          if [ -f runtime-versions.txt ]; then cp runtime-versions.txt inference-evidence/; fi
+          python3 .strix-private-tools/tools/strix_private_exchange.py save --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --name "$DATA_NAME" --directory "inference-evidence/"
