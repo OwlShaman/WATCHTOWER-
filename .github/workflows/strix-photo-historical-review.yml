@@ -1,0 +1,33 @@
+name: STRIX historical photograph credit recovery
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: 213b165dc4e7ca69bb07a9f428366b0e3642af46
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: STRIX-photo-attribution-metadata
+          path: prior
+          run-id: 49853827407
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Recover only unresolved historical records
+        run: |
+          python3 -m pip install apsw==3.46.1.0
+          python3 tools/strix_photo_historical_review.py --prior prior/photo-attribution.jsonl --base training/evaluation/full-gate-draft/photo-attribution.jsonl --output credits
+      - name: Preserve all recovered metadata
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: STRIX-photo-attribution-reviewed
+          path: credits/
+          if-no-files-found: error
+          retention-days: 14
