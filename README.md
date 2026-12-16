@@ -1,6 +1,15 @@
 # WATCHTOWER-
 
 > **License:** WATCHTOWER and STRIX are proprietary, source-available projects. Copyright © 2026 OwlShaman, to the extent of applicable rights. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Public viewing or GitHub forking does not grant broader reuse or commercialization rights. Third-party licenses remain unaffected.
+
+## Current development — WATCHTOWER & STRIX Advanced
+
+WATCHTOWER is an Android disaster-intelligence and emergency-preparedness application. STRIX Advanced is its experimental on-device AI assistant, designed for civilian safety, emergency decision support, offline resource planning and image-and-text questions.
+
+The active development branch is [watchtower/world-safety-atlas](https://github.com/OwlShaman/WATCHTOWER-/tree/watchtower/world-safety-atlas), currently at application version 0.11.11. Read the [current STRIX Advanced guide](https://github.com/OwlShaman/WATCHTOWER-/blob/watchtower/world-safety-atlas/STRIX.md) for capabilities, installation and limitations. Local AI assistance is available in the compatible opt-in Advanced development build after installing its model and required offline assets. Development evaluations are ongoing; independent clinical review and physical-device validation remain outstanding. STRIX is not a production-certified emergency authority and cannot dispatch help.
+
+The notes below document earlier WATCHTOWER development on the main branch; they are not the current Advanced feature specification.
+
 Native Android disaster intelligence prototype 0.1. Supplemental monitoring only; keep official emergency alerts enabled. No Termux or mandatory cloud server. Android 8+; scheduled background refresh may be delayed. Default monitoring point Eugene, Oregon, editable. Coordinates sent to NWS and Open-Meteo; cache is app-private, not separately encrypted.
 
 Implemented in source: NWS local active alerts, USGS earthquakes, NASA EONET natural event observations, NOAA Kp observations, ten-year seasonal weather comparison, local cache, notifications, JobScheduler. Historical comparison is not a calibrated prediction. Dedicated terrorism and mass-shooting feeds, broader historical datasets, Briar Bluetooth/Wi-Fi/Tor messaging and secure storage remain unimplemented. No guarantee of real-time delivery. CI builds debug APK, not a production signed or security-audited release. Stable release signing is required for future production updates.
