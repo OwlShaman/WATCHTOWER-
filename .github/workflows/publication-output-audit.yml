@@ -6,6 +6,7 @@ permissions:
   actions: read
 jobs:
   audit:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/main' && github.actor == 'OwlShaman' && github.event.repository.private }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,7 +32,9 @@ jobs:
                   batch=data[key]; rows.extend(batch)
                   if len(batch)<100: return rows
               raise RuntimeError('Pagination limit reached')
-          runs=pages('runs','workflow_runs')
+          current=int(os.environ['GITHUB_RUN_ID'])
+          runs=[r for r in pages('runs','workflow_runs') if r['id']!=current]
+          print('Current audit run excluded from its own historical scan:',current)
           artifacts=pages('artifacts','artifacts')
           def inspect(run):
               rid=run['id']
@@ -89,7 +92,7 @@ jobs:
           with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
               for rid,status,findings in pool.map(inspect,runs):
                   counts[status]=counts.get(status,0)+1
-                  if status not in ('clean','not-completed','public-fingerprints-only'):
+                  if status not in ('clean','public-fingerprints-only'):
                       print(json.dumps({'run_id':rid,'status':status,'findings':findings}),flush=True)
           print('Log audit coverage:',json.dumps(counts,sort_keys=True),flush=True)
           print('Photo archive exposure is a separate publication gate; this run is log clearance only.')
