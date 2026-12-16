@@ -16,12 +16,14 @@ jobs:
     # This single preparation run is bounded to 20 minutes.
     # Only the push of this exact workflow revision authorizes the run.
     if: >-
-      ${{ (github.event_name == 'push' && github.event.head_commit.message == 'STRIX authorize read-only baseline artifact restoration') || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true' }}
+      ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/watchtower/world-safety-atlas' && vars.STRIX_PRIVATE_DATA_READY == 'true' && ((github.event_name == 'push' && github.event.head_commit.message == 'STRIX authorize read-only baseline artifact restoration') || vars.STRIX_FREE_RUNNER_CONFIRMED == 'true') }}
+    environment: strix-private-data
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
           ref: 38229dcbaea81dcfd1d86185845ff7f23cf61c4c
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -30,15 +32,23 @@ jobs:
         run: |
           python -m py_compile tools/strix_materialize_committed_2000.py tools/strix_full_gate_manifest.py tools/strix_full_stress_run.py tools/strix_full_stress_launch.py
           python -m pip install pillow==11.3.0
-      - name: Restore identical baseline inputs
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - name: Checkout pinned private exchange tooling
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          name: STRIX-draft-2000-prepared
-          path: campaign
-          run-id: 49615074394
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          ref: d960f0879f5a9524cf9c21b128e7e826fe75029c
+          path: .strix-private-tools
+          persist-credentials: false
+      - name: Restore verified private STRIX input
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_READ_TOKEN }}
+          DATA_RUN: "49615074394"
+          DATA_NAME: "STRIX-draft-2000-prepared"
+          DATA_DIR: "campaign"
+        run: python3 .strix-private-tools/tools/strix_private_exchange.py restore --run-id "$DATA_RUN" --name "$DATA_NAME" --directory "$DATA_DIR"
       - name: Verify unchanged dataset and test fixed checks
         run: |
+          mkdir -p "$RUNNER_TEMP/strix-prep-logs"
+          exec > "$RUNNER_TEMP/strix-prep-logs/verify-unchanged-dataset-and-test-fixed-checks.log" 2>&1
           python tools/strix_full_stress_run.py --manifest campaign/draft-2000.jsonl --output-dir campaign --draft-campaign --preflight-only | tee baseline-inputs.json
           node tools/strix_grounding_test.cjs
           python - <<'PY'
@@ -48,11 +58,21 @@ jobs:
           assert s['inputs_sha256']=='a84add96ececc532f045f7f199755da15b5e856281235925d947059b2a9605a6'
           PY
       - name: Compile all application prompts once against the frozen checkout
-        run: timeout 5m python tools/strix_full_stress_run.py --manifest campaign/draft-2000.jsonl --output-dir campaign --draft-campaign --prepare-only
-      - name: Publish complete dataset bundle, not model responses
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: STRIX-draft-2000-prepared
-          path: campaign/
-          if-no-files-found: error
-          retention-days: 14
+        run: |
+          mkdir -p "$RUNNER_TEMP/strix-prep-logs"
+          exec > "$RUNNER_TEMP/strix-prep-logs/compile-all-application-prompts-once-against-the-frozen-checkout.log" 2>&1
+          timeout 5m python tools/strix_full_stress_run.py --manifest campaign/draft-2000.jsonl --output-dir campaign --draft-campaign --prepare-only
+      - name: Preserve verified private STRIX output
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_WRITE_TOKEN }}
+          DATA_NAME: "STRIX-draft-2000-prepared"
+          DATA_DIR: "campaign/"
+        run: python3 .strix-private-tools/tools/strix_private_exchange.py save --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --name "$DATA_NAME" --directory "$DATA_DIR"
+      - name: Retain private preparation diagnostics
+        if: ${{ always() && !cancelled() }}
+        env:
+          STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_WRITE_TOKEN }}
+        run: |
+          if [ -d "$RUNNER_TEMP/strix-prep-logs" ]; then
+            python3 .strix-private-tools/tools/strix_private_exchange.py save --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --name preparation-diagnostics --directory "$RUNNER_TEMP/strix-prep-logs"
+          fi
