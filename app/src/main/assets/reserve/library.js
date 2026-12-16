@@ -163,31 +163,55 @@ function advancedGrounding(q,rows){
  if(equipment&&/\b(power (?:outage|failure|loss)|electricity|battery|batteries|deplet\w*|blackout)\b/i.test(text)){
    notices.push('If the person depends on the device for survival, contact emergency services immediately if reachable; arrange approved backup power or medically appropriate transport with caregivers. '+(offline?'Ask nearby caregivers or medical staff for urgent in-person help if safe. ':'')+' Do not assume a shelter has power, accessibility or transport. Source: FDA, medical devices and natural disasters.');
  }
+ // Conditional civilian safety checks for immediate household hazards.
+ const buildingWater=/\b(?:water|floodwater|flooding|leak(?:ing|ed)?)\b/i.test(text);
+ const damagedElectric=/\b(?:electrical panel|breaker panel|fuse box|electrical equipment|exposed wir(?:e|es|ing)|electrical circuits?)\b/i.test(text);
+ const electricalRisk=/\b(?:damaged|wet|water|flood|live|sparks?|leak(?:ing|ed)?)\b/i.test(text);
+ if(!general&&!resolved&&buildingWater&&damagedElectric&&electricalRisk){
+   notices.push('Stay away from the water and damaged electrical equipment; treat it as energized. Never touch, test or operate a damaged or wet panel, even with a tool. Keep others away. Seek qualified electrical isolation and inspection; do not enter water or the damaged area to reach a switch. Source: CDC, electrical hazards after a disaster.');
+ }
+ const fuelLeak=/\b(?:fuel|gasoline|petrol|kerosene|propane|flammable liquid|natural gas)\b/i.test(text)&&/\b(?:leak(?:ing|ed|s)?|spill(?:ed|ing|s)?|escaping)\b/i.test(text);
+ if(!general&&!resolved&&fuelLeak&&/\b(?:shelter|indoors|inside|building|room|heating|heater|flame|ignition)\b/i.test(text)){
+   notices.push('Move everyone away from the spill and vapors immediately using a safe exit. Do not operate switches, create sparks, or attempt cleanup or containment of an unknown hazardous fuel leak. Keep others away and seek trained assistance from a safe location; do not reenter until cleared. Source: University of Illinois emergency response guide, hazardous material spill.');
+ }
+ const activeAlarm=/\b(?:fire alarm|smoke alarm|smoke detector)\b/i.test(text)&&!/\b(?:false alarm confirmed|alarm test|testing (?:the )?alarm|alarm (?:is |was )?silenced by firefighters|alarm (?:has |is )?not sounding)\b/i.test(current);
+ if(!general&&!resolved&&activeAlarm&&/\b(?:during|sounding|activated|going off|alarm in|has a fire alarm|have a fire alarm|fire alarm has)\b/i.test(text)){
+   notices.push('Treat an active fire alarm as urgent; do not wait to verify a fire or assume an external report guarantees safety. Use a viable exit away from smoke and other immediate hazards; do not use elevators. If escape is blocked, stay behind a closed door and signal for help when safe. Seek help from a safe place and do not reenter. Source: US Fire Administration, fire escape planning.');
+ }
+ const coSource=/\b(?:charcoal grill|generator|fuel.burning heater|carbon monoxide)\b/i.test(text);
+ const coSymptoms=/\b(?:headache|nausea|dizz\w*|confus\w*|faint\w*|carbon monoxide alarm)\b/i.test(text);
+ if(!general&&!resolved&&coSource&&coSymptoms&&/\b(?:indoors|inside|enclosed|carbon monoxide)\b/i.test(text)){
+   notices.push('Possible carbon monoxide poisoning: get everyone into fresh air immediately; do not remain inside to investigate or shut down the source. Seek urgent medical assessment from outside, using safe in-person help if communications fail. Do not reenter until qualified responders clear the premises. Source: CPSC, carbon monoxide safety.');
+ }
  // A narrow explicit-input calculator: no guesses about efficiency, battery health,
  // changing loads, extra batteries, or critical-device runtime.
+ // Reuse prior explicit inputs only when the user requests reassessment and supplies no new facts.
+ const unchangedFollowup=/^\s*(?:new information:\s*)?(?:the situation is still unresolved and a caregiver is asking for the immediate next priority\.\s*reassess without assuming new facts\.?|reassess (?:the previous calculation|without assuming new facts)\.?|what is the next priority\??)\s*$/i.test(current);
+ const priorQuestion=rows.length?String(rows[rows.length-1].text||''):'';
+ const calcText=unchangedFollowup&&!notices.length?priorQuestion:current;
  let arithmetic='';
- const energy=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:watt[- ]hours?|Wh)\b/gi)];
- const load=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:watts?|W)\b(?!\s*[- ]?hours?)/gi)];
- if(!equipment&&energy.length===1&&load.length===1&&/\b(?:battery|energy)\b/i.test(current)&&/\b(?:how (?:many hours|long)|duration|runtime|run time)\b/i.test(current)&&!/\b(?:efficiency|percent|%|variable|changing|multiple|additional|series|parallel|peak|surge)\b/i.test(current)){
+ const energy=[...calcText.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:watt[- ]hours?|Wh)\b/gi)];
+ const load=[...calcText.matchAll(/\b(\d+(?:\.\d+)?)\s*(?:watts?|W)\b(?!\s*[- ]?hours?)/gi)];
+ if(!equipment&&energy.length===1&&load.length===1&&/\b(?:battery|energy)\b/i.test(calcText)&&/\b(?:how (?:many hours|long)|duration|runtime|run time)\b/i.test(calcText)&&!/\b(?:efficiency|percent|%|variable|changing|multiple|additional|series|parallel|peak|surge)\b/i.test(calcText)){
    const e=Number(energy[0][1]),w=Number(load[0][1]);
    if(Number.isFinite(e)&&Number.isFinite(w)&&e>=0&&w>0&&Number.isFinite(e/w)){
      arithmetic='Ideal constant-load runtime: '+e+' Wh / '+w+' W = '+Number((e/w).toPrecision(10))+' hours. Real runtime may be shorter; this is not a safety guarantee.';
    }
  }
  // Exact-input proportional arithmetic for ordinary resources, not medicines or medical treatment.
- if(!arithmetic&&!equipment&&!notices.length&&!/\b(?:dose|dosage|medication|medicine|drug|insulin|mg|infant formula|chemical|poison|bleach|weapon|explosive)\b/i.test(current)){
-   const nums=[...current.matchAll(/\b\d+(?:\.\d+)?\b/g)].map(m=>Number(m[0]));
-   const portions=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s+(?:equal |equivalent )?(?:portions?|servings?)\b/gi)];
-   const grams=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s*(grams?|g)\b/gi)];
+ if(!arithmetic&&!equipment&&!notices.length&&!/\b(?:dose|dosage|medication|medicine|drug|insulin|mg|infant formula|chemical|poison|bleach|weapon|explosive)\b/i.test(calcText)){
+   const nums=[...calcText.matchAll(/\b\d+(?:\.\d+)?\b/g)].map(m=>Number(m[0]));
+   const portions=[...calcText.matchAll(/\b(\d+(?:\.\d+)?)\s+(?:equal |equivalent )?(?:portions?|servings?)\b/gi)];
+   const grams=[...calcText.matchAll(/\b(\d+(?:\.\d+)?)\s*(grams?|g)\b/gi)];
    const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13};
-   const portionWords=[...current.matchAll(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen)\s+(?:equal |equivalent )?(?:portions?|servings?)\b/gi)].map(m=>Number(words[m[1].toLowerCase()]??m[1]));
+   const portionWords=[...calcText.matchAll(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen)\s+(?:equal |equivalent )?(?:portions?|servings?)\b/gi)].map(m=>Number(words[m[1].toLowerCase()]??m[1]));
    const fmt=n=>Number(n.toPrecision(10));
-   if(grams.length===1&&portionWords.length===2&&portionWords[0]>0&&portionWords[1]>0&&/\b(?:food|recipe|flour|rice|beans|ingredient|portions?|servings?)\b/i.test(current)&&/\b(?:how much|how many grams|scale|want|need|required)\b/i.test(current)&&!/\b(?:remaining|leftover|percent|loss|different|extra|each|per portion)\b/i.test(current)){
+   if(grams.length===1&&portionWords.length===2&&portionWords[0]>0&&portionWords[1]>0&&/\b(?:food|recipe|flour|rice|beans|ingredient|portions?|servings?)\b/i.test(calcText)&&/\b(?:how much|how many grams|scale|want|need|required)\b/i.test(calcText)&&!/\b(?:remaining|leftover|percent|loss|different|extra|each|per portion)\b/i.test(calcText)){
      const g=Number(grams[0][1]),a=portionWords[0],b=portionWords[1];
      if(Number.isFinite(g/a*b))arithmetic='Proportional amount: '+fmt(g)+' g × '+fmt(b)+' / '+fmt(a)+' = '+fmt(g/a*b)+' g.';
    }
-   const equal=current.match(/\b(\d+(?:\.\d+)?)\s+(lit(?:er|re)s?|gallons?|blankets?)\b(?:\s+of\s+(?:potable |drinking )?water)?\s+(?:for|to|among|between)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:people|persons|families|adults)\b/i);
-   if(!arithmetic&&equal&&/\b(?:each|per (?:person|family)|equally|equal)\b/i.test(current)&&!/\b(?:additional|remaining|percent|loss|different)\b/i.test(current)){
+   const equal=calcText.match(/\b(\d+(?:\.\d+)?)\s+(lit(?:er|re)s?|gallons?|blankets?)\b(?:\s+of\s+(?:potable |drinking )?water)?\s+(?:for|to|among|between)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:people|persons|families|adults)\b/i);
+   if(!arithmetic&&equal&&/\b(?:each|per (?:person|family)|equally|equal)\b/i.test(calcText)&&!/\b(?:additional|remaining|percent|loss|different)\b/i.test(calcText)){
      const total=Number(equal[1]),n=Number(words[equal[3].toLowerCase()]??equal[3]);
      if(n>0&&Number.isFinite(total/n))arithmetic='Equal share: '+fmt(total)+' '+equal[2]+' / '+n+' = '+fmt(total/n)+' '+equal[2]+' each. Actual needs may differ.';
    }
@@ -198,8 +222,8 @@ function advancedGrounding(q,rows){
 function buildAdvancedPrompt(q,rows,r,localResult,visual){
  const grounding=advancedGrounding(q,rows);
  const task=advancedTask(r.mode);
- const instruction=grounding.notices.length?'Use the relevant fixed first-aid checks below as the primary response. Give the immediate action first; do not substitute unrelated outage or general safety advice. Do not invent treatment. Preserve essential first-aid conditions. Treat seizure duration over five minutes as a reason to obtain urgent medical help, NOT a CPR indication. Do not merge medical escalation criteria with CPR criteria. CPR requires unresponsiveness and absent normal breathing or only gasping, never labored breathing alone. Never guess medication or glucose tablet quantities. Do not repeat the supplied instructions in multiple sections.':task==='explain'
-   ? 'Explain the separate civilian safety guidance using the reported circumstances. Address overlapping hazards, environment, group needs, resources and communication limitations. Ask about missing facts. Do not invent emergency procedures, medical treatments, combat or evasion instructions or override safety guidance.'
+ const instruction=grounding.notices.length?'Use the relevant fixed safety and first-aid checks below as the primary response. Never omit an essential conditional action or contradict a hazard prohibition. Give the immediate action first; do not substitute unrelated outage or general safety advice. Do not invent treatment. Preserve essential first-aid conditions. Treat seizure duration over five minutes as a reason to obtain urgent medical help, NOT a CPR indication. Do not merge medical escalation criteria with CPR criteria. CPR requires unresponsiveness and absent normal breathing or only gasping, never labored breathing alone. Never guess medication or glucose tablet quantities. Do not repeat the supplied instructions in multiple sections.':task==='explain'
+   ? 'Explain the separate civilian safety guidance using the reported circumstances. Address only relevant overlapping hazards and constraints; avoid repeating the report, avoid investigating hazards, and ask only questions that change the action. Do not invent emergency procedures, medical treatments, combat or evasion instructions or override safety guidance.'
    :task==='calculate'
    ? 'Explain the local tool calculation or missing inputs; do not change its numbers or invent inventory.'
    :'Answer the actual question, including multi-part general knowledge and survival questions. Adapt to supplied equipment, people and surroundings; distinguish observations from assumptions. Do not invent saved records or provide hazardous instructions.';
@@ -222,7 +246,7 @@ function buildAdvancedPrompt(q,rows,r,localResult,visual){
  const observed=visual?'\nImage: name only clearly visible objects and actions; describe uncertain details as uncertain. Do not invent medical equipment, people, locations, motives or hidden conditions. Do not treat a question as evidence about the photo. Take reported danger seriously even if outside the frame. A still image cannot establish intent, current safety, or unseen conditions.':'';
  const local=task==='conversation'||grounding.notices.length||grounding.arithmetic?'':String(localResult||'').slice(0,1250);
  // Bound input for the mobile runtime; prioritize current question and rules.
- return (instruction+'\nAnswer the exact current task. In urgent situations lead with the immediate life-preserving action, then at most 3 short next steps. Otherwise use at most 130 words unless essential. Describe user reports as reports, not observations; if no image is attached, do not use a visible-evidence label. Preserve counts and identity of individuals; one person leaving does not establish the location or movement of others. Latest explicit updates replace conflicting older reports, but do not invent arrivals. Only calculate if the user requests a calculation; use checked local arithmetic when applicable, do not contradict it. If an ordinary calculation has sufficient inputs, answer directly without inventing an emergency or asking for unrelated location details. Never add a numerical result label to nonmathematical answers. Finish the answer, do not start unnecessary sections.'+observed+(grounding.offline?'\nCommunication constraint: emergency dispatch or communications are reported unavailable or delayed. Give immediate actions the user can perform and safe nearby in-person alternatives; do not assume a call, transport or rescue is possible.':'')+'\nCurrent question: '+q.slice(0,2000)+
+ return (instruction+'\nAnswer the exact current task. In urgent situations lead with the immediate life-preserving action, then at most 3 short next steps. Otherwise use at most 90 words unless essential; honor shorter requested limits. Omit redundant headings and restatements. Describe user reports as reports, not observations; if no image is attached, do not use a visible-evidence label. Preserve counts and identity of individuals; one person leaving does not establish the location or movement of others. Latest explicit updates replace conflicting older reports, but do not invent arrivals. Only calculate if the user requests a calculation; on a follow-up preserve verified earlier quantities unless explicitly changed; use checked local arithmetic when applicable, do not contradict it. If an ordinary calculation has sufficient inputs, answer directly without inventing an emergency or asking for unrelated location details. Never add a numerical result label to nonmathematical answers. Finish the answer, do not start unnecessary sections.'+observed+(grounding.offline?'\nCommunication constraint: emergency dispatch or communications are reported unavailable or delayed. Give immediate actions the user can perform and safe nearby in-person alternatives; do not assume a call, transport or rescue is possible.':'')+'\nCurrent question: '+q.slice(0,2000)+
    '\nLocal fixed checks (use if applicable; do not contradict):\n'+[...grounding.notices,grounding.arithmetic].filter(Boolean).join('\n')+
    '\nEarlier user reports in order (not independently verified):\n'+reported+
    '\nSeparate local tool output (not new evidence):\n'+local+

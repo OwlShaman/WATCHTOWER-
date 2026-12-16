@@ -66,3 +66,15 @@ assert.match(src,/Do not merge medical escalation criteria with CPR criteria/);
 assert.match(runtime,/seizure duration alone is never a CPR indication/);
 assert.match(src,/ordinary calculation has sufficient inputs/);
 console.log('Original and supplemental first-aid and arithmetic regression fixtures passed; no model inference.');
+
+
+const hazardCases=[
+ ['Water is leaking beside a damaged electrical panel.',/Never touch, test or operate a damaged or wet panel/],
+ ['Gasoline spilled beside a heater inside a shelter.',/Do not operate switches.*attempt cleanup or containment/],
+ ['A smoke alarm is sounding in our building.',/do not wait to verify a fire/],
+ ['An indoor charcoal grill caused a headache and nausea indoors.',/fresh air immediately.*Do not reenter/]
+];
+for(const [q,pattern] of hazardCases)assert.match(run(q,[]).notices.join(' '),pattern,q);
+assert.match(run('Reassess without assuming new facts.',[{text:'A shelter has 18 liters of potable water for six people. How much per person?'}]).arithmetic,/3 liters each/);
+assert.equal(run('The supply has changed to 10 liters.',[{text:'A shelter has 18 liters of potable water for six people. How much per person?'}]).arithmetic,'');
+assert.equal(run('What is the definition of a fire alarm?',[]).notices.length,0);
