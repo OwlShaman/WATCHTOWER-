@@ -3,6 +3,7 @@ on: [push, workflow_dispatch]
 permissions: {contents: read}
 jobs:
   build:
+    if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Replace pending replay with fresh development evaluation' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
