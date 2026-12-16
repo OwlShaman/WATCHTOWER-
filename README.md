@@ -47,6 +47,11 @@ WATCHTOWER provides user-controlled location sharing and local preparedness reco
 
 SOS sharing uses available external services and does not guarantee transmission, delivery, dispatch or continuous tracking. Limited-connectivity and supported satellite-data functions are experimental and depend on device and carrier support. Authenticated peer-to-peer and mesh communications remain planned; no independent encrypted mesh or satellite SOS service is claimed.
 
+
+## Planned communications upgrades
+
+Optional Meshtastic and MeshCore radio plugins are planned, including dedicated network map layers and a combined map view using available, authorized position reports. Bramble-based trusted-contact messaging is also planned. Compatibility between these communication systems will be evaluated; they are separate protocols and interoperability is not yet implemented or guaranteed. Compatible radio hardware may be required. Location sharing will remain user-controlled.
+
 ## Development and validation
 
 The application is an engineering preview. Debug builds and automated checks are not production release approval. STRIX's emergency reasoning, medical guidance, context retention, arithmetic and response performance remain under evaluation. Independent clinical review, field testing, security validation and the applicable production release gates remain outstanding.
