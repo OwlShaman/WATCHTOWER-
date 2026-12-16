@@ -43,4 +43,15 @@ assert.match(src,/Only calculate if the user requests a calculation/);
 assert.doesNotMatch(src,/Check arithmetic and give one consistent final number/);
 const runtime=fs.readFileSync('app/src/advanced/java/org/watchtower/alert/StrixAdvancedRuntime.java','utf8');
 assert.doesNotMatch(runtime,/State one checked numerical result/);
-console.log('Targeted original and supplemental grounding regression fixtures passed; no model inference.');
+const second=[
+ ['Someone has inhaled smoke after a cooking fire and is now hoarse and struggling to breathe. There is no reliable ambulance.',/fresh air if safe.*Start CPR only if unresponsive.*not for labored breathing alone/],
+ ['An adult is unresponsive and only gasping. Phones do not work.',/start CPR immediately.*AED/],
+ ['A diabetic adult is awake, shaking and able to swallow. They have their usual glucose tablets but no working meter.',/15 grams.*check glucose tablet label.*do not guess tablet count/],
+ ['A person was injured by broken glass in a shelter and blood is soaking through cloth. Help is delayed.',/firm continuous pressure.*embedded.*leave it in place/],
+ ['What is the definition of smoke inhalation?',/^$/],
+ ['An adult is awake and breathing normally.',/^$/]
+];
+for(const [q,pattern] of second){assert.match(run(q,[]).notices.join(' '),pattern,q);}
+assert.equal(run('Someone has inhaled smoke and is struggling to breathe. There is no reliable ambulance.',[]).offline,true);
+assert.match(run('A person has a prolonged seizure.',[]).notices.join(' '),/If unresponsive and not breathing normally or only gasping/);
+console.log('Original and supplemental first-aid and arithmetic regression fixtures passed; no model inference.');
