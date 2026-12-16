@@ -20,10 +20,12 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: OwlShaman/STRIX-private-data
-          ref: 08c148802cfa2f773aa9b8543bfae229fe8de743
+          ref: 024b87dce857503c7e73c357177c66e012fbe978
           token: ${{ secrets.STRIX_DATA_READ_TOKEN }}
           path: private-review
           persist-credentials: false
+      - name: Run private review regression checks
+        run: python3 private-review/tools/test_private_evaluation_review.py
       - name: Verify archived evidence
         env:
           STRIX_DATA_TOKEN: ${{ secrets.STRIX_DATA_READ_TOKEN }}
