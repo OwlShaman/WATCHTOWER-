@@ -1,7 +1,7 @@
 """Read-only, bounded audit of historical Android release/preview ZIPs.
 Never execute APK contents or print credentials, screenshots, or raw file text.
 """
-import concurrent.futures, hashlib, io, json, os, pathlib, re, stat, subprocess, tempfile, zipfile
+import base64, concurrent.futures, hashlib, io, json, os, pathlib, re, stat, subprocess, tempfile, zipfile
 from PIL import Image
 REPO=os.environ["GITHUB_REPOSITORY"]
 SCANNER=pathlib.Path(os.environ["RUNNER_TEMP"])/"gitleaks"
@@ -55,6 +55,33 @@ def check_bytes(data,member="text"):
 def normalize_text(data):
     # Remove exact public signing digests, never entire secret rules.
     return re.sub(rb'(?m)^Signer #[1-9][0-9]* (?:public key|certificate) (?:SHA-256 digest: [0-9a-fA-F]{64}|SHA-1 digest: [0-9a-fA-F]{40}|MD5 digest: [0-9a-fA-F]{32})\r?$',b'[public signing fingerprint]',data)
+def region_payload(data, scan_text):
+    # The generated regional map asset stores a Census TIGER/Line roads ZIP in JSON.
+    # Inspect decoded data, not accidental credential-shaped compressed/base64 bytes.
+    # This is a narrow format-aware transformation; all other text remains scanned.
+    prefix=b"window.REGION="
+    if not data.startswith(prefix): raise ValueError("unexpected regional map format")
+    obj=json.loads(data[len(prefix):].strip().removesuffix(b";"))
+    roads=obj.get("roads")
+    if not isinstance(roads,str) or not roads or len(roads)>64*1024*1024:
+        raise ValueError("unexpected regional road archive")
+    decoded=base64.b64decode(roads,validate=True)
+    if base64.b64encode(decoded).decode()!=roads:
+        raise ValueError("noncanonical road archive encoding")
+    allowed=re.compile(r'tl_[0-9]{4}_[0-9]{5}_roads\.(?:cpg|dbf|prj|shp|shx|shp\.ea\.iso\.xml|shp\.iso\.xml)')
+    with zipfile.ZipFile(io.BytesIO(decoded)) as roads_zip:
+        count=0
+        for entry in safe_entries(roads_zip,256*1024*1024):
+            if not allowed.fullmatch(entry.filename): raise ValueError("unexpected road archive member")
+            body=roads_zip.read(entry)
+            check_bytes(body,entry.filename)
+            if pathlib.PurePosixPath(entry.filename).suffix in {".xml",".prj",".cpg"}:
+                scan_text(body)
+            count+=1
+        if not count or not any(n.endswith(".shp") for n in roads_zip.namelist()):
+            raise ValueError("missing road shapefile")
+    obj["roads"]="[decoded TIGER roads archive independently scanned]"
+    return prefix+json.dumps(obj,ensure_ascii=True,separators=(",",":")).encode()+b";"
 def check_image(data,preview=False):
     with Image.open(io.BytesIO(data)) as image:
         if image.width*image.height>50_000_000: raise ValueError("oversized image")
@@ -93,9 +120,12 @@ def inspect(row):
                         with zipfile.ZipFile(io.BytesIO(data)) as apk:
                             for member in safe_entries(apk,768*1024*1024):
                                 if PRIVATE_PATH.search(member.filename): raise ValueError("private-looking APK member")
-                                content=apk.read(member); check_bytes(content,member.filename)
+                                content=apk.read(member)
+                                if member.filename=="assets/reserve/region.js":
+                                    content=region_payload(content,scan_text)
+                                check_bytes(content,member.filename)
                                 ext=pathlib.PurePosixPath(member.filename).suffix.lower()
-                                if ext in TEXT_EXT and member.file_size<=16*1024*1024 and b'\x00' not in content[:4096]:
+                                if ext in TEXT_EXT and len(content)<=32*1024*1024 and b'\x00' not in content[:4096]:
                                     scan_text(content)
                                 if ext==".jsonl": raise ValueError("unexpected JSONL inside APK")
                     elif name in ALLOWED_APK_TEXT:
@@ -129,20 +159,15 @@ def main():
     if REPO!="OwlShaman/WATCHTOWER-" or json.loads(subprocess.check_output(["gh","api","repos/"+REPO],stderr=subprocess.DEVNULL))["private"] is not True: raise RuntimeError("Expected private source repository")
     rows=inventory()
     if not rows or len(rows)>350: raise RuntimeError("Unexpected artifact inventory")
-    original=rows
-    sample={16975300285,16975190900,16973913615,16965071789,16965018226,16965283675}
-    rows=[r for r in rows if r["id"] in sample]
-    if len(rows)!=len(sample): raise RuntimeError("Diagnostic sample changed")
-    print("Diagnostic sample only:",len(rows),flush=True)
+    print("Artifact inventory:",len(rows),"bytes:",sum(a["size_in_bytes"] for a in rows),flush=True)
     results=[]
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         for result in pool.map(inspect,rows):
             results.append(result); print(json.dumps(result,separators=(",",":")),flush=True)
     remaining=inventory()
-    if {(r["id"],r["digest"]) for r in original}!={(r["id"],r["digest"]) for r in remaining}: raise RuntimeError("Artifact inventory changed during audit")
+    if {(r["id"],r["digest"]) for r in rows}!={(r["id"],r["digest"]) for r in remaining}: raise RuntimeError("Artifact inventory changed during audit")
     cleared=sum(r["status"]=="checked" for r in results)
     print("Artifact audit:",json.dumps({"checked":cleared,"review":len(results)-cleared,"total":len(results),"preview_images":sum(r.get("previews",0) for r in results),"apks":sum(r.get("apk",0) for r in results)}),flush=True)
     print("Scope: byte integrity, expected archive layout, credential signatures, extracted text scan, preview format and metadata. Not a visual privacy or licensing certification.",flush=True)
-    print("Diagnostic sample only; not publication clearance.",flush=True)
-    raise SystemExit(1)
+    if cleared!=len(rows): raise SystemExit(1)
 if __name__=="__main__": main()
