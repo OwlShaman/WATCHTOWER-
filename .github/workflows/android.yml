@@ -5,9 +5,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with: {persist-credentials: false}
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with: {distribution: temurin, java-version: '17'}
       - name: Install required Android SDK packages
         shell: bash
@@ -19,7 +19,7 @@ jobs:
           fi
           test -x "$sdkmanager"
           "$sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with: {gradle-version: '8.9'}
       - name: Bundle offline Natural Earth world basemap
         run: |
@@ -42,7 +42,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Android 35 release smoke tests
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           arch: x86_64
@@ -50,7 +50,7 @@ jobs:
           disable-animations: true
           script: bash tests/android_smoke.sh
       - name: Publish actual emulator screen previews
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: {name: WATCHTOWER-screen-previews, path: build/previews/*.png, if-no-files-found: error}
       - name: Check public service responses
         if: ${{ !cancelled() }}
@@ -61,7 +61,7 @@ jobs:
           cd app/build/outputs/apk/debug
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs app-debug.apk | tee APK-SIGNATURE.txt
           sha256sum app-debug.apk > SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: WATCHTOWER-debug
           path: |
