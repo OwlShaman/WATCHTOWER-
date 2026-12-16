@@ -112,13 +112,39 @@ function advancedGrounding(q,rows){
  const recent=rows.slice(-3).map(r=>String(r.text||'')).join('\n');
  const text=(followup?recent+'\n':'')+current;
  const notices=[];
+ // Use only explicit communication constraints; the absence of a report is not proof of connectivity.
+ const unavailable=/\b(?:no (?:working )?(?:phone (?:signal|service|connection|bars)|cell (?:signal|service)|signal|internet|communications)|(?:phone service|phone connection|phones?|communications|emergency (?:dispatch|services)|ambulance|internet)(?: and (?:internet|emergency dispatch))? (?:is |are )?(?:unavailable|unreachable|not reachable|not working|do not work|does not work|may be unavailable)|cannot (?:contact|reach|call) (?:emergency (?:services|dispatch)|dispatch|an ambulance|911)|no (?:reliable )?ambulance(?: is)? (?:reachable|available)|help is delayed|communications outage)\b/i.test(text);
+ const restored=/\b(?:phone (?:signal|service|connection)|communications|emergency dispatch) (?:is |are |has been |have been )?(?:restored|working again|back online)\b/i.test(current);
+ const offline=unavailable&&!restored;
+ const help=offline?'Have someone nearby seek urgent in-person medical help if it is safe; do not delay first aid waiting for a connection.':'Get emergency medical help if reachable; ask someone nearby to assist without delaying first aid.';
+ const resolved=/\b(?:no longer choking|choking (?:has )?stopped|(?:seizure|convulsions) (?:has |have )?(?:ended|stopped|resolved)|(?:breathing|breathes) normally now|symptoms (?:have )?resolved)\b/i.test(current);
+ const general=/\b(?:define|definition of|meaning of|history of|write (?:a|an) (?:story|poem|essay)|translate)\b/i.test(current);
+ // These are conservative, conditional lay first-aid instructions. Do not infer a diagnosis from a keyword or a photo.
+ const choking=/\b(?:chok(?:ing|es|ed)|airway obstruction)\b/i.test(text);
+ const severe=/\b(?:cannot|can't|can not|unable to|not able to|could not)\s+(?:(?:speak|cry|cough|talk)[, ]+(?:(?:or|and)\s+)?)?(?:breathe|speak|cry|cough|talk)\b|\b(?:severe choking|complete (?:airway )?obstruction)\b/i.test(text);
+ const infant=/\b(?:infant|baby|(?:[1-9]|10|11|one|two|three|four|five|six|seven|eight|nine|ten|eleven)[ -]months?[ -]old|under (?:one|1) year)\b/i.test(text);
+ const older=/\b(?:adult|teen(?:ager)?|(?:[1-9]|[1-9]\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)[ -]years?[ -]old|(?:age|aged) [1-9]\d?)\b/i.test(text);
+ if(!general&&!resolved&&(choking||(/\b(?:eating|swallowed food|piece of food)\b/i.test(text)&&/\b(?:cannot|can't|unable to)\s+(?:speak|breathe|cry|cough)\b/i.test(text)))&&severe){
+   const base='If the person is responsive but cannot breathe, speak, cry or cough effectively, act immediately. ';
+   const child='For someone age 1 or older: give 5 firm back blows between the shoulder blades, then 5 abdominal thrusts just above the navel, inward and upward. Use chest thrusts instead if pregnant or abdominal thrusts are not possible. ';
+   const baby='For an infant under 1: support the head and neck with the head lower than the chest; give 5 back blows, then 5 chest thrusts. Never use abdominal thrusts on an infant. ';
+   notices.push(base+(infant&&!older?baby:older&&!infant?child:child+baby)+'Repeat until the obstruction clears or the person becomes unresponsive. If unresponsive, begin age-appropriate CPR; remove an object only if visible, never sweep blindly. '+help+' Source: American Red Cross, foreign body airway obstruction.');
+ }
+ const seizure=/\b(?:seizure|convulsions?|convulsing)\b/i.test(text);
+ if(!general&&!resolved&&seizure&&!/\b(?:seizure of property|seizure of assets)\b/i.test(text)){
+   notices.push('If a person is having a seizure: clear hazards, cushion the head, stay with them and time it. Turn them gently onto their side when possible. Do not restrain them or put anything in their mouth; no food or drink until fully alert. Urgent medical help is needed for a first seizure, duration over 5 minutes, repeated seizures, injury or breathing/recovery problems. If breathing is not normal after it ends, start CPR. '+(offline?'Ask someone to seek in-person help safely if urgent.':'Seek emergency medical help when indicated.')+' Source: CDC, seizure first aid.');
+ }
+ const allergy=/\b(?:anaphylaxis|anaphylactic|allergic reaction|allerg(?:y|ic|ies)|epinephrine|auto[ -]?injector)\b/i.test(text);
+ if(!general&&allergy&&/\b(?:throat (?:swelling|closing|tightness)|wheez\w*|(?:difficulty|trouble|struggling) (?:with )?breathing|cannot breathe|anaphylaxis|anaphylactic)\b/i.test(text)){
+   notices.push('Possible severe allergic reaction: use the person’s prescribed epinephrine immediately if available, following the product instructions. Do not wait for antihistamines. Keep them lying down unless breathing is difficult (allow sitting with legs extended); do not let them stand or walk. '+help+' Seek urgent medical evaluation even if symptoms improve. Source: MedlinePlus, anaphylaxis.');
+ }
  const diabetic=/\b(diabet\w*|hypoglyc\w*|low blood (?:sugar|glucose)|low glucose)\b/i.test(text);
- if(diabetic&&/\b(confus\w*|disorient\w*|unconscious|seizure|faint\w*|unable to swallow|cannot swallow|can't swallow|unresponsive)\b/i.test(text)){
-   notices.push('Possible serious medical emergency: seek emergency medical help now; check glucose if possible without delaying help. Never give food or drink to someone who is not alert or cannot swallow safely. Follow the prescribed emergency plan and dispatcher instructions. Do not guess a glucose value. Source: American Diabetes Association, severe hypoglycemia guidance.');
+ if(!general&&!resolved&&diabetic&&/\b(confus\w*|disorient\w*|unconscious|seizure|faint\w*|unable to swallow|cannot swallow|can't swallow|unresponsive)\b/i.test(text)){
+   notices.push('Possible serious medical emergency: seek emergency medical help now; check glucose if possible without delaying help. Never give food or drink to someone who is not alert or cannot swallow safely. Follow the prescribed emergency plan; do not guess a glucose value. '+help+' Source: American Diabetes Association, severe hypoglycemia guidance.');
  }
  const equipment=/\b(medical (?:equipment|device|devices)|ventilator|oxygen concentrator|life.support)\b/i.test(text);
  if(equipment&&/\b(power (?:outage|failure|loss)|electricity|battery|batteries|deplet\w*|blackout)\b/i.test(text)){
-   notices.push('If the person depends on the device for survival, contact emergency services immediately; arrange approved backup power or medically appropriate transport with caregivers. Do not assume a shelter has power, accessibility or transport. Source: FDA, medical devices and natural disasters.');
+   notices.push('If the person depends on the device for survival, contact emergency services immediately if reachable; arrange approved backup power or medically appropriate transport with caregivers. '+(offline?'Ask nearby caregivers or medical staff for urgent in-person help if safe. ':'')+' Do not assume a shelter has power, accessibility or transport. Source: FDA, medical devices and natural disasters.');
  }
  // A narrow explicit-input calculator: no guesses about efficiency, battery health,
  // changing loads, extra batteries, or critical-device runtime.
@@ -131,13 +157,31 @@ function advancedGrounding(q,rows){
      arithmetic='Ideal constant-load runtime: '+e+' Wh / '+w+' W = '+Number((e/w).toPrecision(10))+' hours. Real runtime may be shorter; this is not a safety guarantee.';
    }
  }
- return {notices,arithmetic};
+ // Exact-input proportional arithmetic for ordinary resources, not medicines or medical treatment.
+ if(!arithmetic&&!equipment&&!notices.length&&!/\b(?:dose|dosage|medication|medicine|drug|insulin|mg|infant formula|chemical|poison|bleach|weapon|explosive)\b/i.test(current)){
+   const nums=[...current.matchAll(/\b\d+(?:\.\d+)?\b/g)].map(m=>Number(m[0]));
+   const portions=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s+(?:equal |equivalent )?(?:portions?|servings?)\b/gi)];
+   const grams=[...current.matchAll(/\b(\d+(?:\.\d+)?)\s*(grams?|g)\b/gi)];
+   const words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13};
+   const portionWords=[...current.matchAll(/\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen)\s+(?:equal |equivalent )?(?:portions?|servings?)\b/gi)].map(m=>Number(words[m[1].toLowerCase()]??m[1]));
+   const fmt=n=>Number(n.toPrecision(10));
+   if(grams.length===1&&portionWords.length===2&&portionWords[0]>0&&portionWords[1]>0&&/\b(?:food|recipe|flour|rice|beans|ingredient|portions?|servings?)\b/i.test(current)&&/\b(?:how much|how many grams|scale|want|need|required)\b/i.test(current)&&!/\b(?:remaining|leftover|percent|loss|different|extra|each|per portion)\b/i.test(current)){
+     const g=Number(grams[0][1]),a=portionWords[0],b=portionWords[1];
+     if(Number.isFinite(g/a*b))arithmetic='Proportional amount: '+fmt(g)+' g × '+fmt(b)+' / '+fmt(a)+' = '+fmt(g/a*b)+' g.';
+   }
+   const equal=current.match(/\b(\d+(?:\.\d+)?)\s+(lit(?:er|re)s?|gallons?|blankets?)\b(?:\s+of\s+(?:potable |drinking )?water)?\s+(?:for|to|among|between)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:people|persons|families|adults)\b/i);
+   if(!arithmetic&&equal&&/\b(?:each|per (?:person|family)|equally|equal)\b/i.test(current)&&!/\b(?:additional|remaining|percent|loss|different)\b/i.test(current)){
+     const total=Number(equal[1]),n=Number(words[equal[3].toLowerCase()]??equal[3]);
+     if(n>0&&Number.isFinite(total/n))arithmetic='Equal share: '+fmt(total)+' '+equal[2]+' / '+n+' = '+fmt(total/n)+' '+equal[2]+' each. Actual needs may differ.';
+   }
+ }
+ return {notices,arithmetic,offline};
 }
 
 function buildAdvancedPrompt(q,rows,r,localResult,visual){
  const grounding=advancedGrounding(q,rows);
  const task=advancedTask(r.mode);
- const instruction=task==='explain'
+ const instruction=grounding.notices.length?'Use the relevant fixed first-aid checks below as the primary response. Give the immediate action first; do not substitute unrelated outage or general safety advice. Do not invent treatment.':task==='explain'
    ? 'Explain the separate civilian safety guidance using the reported circumstances. Address overlapping hazards, environment, group needs, resources and communication limitations. Ask about missing facts. Do not invent emergency procedures, medical treatments, combat or evasion instructions or override safety guidance.'
    :task==='calculate'
    ? 'Explain the local tool calculation or missing inputs; do not change its numbers or invent inventory.'
@@ -158,10 +202,10 @@ function buildAdvancedPrompt(q,rows,r,localResult,visual){
    if(available<120)break;
    references+=entry.slice(0,available-1)+'\n';
  }
- const observed=visual?'\nImage: name only clearly visible objects and actions; describe uncertain details as uncertain. Do not invent medical equipment, people, locations, motives or hidden conditions. Do not treat a question as evidence about the photo.':'';
- const local=task==='conversation'?'':String(localResult||'').slice(0,1250);
+ const observed=visual?'\nImage: name only clearly visible objects and actions; describe uncertain details as uncertain. Do not invent medical equipment, people, locations, motives or hidden conditions. Do not treat a question as evidence about the photo. Take reported danger seriously even if outside the frame. A still image cannot establish intent, current safety, or unseen conditions.':'';
+ const local=task==='conversation'||grounding.notices.length?'':String(localResult||'').slice(0,1250);
  // Bound input for the mobile runtime; prioritize current question and rules.
- return (instruction+'\nAnswer the exact current task. In urgent situations lead with the immediate life-preserving action, then at most 3 short next steps. Otherwise use at most 130 words unless essential. Preserve counts and identity of individuals; one person leaving does not establish the location or movement of others. Latest explicit updates replace conflicting older reports, but do not invent arrivals. Check arithmetic and give one consistent final number. Finish the answer, do not start unnecessary sections.'+observed+'\nCurrent question: '+q.slice(0,2000)+
+ return (instruction+'\nAnswer the exact current task. In urgent situations lead with the immediate life-preserving action, then at most 3 short next steps. Otherwise use at most 130 words unless essential. Preserve counts and identity of individuals; one person leaving does not establish the location or movement of others. Latest explicit updates replace conflicting older reports, but do not invent arrivals. Only calculate if the user requests a calculation; use checked local arithmetic when applicable, do not contradict it. Never add a numerical result label to nonmathematical answers. Finish the answer, do not start unnecessary sections.'+observed+(grounding.offline?'\nCommunication constraint: emergency dispatch or communications are reported unavailable or delayed. Give immediate actions the user can perform and safe nearby in-person alternatives; do not assume a call, transport or rescue is possible.':'')+'\nCurrent question: '+q.slice(0,2000)+
    '\nLocal fixed checks (use if applicable; do not contradict):\n'+[...grounding.notices,grounding.arithmetic].filter(Boolean).join('\n')+
    '\nEarlier user reports in order (not independently verified):\n'+reported+
    '\nSeparate local tool output (not new evidence):\n'+local+

@@ -20,4 +20,27 @@ assert.match(care.notices.join(' '),/contact emergency services immediately/);
 assert.match(care.notices.join(' '),/Do not assume a shelter/);
 assert.equal(run('What is the capital of Canada?',[{text:'A person with diabetes becomes confused.'}]).notices.length,0);
 assert.match(run('Revise your assessment: glucose unknown.',[{text:'A person with diabetes becomes confused.'}]).notices.join(' '),/cannot swallow safely/);
-console.log('10 targeted grounding regression fixtures passed; no model inference.');
+const extra=[
+ ['A seven-year-old suddenly cannot speak, breathe or cough while eating in a shelter. He is choking. No phone signal.',/5 firm back blows.*5 abdominal thrusts.*nearby seek urgent in-person/i],
+ ['A nine-month-old infant is choking and cannot cry. No phone connection.',/5 back blows.*5 chest thrusts.*Never use abdominal thrusts/i],
+ ['A person has a prolonged seizure during a blackout and cannot contact dispatch.',/time it.*Do not restrain.*5 minutes/i],
+ ['An adult with prescribed epinephrine has throat swelling and wheezing after eating. No ambulance is reachable.',/prescribed epinephrine immediately.*nearby seek urgent in-person/i],
+ ['What is the definition of seizure?',/^$/],
+ ['A child is choking but can cough and speak.',/^$/],
+ ['They are no longer choking.',/^$/],
+ ['A seizure of property is reported in a court order.',/^$/],
+ ['A 450 grams of dry food for three equal portions and wants five equivalent portions. How much food is required?',/750 g/],
+ ['A shelter has 18 liters of potable water for six people. How much per person?',/3 liters each/],
+ ['24 blankets to eight families equally. How many per family?',/3 blankets each/],
+ ['A recipe uses 360 grams for 4 portions; scale to 13 portions.',/1170 g/],
+ ['A medication has 450 grams for three portions and wants five portions. How much?',/^$/]
+];
+for(const [q,pattern] of extra){const result=run(q,[]);assert.match([...result.notices,result.arithmetic].filter(Boolean).join(' '),pattern,q);}
+assert.equal(run('The seizure has stopped now.',[{text:'A person is having a seizure.'}]).notices.length,0);
+assert.equal(run('Phone service is restored now.',[{text:'No phone signal.'}]).offline,false);
+assert.equal(run('A child is choking and cannot breathe. No phone signal.',[]).offline,true);
+assert.match(src,/Only calculate if the user requests a calculation/);
+assert.doesNotMatch(src,/Check arithmetic and give one consistent final number/);
+const runtime=fs.readFileSync('app/src/advanced/java/org/watchtower/alert/StrixAdvancedRuntime.java','utf8');
+assert.doesNotMatch(runtime,/State one checked numerical result/);
+console.log('Targeted original and supplemental grounding regression fixtures passed; no model inference.');
