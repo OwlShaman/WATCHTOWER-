@@ -1,0 +1,12 @@
+{
+  "scenarios": 200,
+  "workers": 10,
+  "cases_per_worker": 20,
+  "max_parallel": 2,
+  "owner_confirmed_zero_spend": true,
+  "free_minutes_verified": null,
+  "max_runner_minutes": 515,
+  "app_candidate": "38229dcbaea81dcfd1d86185845ff7f23cf61c4c",
+  "prior_run": 49691937630,
+  "scope": "Follow-up civilian emergency benchmark; no app/model changes; no overlap with previous 300"
+}

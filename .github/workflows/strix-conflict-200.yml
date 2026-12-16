@@ -1,0 +1,95 @@
+name: STRIX civilian conflict supplemental 200
+on:
+  push:
+    branches: [watchtower/world-safety-atlas]
+    paths: ['training/evaluation/conflict-200-control.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: strix-full-draft-wave
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: ${{ github.event.head_commit.message == 'STRIX launch supplemental 200 civilian conflict scenarios' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify unchanged STRIX candidate and authorized execution
+        run: |
+          git diff --exit-code 38229dcbaea81dcfd1d86185845ff7f23cf61c4c HEAD -- app/src/main/assets/reserve app/src/advanced/java/org/watchtower/alert/StrixAdvancedRuntime.java tools/strix_app_prompts.cjs tools/strix_gemma_batch.py
+          python - <<'PY'
+          import json
+          c=json.load(open('training/evaluation/conflict-200-control.json'))
+          assert c['owner_confirmed_zero_spend'] is True
+          assert c['scenarios']==200 and c['workers']==10 and c['cases_per_worker']==20
+          assert c['max_runner_minutes']==515
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: STRIX-draft-2000-prepared
+          path: baseline
+          run-id: 49639102260
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: STRIX-conflict-300-prepared
+          path: previous
+          run-id: 49691937630
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Materialize and compile supplemental cases
+        run: |
+          python -m py_compile tools/strix_conflict_200_materialize.py tools/strix_conflict_200_run.py
+          python tools/strix_conflict_200_materialize.py --baseline baseline/draft-2000.jsonl --previous previous/conflict-300.jsonl --output conflict-campaign
+          python tools/strix_conflict_200_run.py --manifest conflict-campaign/conflict-200.jsonl --output-dir conflict-campaign --draft-campaign --shards 10 --prepare-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-conflict-200-prepared
+          path: conflict-campaign/
+          retention-days: 14
+          if-no-files-found: error
+  inference:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: STRIX-conflict-200-prepared
+          path: conflict-campaign
+      - name: Set up pinned Gemma runtime
+        run: |
+          python -m pip install litert-lm-api==0.20.1
+          curl --fail --location --retry 2 --connect-timeout 30 --max-time 300 'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/6a0bf3fab41647c7c22732fcef5755942d1ebc88/gemma-4-E4B-it.litertlm' -o model.litertlm
+          echo 'f335f2bfd1b758dc6476db16c0f41854bd6237e2658d604cbe566bcefd00a7bc  model.litertlm' | sha256sum -c
+      - name: Actual offline inference on 20 cases
+        env:
+          HF_HUB_OFFLINE: '1'
+          PYTHONUNBUFFERED: '1'
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p evidence
+          timeout --signal=TERM --kill-after=15s 38m python tools/strix_conflict_200_run.py --manifest conflict-campaign/conflict-200.jsonl --prepared-prompts conflict-campaign/compiled-prompts.jsonl --model model.litertlm --output-dir evidence --draft-campaign --shards 10 --shard "$SHARD"
+      - name: Preserve completed and partial results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRIX-conflict200-results-${{ matrix.shard }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 14
