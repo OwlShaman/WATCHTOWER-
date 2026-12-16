@@ -36,6 +36,42 @@ jobs:
           runs=[r for r in pages('runs','workflow_runs') if r['id']!=current]
           print('Current audit run excluded from its own historical scan:',current)
           artifacts=pages('artifacts','artifacts')
+          # Normalize only exact public APK fingerprint lines, before scanning.
+          # Do not use an entire-rule allowlist or suppress any other log text.
+          stamp=re.compile(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ')
+          public_key=re.compile(r'Signer #([1-9][0-9]*) public key (SHA-256|SHA-1|MD5) digest: ([0-9a-fA-F]+)')
+          certificate=re.compile(r'Signer #([1-9][0-9]*) certificate SHA-256 digest: [0-9a-fA-F]{64}')
+          def normalize_public_fingerprints(data):
+              lines=data.decode('utf-8',errors='surrogateescape').splitlines(keepends=True)
+              def body(line): return stamp.sub('',line.rstrip(chr(13)+chr(10)),count=1)
+              removed=0
+              for i,line in enumerate(lines):
+                  match=public_key.fullmatch(body(line))
+                  if not match or len(match[3])!={'SHA-256':64,'SHA-1':40,'MD5':32}[match[2]]: continue
+                  context=[certificate.fullmatch(body(x)) for x in lines[max(0,i-20):i+21]]
+                  if not any(x and x[1]==match[1] for x in context): continue
+                  # Preserve line count and replace only the exact known public fingerprint.
+                  lines[i]=line.replace(match[3],'[verified public APK fingerprint]',1)
+                  removed+=1
+              return ''.join(lines).encode('utf-8',errors='surrogateescape'),removed
+          stamp_example='2026-12-16T07:45:34.1320875Z '
+          cert=stamp_example+'Signer #1 certificate SHA-256 digest: '+'a'*64
+          pub=stamp_example+'Signer #1 public key SHA-256 digest: '+'b'*64
+          other='api_key = '+'c'*64
+          fixture=chr(10).join([cert,pub,other,pub+' extra',pub.replace('#1','#2'),pub[:-1]]).encode()
+          normalized,number=normalize_public_fingerprints(fixture)
+          assert number==1 and other.encode() in normalized and (pub+' extra').encode() in normalized
+          assert pub.replace('#1','#2').encode() in normalized and pub[:-1].encode() in normalized
+          assert normalize_public_fingerprints(pub.encode())[1]==0
+          print('Exact public fingerprint filter self-test passed',flush=True)
+          def no_job_no_logs(run,stderr):
+              if run['conclusion']!='failure' or b'HTTP 404' not in stderr: return False
+              try:
+                  endpoint=f'repos/{repo}/actions/runs/{run["id"]}'
+                  jobs=json.loads(subprocess.check_output(['gh','api',endpoint+'/jobs?per_page=1'],stderr=subprocess.DEVNULL))
+                  arts=json.loads(subprocess.check_output(['gh','api',endpoint+'/artifacts?per_page=1'],stderr=subprocess.DEVNULL))
+                  return jobs.get('total_count')==0 and arts.get('total_count')==0
+              except Exception: return False
           def inspect(run):
               rid=run['id']
               if run['status']!='completed': return (rid,'not-completed',[])
@@ -43,42 +79,26 @@ jobs:
                   p=pathlib.Path(tmp)
                   log=p/'logs.zip'
                   with log.open('wb') as f:
-                      status=subprocess.run(['gh','api',f'repos/{repo}/actions/runs/{rid}/logs'],stdout=f,stderr=subprocess.DEVNULL).returncode
-                  if status: return (rid,'unavailable',[])
+                      result=subprocess.run(['gh','api',f'repos/{repo}/actions/runs/{rid}/logs'],stdout=f,stderr=subprocess.PIPE)
+                  if result.returncode:
+                      return (rid,'no-job-no-logs' if no_job_no_logs(run,result.stderr) else 'unavailable',[])
                   try:
                       with zipfile.ZipFile(log) as z:
                           entries=z.infolist()
                           if sum(x.file_size for x in entries)>256*1024*1024: return (rid,'oversized',[])
                           root=p/'logs'; root.mkdir()
+                          public_fingerprints=0
                           for i,e in enumerate(entries):
                               if not e.is_dir():
-                                  (root/f'{i}.txt').write_bytes(z.read(e))
+                                  normalized,count=normalize_public_fingerprints(z.read(e))
+                                  public_fingerprints+=count
+                                  (root/f'{i}.txt').write_bytes(normalized)
                       report=p/'report.json'
                       status=subprocess.run([str(scanner),'dir',str(root),'--redact=100','--no-banner','--report-format','json','--report-path',str(report),'--exit-code','10'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode
                       if status not in (0,10): return (rid,'scanner-error',[])
                       rows=json.loads(report.read_text()) if report.exists() and report.stat().st_size else []
                       if status==10 and not rows: return (rid,'scanner-error',[])
-                      unresolved=[]
-                      public_fingerprints=0
-                      for r in rows:
-                          name=pathlib.Path(r.get('File') or '').name
-                          line=int(r.get('StartLine') or 0)
-                          source=root/name
-                          # Only exact apksigner PUBLIC key digest output, in a signing context.
-                          # Never suppress an entire rule, path or run.
-                          valid=False
-                          if r.get('RuleID')=='generic-api-key' and source.is_file() and line>0 and r.get('EndLine')==line:
-                              ls=source.read_text(errors='replace').splitlines()
-                              if line<=len(ls):
-                                  raw=re.sub(r'^\\S+Z ', '', ls[line-1])
-                                  m=re.fullmatch(r'Signer #[1-9][0-9]* public key (SHA-256|SHA-1|MD5) digest: ([0-9a-fA-F]+)',raw)
-                                  if m and len(m[2])=={'SHA-256':64,'SHA-1':40,'MD5':32}[m[1]]:
-                                      nearby='\\n'.join(ls[max(0,line-20):line+20])
-                                      valid=bool(re.search(r'Signer #[1-9][0-9]* certificate SHA-256 digest: [0-9a-fA-F]{64}',nearby))
-                          if valid:
-                              public_fingerprints+=1
-                          else:
-                              unresolved.append({'rule':r.get('RuleID'),'line':line,'log_entry':name})
+                      unresolved=[{'rule':r.get('RuleID'),'line':int(r.get('StartLine') or 0),'log_entry':pathlib.Path(r.get('File') or '').name} for r in rows]
                       return (rid,'findings' if unresolved else ('public-fingerprints-only' if public_fingerprints else 'clean'),unresolved)
                   except Exception:
                       return (rid,'archive-error',[])
@@ -97,6 +117,6 @@ jobs:
           print('Log audit coverage:',json.dumps(counts,sort_keys=True),flush=True)
           print('Photo archive exposure is a separate publication gate; this run is log clearance only.')
           # Report incomplete coverage and potential findings as failures, not as clearance.
-          if any(k not in ('clean','public-fingerprints-only') and v for k,v in counts.items()):
+          if any(k not in ('clean','public-fingerprints-only','no-job-no-logs') and v for k,v in counts.items()):
               raise SystemExit(1)
           PY
