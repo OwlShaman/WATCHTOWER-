@@ -1,5 +1,7 @@
 # WATCHTOWER-
 
+> **License:** WATCHTOWER and STRIX are proprietary, source-available projects. Copyright © 2026 OwlShaman, to the extent of applicable rights. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Public viewing or GitHub forking does not grant broader reuse or commercialization rights. Third-party licenses remain unaffected.
+
 ## 0.9.1 • STRIX for Android
 
 See [STRIX.md](STRIX.md) for device models, continuing sessions, 13 calculators and test status. The independent release gate remains closed. Use the Android workflow asset generation before building. tests/bundle_earth.py includes the pinned model downloads.
