@@ -1,0 +1,46 @@
+name: Publication history secret audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout all Git history and refs
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install checksum-pinned Gitleaks
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$work/gitleaks.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $work/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$work/gitleaks.tar.gz" -C "$work" gitleaks
+          install -m 0755 "$work/gitleaks" "$RUNNER_TEMP/gitleaks"
+          rm -rf "$work"
+      - name: Scan history without printing or uploading secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git for-each-ref --format='%(refname)' refs/remotes/origin refs/tags
+          "$RUNNER_TEMP/gitleaks" git --log-opts='--all --full-history -m' --redact=100 --no-banner .
+      - name: Check historical sensitive filenames
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import subprocess, re
+          data = subprocess.check_output(['git','log','--all','--full-history','--pretty=format:','--name-only','-z'])
+          paths = {p.strip() for p in data.decode('utf-8','replace').split('\0') if p.strip()}
+          pattern = re.compile(r'(^|/)(\.env(?:\..*)?|local\.properties|keystore\.properties|signing\.properties|credentials\.json|service[-_]account\.json|id_(rsa|ed25519|ecdsa)|[^/]+\.(jks|keystore|p12|pfx|pem|key))$', re.I)
+          hits = sorted(p for p in paths if pattern.search(p) and not p.endswith(('.env.example','.env.sample')))
+          print('Historical sensitive filename candidates:', len(hits))
+          if hits:
+              print('Review candidate files privately before publication.')
+              raise SystemExit(1)
+          PY
