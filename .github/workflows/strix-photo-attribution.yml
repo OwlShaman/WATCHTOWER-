@@ -5,6 +5,7 @@ permissions:
   contents: read
 jobs:
   credits:
+    if: ${{ github.repository == 'OwlShaman/WATCHTOWER-' && github.event.repository.private && github.actor == 'OwlShaman' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
