@@ -84,7 +84,7 @@ jobs:
           Pause or reopen STRIX and tap Download Advanced to resume retained bytes.
           Remove model discards saved bytes; checksum failures discard corrupt data.
           A server that refuses HTTP range requests will not overwrite saved progress.
-          See INSTALLER-INTERRUPT.txt and INSTALLER-RESUME.txt for emulator recovery evidence.
+          Installer recovery is checked separately by this workflow.
           Background continuation and Pixel transfer speed are not yet device-tested.
           Once verified and installed, enable airplane mode and disable Wi-Fi. Restart the app.
           Ask a low-risk camping equipment question, then attach a campsite photo
@@ -128,18 +128,25 @@ jobs:
             adb shell am instrument -w -e strixInstaller resume org.watchtower.alert.reserve.test/org.watchtower.alert.ReleaseSmoke | tee advanced-test/INSTALLER-RESUME.txt
             grep -q 'STRIX_INSTALLER_RESUME_COMPLETE.*single_copy=true sha256_verified=true' advanced-test/INSTALLER-RESUME.txt
       - name: Preserve installer evidence even on failure
-        if: ${{ always() && (github.event.repository.private || vars.WATCHTOWER_PUBLIC_BUILDS_CLEARED == 'true') }}
+        if: ${{ always() && github.event.repository.private }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: STRIX-installer-evidence
           path: advanced-test/INSTALLER-*.txt
           if-no-files-found: warn
           retention-days: 7
+      - name: Verify public APK asset inventory
+        if: ${{ !github.event.repository.private && github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/watchtower/world-safety-atlas' }}
+        run: python3 tests/check_public_apk_assets.py advanced-test/WATCHTOWER-STRIX-Advanced-test.apk
       - name: Upload Advanced experimental test APK
-        if: ${{ github.event.repository.private || vars.WATCHTOWER_PUBLIC_BUILDS_CLEARED == 'true' }}
+        if: ${{ github.event.repository.private || (github.repository == 'OwlShaman/WATCHTOWER-' && github.ref == 'refs/heads/watchtower/world-safety-atlas') }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: WATCHTOWER-STRIX-Advanced-test
-          path: advanced-test/
+          path: |
+            advanced-test/WATCHTOWER-STRIX-Advanced-test.apk
+            advanced-test/APK-SIGNATURE.txt
+            advanced-test/SHA256SUMS.txt
+            advanced-test/TESTING.txt
           if-no-files-found: error
           retention-days: 7
