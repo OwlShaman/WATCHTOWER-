@@ -157,6 +157,53 @@ public final class MainActivity extends GateActivity {
         Button compass=button("DIGITAL FIELD COMPASS");home.addView(compass);compass.setOnClickListener(v->startActivity(new Intent(this,CompassActivity.class)));Button radio=button("EMERGENCY RADIO / PUBLIC AUDIO");home.addView(radio);radio.setOnClickListener(v->startActivity(new Intent(this,RadioActivity.class)));metricsPanel=card(home,0xff479aab);incidentPanel=card(home,0xff2d4a5a);Button guide=button("About WATCHTOWER • How to use");home.addView(guide);guide.setOnClickListener(v->{feedback(v);openGuide();});home.addView(text("Supplemental monitoring only. Keep official emergency alerts enabled. Not a guarantee of safety.",11,AMBER));}
     void stat(LinearLayout r,String k,String v,int accent){LinearLayout l=vertical();l.setPadding(dp(5),dp(5),dp(5),dp(5));l.setBackground(new FieldSkin(accent,false));l.addView(text(k,10,MUTED));l.addView(value(v,17,accent));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(2),dp(2),dp(2),dp(2));r.addView(l,lp);}
     static double number(JSONObject o,String k){return o==null?Double.NaN:o.optDouble(k);}
+    static double weekTotal(double[] amounts){
+        if(amounts.length!=7)return Double.NaN;
+        double sum=0;
+        for(double n:amounts){
+            if(!Double.isFinite(n)||n<0)return Double.NaN;
+            sum+=n;
+        }
+        return sum;
+    }
+    static double outlookTotal(JSONObject data,String key,LocalDate start){
+        try{
+            if(!"inch".equals(data.getJSONObject("daily_units").getString(key)))return Double.NaN;
+            JSONObject days=data.getJSONObject("daily");
+            double[] values=new double[7];
+            for(int i=0;i<7;i++){
+                if(!start.plusDays(i).toString().equals(days.getJSONArray("time").getString(i)))return Double.NaN;
+                values[i]=daily(days,key,i);
+            }
+            return weekTotal(values);
+        }catch(Exception missing){return Double.NaN;}
+    }
+    void outlook(JSONObject wx,boolean stale){
+        if(stale)return;
+        LocalDate start;
+        try{start=LocalDate.now(ZoneId.of(wx.getString("timezone")));}catch(Exception missing){return;}
+        double water=outlookTotal(wx,"precipitation_sum",start);
+        double snow=outlookTotal(wx,"snowfall_sum",start);
+        double pass=outlookTotal(wx.optJSONObject("passWeather"),"snowfall_sum",start);
+        weatherPanel.addView(heading("7-DAY OUTLOOK • MODEL ESTIMATE"));
+        if(Double.isFinite(water)&&Double.isFinite(snow)){
+            weatherPanel.addView(text(String.format(Locale.US,"Local precipitation %.2f in (includes snow water equivalent) · Snowfall %.1f in",water,snow),13,Color.WHITE));
+            if(water>=3)weatherPanel.addView(text("Wet week forecast • Check local flood and landslide advisories. This is not a warning.",13,AMBER));
+        }else weatherPanel.addView(text("Complete seven-day totals unavailable",12,MUTED));
+        if(wx.has("passName")){
+            weatherPanel.addView(text(wx.optString("passName")+(Double.isFinite(pass)?String.format(Locale.US," · %.1f in forecast snowfall",pass):" · snow forecast unavailable"),13,pass>=12?AMBER:Color.WHITE));
+            if(wx.has("regionalText")){
+                weatherPanel.addView(text("NWS "+wx.optString("regionalOffice")+" regional discussion · "+wx.optString("regionalIssued")+"\n"+wx.optString("regionalText"),13,Color.WHITE));
+            }else weatherPanel.addView(text("No regional excerpt available • Check outlooks below",12,MUTED));
+            Button ar=button("CW3E • Atmospheric river forecasts ↗");
+            ar.setOnClickListener(v->external("https://cw3e.ucsd.edu/tools/forecasts/"));
+            weatherPanel.addView(ar);
+        }
+        if(!wx.has("passName"))return;
+        Button wpc=button("NOAA • US precipitation outlook ↗");
+        wpc.setOnClickListener(v->external("https://www.wpc.ncep.noaa.gov/qpf/qpf2.shtml"));
+        weatherPanel.addView(wpc);
+    }
     static double daily(JSONObject o,String k,int i){JSONArray a=o==null?null:o.optJSONArray(k);return a==null?Double.NaN:a.optDouble(i);}
     String fmt(double v,String suffix){return Double.isFinite(v)?String.format(Locale.US,"%.0f%s",v,suffix):"—";}
     String shortTime(String s){try{return LocalDateTime.parse(s).toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a",Locale.US));}catch(Exception e){return "—";}}
@@ -172,8 +219,8 @@ public final class MainActivity extends GateActivity {
         LinearLayout details=vertical();LinearLayout r=row();double wind=number(current,"wind_direction_10m");stat(r,"WIND",fmt(number(current,"wind_speed_10m")," mph"),TEAL);stat(r,"FROM",Atmosphere.direction(wind)+(Double.isFinite(wind)?" "+fmt(wind,"°"):""),Color.WHITE);details.addView(r);LinearLayout r2=row();stat(r2,"GUSTS",fmt(number(current,"wind_gusts_10m")," mph"),Color.WHITE);stat(r2,"HUMIDITY",fmt(number(current,"relative_humidity_2m"),"%"),TEAL);details.addView(r2);
         double phase=Atmosphere.phase(Instant.now());LinearLayout lunar=row();lunar.setGravity(Gravity.CENTER_VERTICAL);lunar.addView(new SkyGraphic(this,0,true,true,phase),new LinearLayout.LayoutParams(dp(43),dp(43)));LinearLayout lt=vertical();lt.addView(text("MOON PHASE • EST.",10,MUTED));lt.addView(value(Atmosphere.phaseName(phase),13,Color.WHITE));lt.addView(text(fmt(Atmosphere.illumination(phase),"% illuminated"),11,MUTED));lunar.addView(lt,new LinearLayout.LayoutParams(0,-2,1));details.addView(lunar);conditions.addView(details,new LinearLayout.LayoutParams(0,-2,1.25f));weatherPanel.addView(conditions);
         weatherPanel.addView(text((current==null?"Weather unavailable":old?"STALE WEATHER • cached":"Open-Meteo • model conditions")+"  |  "+(current==null?"":shortTime(current.optString("time"))+" "+wx.optString("timezone_abbreviation"))+"  |  Feels "+fmt(number(current,"apparent_temperature"),"°F"),10,old||current==null?AMBER:MUTED));
-        LinearLayout forecast=row();JSONArray dates=days==null?null:days.optJSONArray("time");for(int i=0;i<5;i++){String label=i==0?"TODAY":"—";if(dates!=null&&i<dates.length()&&i!=0)try{label=LocalDate.parse(dates.getString(i)).format(java.time.format.DateTimeFormatter.ofPattern("EEE",Locale.US)).toUpperCase(Locale.US);}catch(Exception ignored){}
-            LinearLayout dayCol=vertical();dayCol.setGravity(Gravity.CENTER_HORIZONTAL);dayCol.addView(text(label,10,MUTED));double wc=daily(days,"weather_code",i);dayCol.addView(new SkyGraphic(this,Double.isFinite(wc)?(int)wc:-1,true,false,0),new LinearLayout.LayoutParams(dp(34),dp(28)));dayCol.addView(value(fmt(daily(days,"temperature_2m_max",i),"°"),14,Color.WHITE));dayCol.addView(text(fmt(daily(days,"temperature_2m_min",i),"°"),11,MUTED));forecast.addView(dayCol,new LinearLayout.LayoutParams(0,-2,1));}weatherPanel.addView(forecast);
+        LinearLayout forecast=row();JSONArray dates=days==null?null:days.optJSONArray("time");for(int i=0;i<7;i++){String label=i==0?"TODAY":"—";if(dates!=null&&i<dates.length()&&i!=0)try{label=LocalDate.parse(dates.getString(i)).format(java.time.format.DateTimeFormatter.ofPattern("EEE",Locale.US)).toUpperCase(Locale.US);}catch(Exception ignored){}
+            LinearLayout dayCol=vertical();dayCol.setGravity(Gravity.CENTER_HORIZONTAL);dayCol.addView(text(label,10,MUTED));double wc=daily(days,"weather_code",i);dayCol.addView(new SkyGraphic(this,Double.isFinite(wc)?(int)wc:-1,true,false,0),new LinearLayout.LayoutParams(dp(34),dp(28)));dayCol.addView(value(fmt(daily(days,"temperature_2m_max",i),"°"),14,Color.WHITE));dayCol.addView(text(fmt(daily(days,"temperature_2m_min",i),"°"),11,MUTED));forecast.addView(dayCol,new LinearLayout.LayoutParams(0,-2,1));}weatherPanel.addView(forecast);if(matches)outlook(wx,old);
         JSONObject nws=same?state.optJSONObject(SOURCES[0]):null,quake=same?state.optJSONObject(SOURCES[1]):null,nasa=same?state.optJSONObject(SOURCES[2]):null;
         int n=count(nws,null);int near=0;String[] pt=Engine.point(this).split(",");try{for(WorldMap.Pin pin:pins)if(!pin.category.equals("Home")&&pin.color!=0xff819097&&Rules.km(Double.parseDouble(pt[0]),Double.parseDouble(pt[1]),pin.lat,pin.lon)<=250)near++;}catch(Exception ignored){}
         threatPanel.removeAllViews();threatPanel.addView(heading("LOCAL THREAT STATUS"));LinearLayout tr=row();LinearLayout tl=vertical();String threat=!Engine.prefs(this).contains("point")?"SET WATCH LOCATION":stale(nws)?"STATUS UNKNOWN":n>0?"ALERTS REPORTED":"NO MATCHING WARNINGS";tl.addView(value(threat,17,stale(nws)||n>0?AMBER:TEAL));tl.addView(text(!Engine.prefs(this).contains("point")?"Preview only • local alerts not configured":"NWS coverage • not an all-clear",10,MUTED));tr.addView(tl,new LinearLayout.LayoutParams(0,-2,1.6f));stat(tr,"ALERTS",counter(nws,null),AMBER);stat(tr,"WITHIN 250 KM",!Engine.prefs(this).contains("point")||stale(quake)||stale(nasa)||stale(same?state.optJSONObject(SOURCES[4]):null)?"—":String.valueOf(near),Color.WHITE);threatPanel.addView(tr);
