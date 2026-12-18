@@ -24,8 +24,13 @@ def check(path):
             raise ValueError("Invalid APK archive paths")
         assets = {n.removeprefix("assets/") for n in files if n.startswith("assets/")}
         unexpected = assets - ASSETS
-        if unexpected or any(n.startswith("res/raw") for n in files):
-            raise ValueError("Public APK contains unreviewed bundled assets or raw resources")
+        # JourneyApps ZXing 4.3.0 packages its QR confirmation sound.
+        raw = {n for n in files if n.startswith("res/raw")}
+        beep = "res/raw/zxing_beep.ogg"
+        if beep in raw and archive.read(beep).startswith(b"OggS"):
+            raw.remove(beep)
+        if unexpected or raw:
+            raise ValueError(f"Unreviewed assets={sorted(unexpected)!a}, raw={sorted(raw)!a}")
         if not {"world.json", "cities.json", "reserve/index.html"} <= assets or "AndroidManifest.xml" not in files:
             raise ValueError("Expected Android or offline map files are missing")
         if "strix.onnx" in assets:

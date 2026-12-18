@@ -4,6 +4,7 @@ on:
   push:
     branches: [watchtower/world-safety-atlas]
     paths:
+      - 'tests/check_public_apk_assets.py'
       - '.github/workflows/strix-advanced-pilot.yml'
       - 'app/src/advanced/**'
       - 'app/src/androidTest/java/org/watchtower/alert/ReleaseSmoke.java'
