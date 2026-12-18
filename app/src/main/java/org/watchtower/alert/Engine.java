@@ -99,8 +99,38 @@ final class Engine {
     }
     static void weather(Context c,String point)throws JSONException {if(Thread.currentThread().isInterrupted()||!NetMode.bulk(c))return;long now=System.currentTimeMillis();String weatherKey="attempt:weather:"+point;if(!WatchPolicy.due(now,prefs(c).getLong(weatherKey,0),300000L))return;prefs(c).edit().putLong(weatherKey,now).apply();
         JSONObject cached=load(c,"weather");if(!point.equals(cached.optString("point")))cached=new JSONObject().put("point",point);
-        try{String[] xy=point.split(",");String uri="https://api.open-meteo.com/v1/forecast?latitude="+xy[0]+"&longitude="+xy[1]+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=5";
+        try{String[] xy=point.split(",");String uri="https://api.open-meteo.com/v1/forecast?latitude="+xy[0]+"&longitude="+xy[1]+"&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&precipitation_unit=inch&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7";
             JSONObject d=new JSONObject(get(uri));d.getJSONObject("current");d.getJSONObject("daily");d.put("point",point).put("checked",Instant.now().toString());cached=d;
+            double lat=Double.parseDouble(xy[0]), lon=Double.parseDouble(xy[1]);
+            if(lat>=42 && lat<49.1 && lon>=-125 && lon<=-120 && NetMode.bulk(c)){
+                boolean wa=lat>=46.3;
+                String pass=wa?"Snoqualmie Pass":lat<43.8?"Willamette Pass":"Santiam Pass";
+                String coords=wa?"47.42&longitude=-121.41":lat<43.8?"43.60&longitude=-122.04":"44.42&longitude=-121.85";
+                d.put("passName",pass);
+                try{
+                    JSONObject mountain=new JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude="+coords+"&daily=snowfall_sum&precipitation_unit=inch&timezone=America%2FLos_Angeles&forecast_days=7"));
+                    d.put("passWeather",mountain);
+                }catch(Exception unavailable){ /* keep local forecast */ }
+                if(!Thread.currentThread().isInterrupted() && NetMode.bulk(c))try{
+                    String office=wa?"SEW":lat<43.5?"MFR":"PQR";
+                    String api="https://api.weather.gov/products/";
+                    JSONObject latest=new JSONObject(get(api+"types/AFD/locations/"+office)).getJSONArray("@graph").getJSONObject(0);
+                    String id=latest.getString("id");
+                    if(!id.matches("[a-fA-F0-9-]{36}"))throw new IOException();
+                    JSONObject product=new JSONObject(get(api+id));
+                    Instant issued=OffsetDateTime.parse(product.getString("issuanceTime")).toInstant();
+                    if(issued.isAfter(Instant.now().minus(Duration.ofHours(12))) && !issued.isAfter(Instant.now())){
+                        String body=product.getString("productText").replaceAll("\\s+"," ");
+                        java.util.regex.Matcher match=java.util.regex.Pattern.compile("(?i)atmospheric river|landslides?|debris flows?|flooding|heavy rain|heavy snow").matcher(body);
+                        if(match.find()){
+                            int start=Math.max(0,body.lastIndexOf(". ",match.start())+1);
+                            int end=body.indexOf(". ",match.end());
+                            if((end<0?body.length():end)-start<700)d.put("regionalText",body.substring(start,end<0?body.length():end+1).trim());
+                            d.put("regionalOffice",office).put("regionalIssued",issued.toString()).put("regionalLink",api+id);
+                        }
+                    }
+                }catch(Exception unavailable){ /* optional regional forecast */ }
+            }
         }catch(Exception e){cached.put("error","Weather refresh failed");}
         if(point.equals(point(c)))save(c,"weather",cached);
     }
