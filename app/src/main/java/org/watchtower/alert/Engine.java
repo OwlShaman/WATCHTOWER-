@@ -88,6 +88,7 @@ final class Engine {
     static void poll(Context c)throws Exception{
         java.util.concurrent.Future<?> news=NewsIntel.start(c);
         agencyPoll(c);
+        LocalScanner.poll(c.getApplicationContext());
         if(news!=null&&!Thread.currentThread().isInterrupted()){
             try{news.get(45,java.util.concurrent.TimeUnit.SECONDS);}
             catch(java.util.concurrent.ExecutionException|java.util.concurrent.TimeoutException ignored){}
