@@ -47,3 +47,8 @@ dependencies {
     implementation 'com.alphacephei:vosk-android:0.3.75@aar'
 }
 
+
+// Include the underlying packaging error in CI logs.
+if (System.getenv('CI') == 'true') {
+    gradle.startParameter.showStacktrace = org.gradle.api.logging.configuration.ShowStacktrace.ALWAYS
+}
