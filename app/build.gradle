@@ -38,3 +38,11 @@ if (providers.gradleProperty('strixAdvanced').orNull == 'true') {
     android.androidResources.ignoreAssetsPatterns.addAll(['!.svn', '!.git', '!.ds_store', '!*.scc', '.*', '<dir>_*', '!CVS', '!thumbs.db', '!picasa.ini', '!*~', '!strix.onnx', '!strix.tokens'])
     dependencies { debugImplementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.1' }
 }
+
+// Silent MP3 decoding and on-device English recognition for authorized scanner feeds.
+dependencies {
+    implementation 'javazoom:jlayer:1.0.1'
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
+}
+

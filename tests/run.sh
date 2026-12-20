@@ -3,6 +3,9 @@ set -eu
 cd "$(dirname "$0")/.."
 build=$(mktemp -d); trap 'rm -rf "$build"' EXIT
 javac -d "$build" app/src/main/java/org/watchtower/alert/Rules.java tests/RulesTest.java app/src/main/java/org/watchtower/alert/Atmosphere.java tests/AtmosphereTest.java app/src/main/java/org/watchtower/alert/CourseMath.java tests/CourseMathTest.java app/src/main/java/org/watchtower/alert/SosMessage.java tests/SosMessageTest.java
+javac -d "$build" app/src/main/java/org/watchtower/alert/{DispatchLog,ScannerAudio}.java tests/{DispatchLog,ScannerAudio}Test.java
+java -cp "$build" org.watchtower.alert.ScannerAudioTest
+java -cp "$build" org.watchtower.alert.DispatchLogTest
 java -cp "$build" org.watchtower.alert.RulesTest
 
 java -cp "$build" org.watchtower.alert.AtmosphereTest
@@ -37,3 +40,4 @@ python3 tests/release_gate.py --self-test
 
 python3 audit/field/test_trial.py
 node tests/medical_sources.cjs
+
